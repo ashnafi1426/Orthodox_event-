@@ -1,0 +1,781 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`InvitationRenderer snapshots across en/am/om > renders consistent snapshot for Afaan Oromoo 1`] = `
+<article
+  class="w-full overflow-hidden rounded-sm border shadow-sm transition-colors border-antique-gold/50 bg-warm-ivory text-dark-espresso"
+  data-invitation-theme="wine-ivory"
+  data-invitation-variant="editorial-framed"
+  lang="om"
+>
+  <header
+    class="px-6 py-8 text-center sm:px-10 sm:py-10 bg-royal-wine text-warm-ivory"
+  >
+    <p
+      class="text-xs font-semibold tracking-[0.22em] uppercase text-warm-ivory/90"
+    >
+      Waamicha Kabajamaa
+    </p>
+    <h2
+      class="mt-4 font-medium tracking-tight font-heading text-3xl sm:text-4xl text-warm-ivory"
+    >
+      Saamu'eel Ababaa [Fakkeenya]
+    </h2>
+    <div
+      aria-hidden="true"
+      class="mx-auto mt-5 h-px w-20 bg-warm-ivory/40"
+    />
+  </header>
+  <div
+    class="px-6 py-8 sm:px-10"
+  >
+    <div
+      class="space-y-6 text-center"
+    >
+      <p
+        class="mx-auto max-w-xl text-base leading-relaxed text-dark-espresso-muted"
+      >
+        Ayyaana cuuphaa mucaa keenyaa irratti nu waliin akka hirmaattan kabajaan isin affeerra.
+      </p>
+      <div
+        class="grid grid-cols-1 gap-4 rounded-sm border p-5 text-left sm:grid-cols-2 border-warm-ivory-border bg-warm-ivory-soft"
+      >
+        <div
+          class="flex items-start gap-3"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-calendar mt-0.5 h-4 w-4 shrink-0 text-royal-wine"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M8 2v3"
+            />
+            <path
+              d="M16 2v3"
+            />
+            <rect
+              height="18"
+              rx="2"
+              width="18"
+              x="3"
+              y="3"
+            />
+            <path
+              d="M3 9h18"
+            />
+          </svg>
+          <div
+            class="min-w-0 text-sm"
+          >
+            <p
+              class="font-semibold"
+            >
+              Sanbata Duraa, Bitootessa 27, 2027
+            </p>
+            <p
+              class="mt-0.5 text-xs text-dark-espresso-muted"
+            >
+              Bara 2019 ALH
+            </p>
+            <p
+              class="mt-1 inline-flex items-center gap-1.5 text-xs"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-clock h-3.5 w-3.5"
+                fill="none"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="10"
+                />
+                <path
+                  d="M12 6v6l4 2"
+                />
+              </svg>
+              <span>
+                Ganama sa'aatii 3:00
+              </span>
+            </p>
+          </div>
+        </div>
+        <div
+          class="flex items-start gap-3"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-church mt-0.5 h-4 w-4 shrink-0 text-royal-wine"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M10 9h4"
+            />
+            <path
+              d="M12 7v5"
+            />
+            <path
+              d="M14 21v-3a2 2 0 0 0-4 0v3"
+            />
+            <path
+              d="m18 9 3.52 2.147a1 1 0 0 1 .48.854V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6.999a1 1 0 0 1 .48-.854L6 9"
+            />
+            <path
+              d="M6 21V7a1 1 0 0 1 .376-.782l5-3.999a1 1 0 0 1 1.249.001l5 4A1 1 0 0 1 18 7v14"
+            />
+          </svg>
+          <div
+            class="min-w-0 text-sm"
+          >
+            <p
+              class="text-xs font-semibold tracking-wider uppercase opacity-80"
+            >
+              Sirna Mana Kiristaanaa
+            </p>
+            <p
+              class="mt-0.5 font-medium"
+            >
+              Mana Kiristaanaa Qulqulluu Sillaasee [Fakkeenya]
+            </p>
+          </div>
+        </div>
+        <div
+          class="flex items-start gap-3 sm:col-span-2"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-map-pin mt-0.5 h-4 w-4 shrink-0 text-royal-wine"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"
+            />
+            <circle
+              cx="12"
+              cy="10"
+              r="3"
+            />
+          </svg>
+          <div
+            class="min-w-0 flex-1 text-sm"
+          >
+            <p
+              class="text-xs font-semibold tracking-wider uppercase opacity-80"
+            >
+              Bakka Affeerraa
+            </p>
+            <p
+              class="mt-0.5 font-medium"
+            >
+              Galma Affeerraa Finfinnee [Fakkeenya]
+            </p>
+            <a
+              class="mt-2 inline-flex min-h-11 items-center gap-2 rounded-sm border px-4 py-2 text-xs font-medium transition-colors border-royal-wine text-royal-wine hover:bg-royal-wine-tint"
+              href="https://maps.google.com"
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-map-pin h-3.5 w-3.5"
+                fill="none"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"
+                />
+                <circle
+                  cx="12"
+                  cy="10"
+                  r="3"
+                />
+              </svg>
+              <span>
+                Kaartaa Iddoo Ilaali
+              </span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div
+        class="rounded-sm border border-dashed p-5 text-center border-antique-gold/60 bg-warm-ivory-soft/70"
+      >
+        <p
+          class="text-sm font-semibold text-royal-wine"
+        >
+          Argamuu Keessan Beeksisaa
+        </p>
+        <p
+          class="mt-1 text-xs text-dark-espresso-muted"
+        >
+          Unka deebii RSVP fuula waamichaa maxxanfame irratti mul'ata
+        </p>
+      </div>
+    </div>
+  </div>
+  <footer
+    class="border-t px-6 py-3 text-center text-[11px] tracking-[0.16em] uppercase border-warm-ivory-border text-dark-espresso-muted"
+  >
+    SEPHÉLIA
+  </footer>
+</article>
+`;
+
+exports[`InvitationRenderer snapshots across en/am/om > renders consistent snapshot for Amharic with Ge'ez line-height 1`] = `
+<article
+  class="w-full overflow-hidden rounded-sm border shadow-sm transition-colors border-antique-gold/60 bg-dark-espresso text-warm-ivory leading-[1.8]"
+  data-invitation-theme="espresso-gold"
+  data-invitation-variant="ceremonial-arch"
+  lang="am"
+>
+  <header
+    class="px-6 py-8 text-center sm:px-10 sm:py-10 border-b border-antique-gold/40"
+  >
+    <p
+      class="text-xs font-semibold tracking-[0.22em] uppercase text-antique-gold"
+    >
+      የክብር ጥሪ
+    </p>
+    <h2
+      class="mt-4 font-medium tracking-tight text-2xl leading-[1.5] sm:text-3xl text-warm-ivory"
+    >
+      ዳዊት እና ሳራ [ናሙና]
+    </h2>
+    <div
+      aria-hidden="true"
+      class="mx-auto mt-5 h-px w-20 bg-antique-gold"
+    />
+  </header>
+  <div
+    class="px-6 py-8 sm:px-10"
+  >
+    <div
+      class="space-y-6 text-center"
+    >
+      <p
+        class="mx-auto max-w-xl text-base leading-[1.85] text-warm-ivory/90"
+      >
+        በእግዚአብሔር ፈቃድ በተክሊል ሥርዓታችን ላይ ከቤተሰባችን ጋር እንዲገኙ በአክብሮት እንጋብዝዎታለን።
+      </p>
+      <div
+        class="grid grid-cols-1 gap-4 rounded-sm border p-5 text-left sm:grid-cols-2 border-antique-gold/30 bg-dark-espresso-soft"
+      >
+        <div
+          class="flex items-start gap-3"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-calendar mt-0.5 h-4 w-4 shrink-0 text-antique-gold"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M8 2v3"
+            />
+            <path
+              d="M16 2v3"
+            />
+            <rect
+              height="18"
+              rx="2"
+              width="18"
+              x="3"
+              y="3"
+            />
+            <path
+              d="M3 9h18"
+            />
+          </svg>
+          <div
+            class="min-w-0 text-sm"
+          >
+            <p
+              class="font-semibold"
+            >
+              ቅዳሜ፣ መጋቢት 18 ቀን 2019 ዓ.ም.
+            </p>
+            <p
+              class="mt-0.5 text-xs text-warm-ivory/75"
+            >
+              March 27, 2027
+            </p>
+            <p
+              class="mt-1 inline-flex items-center gap-1.5 text-xs"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-clock h-3.5 w-3.5"
+                fill="none"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="10"
+                />
+                <path
+                  d="M12 6v6l4 2"
+                />
+              </svg>
+              <span>
+                ከጠዋቱ 3:00 ሰዓት
+              </span>
+            </p>
+          </div>
+        </div>
+        <div
+          class="flex items-start gap-3"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-church mt-0.5 h-4 w-4 shrink-0 text-antique-gold"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M10 9h4"
+            />
+            <path
+              d="M12 7v5"
+            />
+            <path
+              d="M14 21v-3a2 2 0 0 0-4 0v3"
+            />
+            <path
+              d="m18 9 3.52 2.147a1 1 0 0 1 .48.854V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6.999a1 1 0 0 1 .48-.854L6 9"
+            />
+            <path
+              d="M6 21V7a1 1 0 0 1 .376-.782l5-3.999a1 1 0 0 1 1.249.001l5 4A1 1 0 0 1 18 7v14"
+            />
+          </svg>
+          <div
+            class="min-w-0 text-sm"
+          >
+            <p
+              class="text-xs font-semibold tracking-wider uppercase opacity-80"
+            >
+              የቤተ ክርስቲያን ሥርዓት
+            </p>
+            <p
+              class="mt-0.5 font-medium"
+            >
+              መንበረ ጸባዖት ቅድስት ሥላሴ ካቴድራል [ናሙና]
+            </p>
+          </div>
+        </div>
+        <div
+          class="flex items-start gap-3 sm:col-span-2"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-map-pin mt-0.5 h-4 w-4 shrink-0 text-antique-gold"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"
+            />
+            <circle
+              cx="12"
+              cy="10"
+              r="3"
+            />
+          </svg>
+          <div
+            class="min-w-0 flex-1 text-sm"
+          >
+            <p
+              class="text-xs font-semibold tracking-wider uppercase opacity-80"
+            >
+              የግብዣ አዳራሽ
+            </p>
+            <p
+              class="mt-0.5 font-medium"
+            >
+              አዲስ አበባ የግብዣ አዳራሽ [ናሙና]
+            </p>
+            <a
+              class="mt-2 inline-flex min-h-11 items-center gap-2 rounded-sm border px-4 py-2 text-xs font-medium transition-colors border-antique-gold/60 text-warm-ivory hover:bg-antique-gold/15"
+              href="https://maps.google.com"
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-map-pin h-3.5 w-3.5"
+                fill="none"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"
+                />
+                <circle
+                  cx="12"
+                  cy="10"
+                  r="3"
+                />
+              </svg>
+              <span>
+                አቅጣጫ በካርታ ይመልከቱ
+              </span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div
+        class="rounded-sm border border-dashed p-5 text-center border-antique-gold/40 bg-dark-espresso-soft/50"
+      >
+        <p
+          class="text-sm font-semibold text-antique-gold"
+        >
+          መገኘትዎን ያሳውቁ
+        </p>
+        <p
+          class="mt-1 text-xs text-warm-ivory/75"
+        >
+          የRSVP መሙያ ቅጽ በታተመው የጥሪ ገጽ ላይ ይታያል
+        </p>
+      </div>
+    </div>
+  </div>
+  <footer
+    class="border-t px-6 py-3 text-center text-[11px] tracking-[0.16em] uppercase border-antique-gold/25 text-warm-ivory/65"
+  >
+    SEPHÉLIA
+  </footer>
+</article>
+`;
+
+exports[`InvitationRenderer snapshots across en/am/om > renders consistent snapshot for English 1`] = `
+<article
+  class="w-full overflow-hidden rounded-sm border shadow-sm transition-colors border-antique-gold/50 bg-warm-ivory text-dark-espresso"
+  data-invitation-theme="ivory-wine"
+  data-invitation-variant="editorial-framed"
+  lang="en"
+>
+  <header
+    class="px-6 py-8 text-center sm:px-10 sm:py-10"
+  >
+    <p
+      class="text-xs font-semibold tracking-[0.22em] uppercase text-royal-wine"
+    >
+      Sacred Invitation
+    </p>
+    <h2
+      class="mt-4 font-medium tracking-tight font-heading text-3xl sm:text-4xl text-royal-wine"
+    >
+      Dawit & Sara [Sample]
+    </h2>
+    <div
+      aria-hidden="true"
+      class="mx-auto mt-5 h-px w-20 bg-antique-gold"
+    />
+  </header>
+  <div
+    class="px-6 py-8 sm:px-10"
+  >
+    <div
+      class="space-y-6 text-center"
+    >
+      <p
+        class="mx-auto max-w-xl text-base leading-relaxed text-dark-espresso-muted"
+      >
+        With the blessing of our families, we joyfully invite you to share in our Orthodox Teklil ceremony and reception.
+      </p>
+      <div
+        class="grid grid-cols-1 gap-4 rounded-sm border p-5 text-left sm:grid-cols-2 border-warm-ivory-border bg-warm-ivory-soft"
+      >
+        <div
+          class="flex items-start gap-3"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-calendar mt-0.5 h-4 w-4 shrink-0 text-royal-wine"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M8 2v3"
+            />
+            <path
+              d="M16 2v3"
+            />
+            <rect
+              height="18"
+              rx="2"
+              width="18"
+              x="3"
+              y="3"
+            />
+            <path
+              d="M3 9h18"
+            />
+          </svg>
+          <div
+            class="min-w-0 text-sm"
+          >
+            <p
+              class="font-semibold"
+            >
+              Saturday, March 27, 2027
+            </p>
+            <p
+              class="mt-0.5 text-xs text-dark-espresso-muted"
+            >
+              Megabit 18, 2019 E.C.
+            </p>
+            <p
+              class="mt-1 inline-flex items-center gap-1.5 text-xs"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-clock h-3.5 w-3.5"
+                fill="none"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="10"
+                />
+                <path
+                  d="M12 6v6l4 2"
+                />
+              </svg>
+              <span>
+                9:00 AM
+              </span>
+            </p>
+          </div>
+        </div>
+        <div
+          class="flex items-start gap-3"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-church mt-0.5 h-4 w-4 shrink-0 text-royal-wine"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M10 9h4"
+            />
+            <path
+              d="M12 7v5"
+            />
+            <path
+              d="M14 21v-3a2 2 0 0 0-4 0v3"
+            />
+            <path
+              d="m18 9 3.52 2.147a1 1 0 0 1 .48.854V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6.999a1 1 0 0 1 .48-.854L6 9"
+            />
+            <path
+              d="M6 21V7a1 1 0 0 1 .376-.782l5-3.999a1 1 0 0 1 1.249.001l5 4A1 1 0 0 1 18 7v14"
+            />
+          </svg>
+          <div
+            class="min-w-0 text-sm"
+          >
+            <p
+              class="text-xs font-semibold tracking-wider uppercase opacity-80"
+            >
+              Church Ceremony
+            </p>
+            <p
+              class="mt-0.5 font-medium"
+            >
+              Holy Trinity Cathedral [Sample]
+            </p>
+          </div>
+        </div>
+        <div
+          class="flex items-start gap-3 sm:col-span-2"
+        >
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-map-pin mt-0.5 h-4 w-4 shrink-0 text-royal-wine"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"
+            />
+            <circle
+              cx="12"
+              cy="10"
+              r="3"
+            />
+          </svg>
+          <div
+            class="min-w-0 flex-1 text-sm"
+          >
+            <p
+              class="text-xs font-semibold tracking-wider uppercase opacity-80"
+            >
+              Reception Venue
+            </p>
+            <p
+              class="mt-0.5 font-medium"
+            >
+              Addis Ababa Reception Hall [Sample]
+            </p>
+            <a
+              class="mt-2 inline-flex min-h-11 items-center gap-2 rounded-sm border px-4 py-2 text-xs font-medium transition-colors border-royal-wine text-royal-wine hover:bg-royal-wine-tint"
+              href="https://maps.google.com"
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              <svg
+                aria-hidden="true"
+                class="lucide lucide-map-pin h-3.5 w-3.5"
+                fill="none"
+                height="24"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                width="24"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"
+                />
+                <circle
+                  cx="12"
+                  cy="10"
+                  r="3"
+                />
+              </svg>
+              <span>
+                View Location Map
+              </span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div
+        class="rounded-sm border border-dashed p-5 text-center border-antique-gold/60 bg-warm-ivory-soft/70"
+      >
+        <p
+          class="text-sm font-semibold text-royal-wine"
+        >
+          Kindly Respond
+        </p>
+        <p
+          class="mt-1 text-xs text-dark-espresso-muted"
+        >
+          Interactive RSVP form appears on published invitations
+        </p>
+      </div>
+    </div>
+  </div>
+  <footer
+    class="border-t px-6 py-3 text-center text-[11px] tracking-[0.16em] uppercase border-warm-ivory-border text-dark-espresso-muted"
+  >
+    SEPHÉLIA
+  </footer>
+</article>
+`;

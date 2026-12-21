@@ -1,0 +1,738 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  CONTENT_ADMIN
+  PORTFOLIO_MANAGER
+  INQUIRY_MANAGER
+}
+
+enum PermissionAction {
+  CREATE
+  READ
+  UPDATE
+  PUBLISH
+  DELETE
+  ASSIGN
+  EXPORT
+  APPROVE_CLIENT
+}
+
+enum PublishStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum LocaleCode {
+  en
+  am
+  om
+}
+
+enum PortfolioCategory {
+  ORTHODOX_WEDDING
+  BAPTISM_CHRISTENING
+  RELIGIOUS_CELEBRATION
+  FAMILY_EVENT
+  CHURCH_EVENT
+  CORPORATE_INSTITUTIONAL
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+enum BlogKind {
+  ARTICLE
+  GUIDE
+  CHECKLIST
+  FAQ
+}
+
+enum InvitationOrderStatus {
+  NEW
+  IN_DESIGN
+  PROOF_SENT
+  APPROVED
+  DELIVERED
+  CANCELLED
+}
+
+enum InvitationStatus {
+  DRAFT
+  PUBLISHED
+  DISABLED
+}
+
+enum RsvpAttending {
+  YES
+  NO
+  MAYBE
+}
+
+enum InquiryType {
+  WEDDING
+  GENERAL
+}
+
+enum InquiryStatus {
+  NEW
+  CONTACTED
+  CONSULTATION_SCHEDULED
+  PROPOSAL_SENT
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  key         AdminRole @unique
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users       AdminUser[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  module      String
+  action      PermissionAction
+  description String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  roles RolePermission[]
+
+  @@unique([module, action])
+  @@index([module])
+}
+
+model RolePermission {
+  id           String   @id @default(cuid())
+  roleId       String
+  permissionId String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model AdminUser {
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  name               String
+  passwordHash       String
+  role               AdminRole @default(CONTENT_ADMIN)
+  roleId             String?
+  isActive           Boolean   @default(true)
+  mustChangePassword Boolean   @default(true)
+  totpSecret         String?
+  totpEnabled        Boolean   @default(false)
+  lastLoginAt        DateTime?
+  failedLoginCount   Int       @default(0)
+  lockedUntil        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  roleRef              Role?                  @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  sessions             Session[]
+  uploadedMedia        MediaAsset[]
+  assignedOrders       InvitationOrder[]
+  assignedInquiries    Inquiry[]
+  inquiryNotes         InquiryNote[]
+  inquiryStatusChanges InquiryStatusHistory[]
+  auditLogs            AuditLog[]
+  passwordResetTokens  PasswordResetToken[]
+
+  @@index([role, isActive])
+  @@index([roleId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  sessionToken String   @unique
+  expiresAt    DateTime
+  ipHash       String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model Page {
+  id        String        @id @default(cuid())
+  key       String        @unique
+  slug      String        @unique
+  status    PublishStatus @default(DRAFT)
+  sections  Json          @default("[]")
+  deletedAt DateTime?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  translations PageTranslation[]
+
+  @@index([status, deletedAt])
+}
+
+model PageTranslation {
+  id             String     @id @default(cuid())
+  pageId         String
+  locale         LocaleCode
+  title          String
+  body           Json       @default("{}")
+  seoTitle       String?
+  seoDescription String?
+  ogImage        String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@unique([pageId, locale])
+  @@index([locale])
+}
+
+model ServiceCategory {
+  id        String    @id @default(cuid())
+  slug      String    @unique
+  order     Int       @default(0)
+  icon      String?
+  image     String?
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  translations ServiceCategoryTranslation[]
+  services     Service[]
+
+  @@index([order, deletedAt])
+}
+
+model ServiceCategoryTranslation {
+  id          String     @id @default(cuid())
+  categoryId  String
+  locale      LocaleCode
+  title       String
+  description String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  category ServiceCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, locale])
+  @@index([locale])
+}
+
+model Service {
+  id         String        @id @default(cuid())
+  categoryId String
+  slug       String        @unique
+  order      Int           @default(0)
+  isFeatured Boolean       @default(false)
+  heroImage  String?
+  photos     String[]      @default([])
+  status     PublishStatus @default(DRAFT)
+  deletedAt  DateTime?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  category     ServiceCategory      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  translations ServiceTranslation[]
+
+  @@index([categoryId, status, deletedAt])
+  @@index([isFeatured, order])
+}
+
+model ServiceTranslation {
+  id           String     @id @default(cuid())
+  serviceId    String
+  locale       LocaleCode
+  title        String
+  summary      String
+  description  String
+  inclusions   String[]
+  processSteps Json       @default("[]")
+  faqs         Json       @default("[]")
+  inquiryLabel String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceId, locale])
+  @@index([locale])
+}
+
+model PortfolioProject {
+  id                      String            @id @default(cuid())
+  slug                    String            @unique
+  category                PortfolioCategory
+  eventDate               DateTime?
+  location                String?
+  status                  PublishStatus     @default(DRAFT)
+  isFeatured              Boolean           @default(false)
+  clientPermissionGranted Boolean           @default(false)
+  permissionNote          String?
+  deletedAt               DateTime?
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
+
+  translations ProjectTranslation[]
+  media        ProjectMedia[]
+
+  @@index([category, status, deletedAt])
+  @@index([isFeatured, status])
+}
+
+model ProjectTranslation {
+  id               String     @id @default(cuid())
+  projectId        String
+  locale           LocaleCode
+  title            String
+  description      String
+  concept          String?
+  servicesProvided String[]
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  project PortfolioProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, locale])
+  @@index([locale])
+}
+
+model MediaAsset {
+  id           String    @id @default(cuid())
+  type         MediaType
+  provider     String    @default("cloudinary")
+  publicId     String
+  url          String
+  width        Int?
+  height       Int?
+  altText      Json      @default("{}")
+  caption      String?
+  folder       String    @default("sephelia/gallery")
+  tags         String[]  @default([])
+  focalX       Float     @default(0.5)
+  focalY       Float     @default(0.5)
+  mimeType       String
+  size           Int
+  clientApproved Boolean   @default(false)
+  uploadedById   String?
+  deletedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  uploadedBy   AdminUser?     @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  projectMedia ProjectMedia[]
+
+  @@index([type, clientApproved, deletedAt])
+  @@index([folder, deletedAt])
+  @@index([type, deletedAt])
+  @@index([uploadedById])
+}
+
+model ProjectMedia {
+  id        String   @id @default(cuid())
+  projectId String
+  mediaId   String
+  order     Int      @default(0)
+  caption   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project PortfolioProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  media   MediaAsset       @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, mediaId])
+  @@index([projectId, order])
+}
+
+model Testimonial {
+  id           String    @id @default(cuid())
+  authorName   String
+  eventType    String
+  approved     Boolean   @default(false)
+  consentGiven Boolean   @default(false)
+  order        Int       @default(0)
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  translations TestimonialTranslation[]
+
+  @@index([approved, consentGiven, deletedAt, order])
+}
+
+model TestimonialTranslation {
+  id            String     @id @default(cuid())
+  testimonialId String
+  locale        LocaleCode
+  quote         String
+  location      String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  testimonial Testimonial @relation(fields: [testimonialId], references: [id], onDelete: Cascade)
+
+  @@unique([testimonialId, locale])
+  @@index([locale])
+}
+
+model TeamMember {
+  id        String    @id @default(cuid())
+  photo     String?
+  order     Int       @default(0)
+  visible   Boolean   @default(true)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  translations TeamMemberTranslation[]
+
+  @@index([visible, deletedAt, order])
+}
+
+model TeamMemberTranslation {
+  id        String     @id @default(cuid())
+  memberId  String
+  locale    LocaleCode
+  name      String
+  role      String
+  bio       String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  member TeamMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, locale])
+  @@index([locale])
+}
+
+model BlogCategory {
+  id        String    @id @default(cuid())
+  slug      String    @unique
+  order     Int       @default(0)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  translations BlogCategoryTranslation[]
+  posts        BlogPost[]
+
+  @@index([order, deletedAt])
+}
+
+model BlogCategoryTranslation {
+  id         String     @id @default(cuid())
+  categoryId String
+  locale     LocaleCode
+  title      String
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  category BlogCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, locale])
+  @@index([locale])
+}
+
+model BlogPost {
+  id          String        @id @default(cuid())
+  categoryId  String
+  slug        String        @unique
+  coverImage  String?
+  publishedAt DateTime?
+  status      PublishStatus @default(DRAFT)
+  kind        BlogKind      @default(ARTICLE)
+  deletedAt   DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  category     BlogCategory          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  translations BlogPostTranslation[]
+
+  @@index([categoryId, status, deletedAt])
+  @@index([kind, publishedAt])
+}
+
+model BlogPostTranslation {
+  id             String     @id @default(cuid())
+  postId         String
+  locale         LocaleCode
+  title          String
+  excerpt        String?
+  body           Json       @default("{}")
+  seoTitle       String?
+  seoDescription String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  post BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, locale])
+  @@index([locale])
+}
+
+model InvitationCategory {
+  id        String    @id @default(cuid())
+  slug      String    @unique
+  order     Int       @default(0)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  translations InvitationCategoryTranslation[]
+  templates    InvitationTemplate[]
+
+  @@index([order, deletedAt])
+}
+
+model InvitationCategoryTranslation {
+  id          String     @id @default(cuid())
+  categoryId  String
+  locale      LocaleCode
+  title       String
+  description String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  category InvitationCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, locale])
+  @@index([locale])
+}
+
+model InvitationTemplate {
+  id               String       @id @default(cuid())
+  categoryId       String
+  slug             String       @unique
+  previewImage     String?
+  supportedLocales LocaleCode[]
+  styleTags        String[]
+  layoutConfig     Json         @default("{\"version\":1}")
+  isActive         Boolean      @default(true)
+  order            Int          @default(0)
+  deletedAt        DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  category     InvitationCategory              @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  translations InvitationTemplateTranslation[]
+  orders       InvitationOrder[]
+  invitations  Invitation[]
+
+  @@index([categoryId, isActive, deletedAt, order])
+}
+
+model InvitationTemplateTranslation {
+  id          String     @id @default(cuid())
+  templateId  String
+  locale      LocaleCode
+  title       String
+  description String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  template InvitationTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([templateId, locale])
+  @@index([locale])
+}
+
+model InvitationOrder {
+  id                 String                @id @default(cuid())
+  clientName         String
+  email              String
+  phone              String
+  templateId         String
+  eventDate          DateTime?
+  preferredLocales   LocaleCode[]
+  customizationNotes String?
+  attachedFiles      Json                  @default("[]")
+  internalNotes      Json                  @default("[]")
+  clientAccountId    String?
+  metadata           Json                  @default("{}")
+  status             InvitationOrderStatus @default(NEW)
+  assignedToId       String?
+  deletedAt          DateTime?
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+
+  template    InvitationTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  assignedTo  AdminUser?         @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
+  invitations Invitation[]
+
+  @@index([status, deletedAt])
+  @@index([assignedToId])
+}
+
+model Invitation {
+  id               String           @id @default(cuid())
+  orderId          String?
+  templateId       String
+  slug             String           @unique
+  locale           LocaleCode       @default(en)
+  data             Json             @default("{}")
+  status           InvitationStatus @default(DRAFT)
+  publishedAt      DateTime?
+  expiresAt        DateTime?
+  rsvpEnabled      Boolean          @default(true)
+  rsvpDeadline     DateTime?
+  ownerClientId    String?
+  guestListConfig  Json             @default("{}")
+  analyticsSummary Json             @default("{}")
+  deletedAt        DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  order    InvitationOrder?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  template InvitationTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  rsvps    RsvpResponse[]
+
+  @@index([status, deletedAt])
+  @@index([templateId])
+}
+
+model RsvpResponse {
+  id           String        @id @default(cuid())
+  invitationId String
+  guestName    String
+  phone        String?
+  email        String?
+  attending    RsvpAttending
+  partySize    Int           @default(1)
+  message      String?
+  ipHash       String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  invitation Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+
+  @@index([invitationId, attending])
+  @@index([createdAt])
+}
+
+model Inquiry {
+  id               String        @id @default(cuid())
+  type             InquiryType
+  fullName         String
+  phone            String
+  email            String
+  eventType        String?
+  eventDate        DateTime?
+  eventLocation    String?
+  preferredVenue   String?
+  guestCountRange  String?
+  ceremonyType     String?
+  services         String[]
+  budgetRange      String?
+  message          String?
+  locale           LocaleCode    @default(en)
+  source           String?
+  status           InquiryStatus @default(NEW)
+  assignedToId     String?
+  consentPrivacy   Boolean       @default(false)
+  consentTimestamp DateTime?
+  deletedAt        DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  assignedTo    AdminUser?             @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
+  notes         InquiryNote[]
+  statusHistory InquiryStatusHistory[]
+
+  @@index([status, deletedAt, createdAt])
+  @@index([type, status])
+  @@index([assignedToId])
+}
+
+model InquiryNote {
+  id        String   @id @default(cuid())
+  inquiryId String
+  authorId  String
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  inquiry Inquiry   @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  author  AdminUser @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([inquiryId, createdAt])
+}
+
+model InquiryStatusHistory {
+  id          String         @id @default(cuid())
+  inquiryId   String
+  changedById String?
+  fromStatus  InquiryStatus?
+  toStatus    InquiryStatus
+  note        String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  inquiry   Inquiry    @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  changedBy AdminUser? @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([inquiryId, createdAt])
+}
+
+model SiteSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String
+  before    Json?
+  after     Json?
+  ip        String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  actor AdminUser? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@index([actorId, createdAt])
+}

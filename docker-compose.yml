@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sephelia-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: sephelia
+      POSTGRES_PASSWORD: sephelia_dev_password
+      POSTGRES_DB: sephelia_dev
+    volumes:
+      - sephelia_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sephelia -d sephelia_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  sephelia_pgdata:

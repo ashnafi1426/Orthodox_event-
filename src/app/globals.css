@@ -1,0 +1,133 @@
+@import "tailwindcss";
+
+:root {
+  /* Brand Palette (exact HEX) */
+  --color-royal-wine: #a52e3b;
+  --color-burnt-orange: #d66a27;
+  --color-antique-gold: #c6a15b;
+  --color-warm-ivory: #f6efe3;
+  --color-dark-espresso: #33221f;
+
+  /* Derived Tints & Shades (hover, borders, disabled, subtle surfaces) */
+  --color-royal-wine-hover: #781e2e;
+  --color-royal-wine-active: #621725;
+  --color-royal-wine-tint: #f4e4e7;
+  --color-burnt-orange-hover: #ba591d;
+  --color-antique-gold-hover: #b38e46;
+  --color-antique-gold-tint: #f6efe0;
+  --color-warm-ivory-soft: #fbf7f1;
+  --color-warm-ivory-muted: #ede3d4;
+  --color-warm-ivory-border: #ddd0bd;
+  --color-dark-espresso-muted: #5c4946;
+  --color-dark-espresso-hover: #211716;
+
+  /* Locale-aware typography defaults (en / om) */
+  --font-heading: var(--font-cormorant), Georgia, serif;
+  --font-body: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --leading-heading: 1.18;
+  --leading-body: 1.65;
+}
+
+html[lang="am"] {
+  --font-heading:
+    var(--font-noto-serif-ethiopic), var(--font-cormorant), Georgia, serif;
+  --font-body:
+    var(--font-noto-sans-ethiopic), var(--font-inter), system-ui, sans-serif;
+  --leading-heading: 1.32;
+  --leading-body: 1.8;
+}
+
+@theme inline {
+  --color-royal-wine: var(--color-royal-wine);
+  --color-royal-wine-hover: var(--color-royal-wine-hover);
+  --color-royal-wine-active: var(--color-royal-wine-active);
+  --color-royal-wine-tint: var(--color-royal-wine-tint);
+  --color-burnt-orange: var(--color-burnt-orange);
+  --color-burnt-orange-hover: var(--color-burnt-orange-hover);
+  --color-antique-gold: var(--color-antique-gold);
+  --color-antique-gold-hover: var(--color-antique-gold-hover);
+  --color-antique-gold-tint: var(--color-antique-gold-tint);
+  --color-warm-ivory: var(--color-warm-ivory);
+  --color-warm-ivory-soft: var(--color-warm-ivory-soft);
+  --color-warm-ivory-muted: var(--color-warm-ivory-muted);
+  --color-warm-ivory-border: var(--color-warm-ivory-border);
+  --color-dark-espresso: var(--color-dark-espresso);
+  --color-dark-espresso-muted: var(--color-dark-espresso-muted);
+  --color-dark-espresso-hover: var(--color-dark-espresso-hover);
+
+  --font-heading: var(--font-heading);
+  --font-body: var(--font-body);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-warm-ivory);
+  color: var(--color-dark-espresso);
+  font-family: var(--font-body);
+  line-height: var(--leading-body);
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-heading);
+  line-height: var(--leading-heading);
+  letter-spacing: -0.01em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-royal-wine);
+  outline-offset: 2px;
+}
+
+@keyframes sephelia-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sephelia-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: sephelia-fade-in 300ms ease-out both;
+}
+
+.animate-slide-up {
+  animation: sephelia-slide-up 350ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-fade-in,
+  .animate-slide-up {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

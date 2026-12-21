@@ -1,0 +1,308 @@
+import Link from "next/link";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  Briefcase,
+  CalendarHeart,
+  FileText,
+  Globe,
+  MessageSquareQuote,
+} from "lucide-react";
+import { db } from "@/lib/db";
+import { requireAdminPage } from "@/modules/auth/guard";
+import type { AppLocale } from "@/modules/i18n/routing";
+import { Badge } from "@/components/ui/Badge";
+import { buttonClasses } from "@/components/ui/Button";
+import { ForbiddenView } from "@/components/admin/ForbiddenView";
+
+const LOCALES: Array<{ code: AppLocale; label: string }> = [
+  { code: "en", label: "English (EN)" },
+  { code: "am", label: "አማርኛ (Amharic)" },
+  { code: "om", label: "Afaan Oromoo" },
+];
+
+export default async function ContentAdminDashboardPage() {
+  const { authorized } = await requireAdminPage("read", "pages");
+  if (!authorized) {
+    return <ForbiddenView />;
+  }
+
+  const [pages, services, blogPosts, testimonialsCount, templatesCount] =
+    await Promise.all([
+      db.page.findMany({
+        where: { deletedAt: null },
+        orderBy: { key: "asc" },
+        include: { translations: true },
+      }),
+      db.service.findMany({
+        where: { deletedAt: null },
+        include: { translations: { select: { locale: true } } },
+      }),
+      db.blogPost.findMany({
+        where: { deletedAt: null },
+        include: { translations: { select: { locale: true } } },
+      }),
+      db.testimonial.count({ where: { deletedAt: null } }),
+      db.invitationTemplate.count({ where: { deletedAt: null } }),
+    ]);
+
+  const totalTranslatable = pages.length + services.length + blogPosts.length;
+  const allTranslationSets = [
+    ...pages.map((p) => new Set(p.translations.map((t) => t.locale))),
+    ...services.map((s) => new Set(s.translations.map((t) => t.locale))),
+    ...blogPosts.map((b) => new Set(b.translations.map((t) => t.locale))),
+  ];
+
+  const localeStats = LOCALES.map((loc) => {
+    const count = allTranslationSets.filter((set) => set.has(loc.code)).length;
+    const pct =
+      totalTranslatable === 0
+        ? 100
+        : Math.round((count / totalTranslatable) * 100);
+    const missing = Math.max(0, totalTranslatable - count);
+    return {
+      ...loc,
+      count,
+      pct,
+      missing,
+    };
+  });
+
+  const moduleCards = [
+    {
+      label: "Services & Packages",
+      count: services.length,
+      href: "/admin/services",
+      icon: Briefcase,
+    },
+    {
+      label: "Planning Resources & Blog",
+      count: blogPosts.length,
+      href: "/admin/blog",
+      icon: BookOpen,
+    },
+    {
+      label: "Testimonials Queue",
+      count: testimonialsCount,
+      href: "/admin/testimonials",
+      icon: MessageSquareQuote,
+    },
+    {
+      label: "Invitation Templates",
+      count: templatesCount,
+      href: "/admin/invitations",
+      icon: CalendarHeart,
+    },
+  ];
+
+  return (
+    <div className="space-y-8">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-royal-wine text-xs font-semibold tracking-[0.16em] uppercase">
+            Content Admin / Pages, Copy &amp; Multilingual Content
+          </p>
+          <h1 className="font-heading text-dark-espresso mt-1 text-3xl font-medium sm:text-4xl">
+            Pages, Copy &amp; Multilingual Content
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/admin/languages"
+            className={buttonClasses({
+              variant: "secondary",
+              className: "gap-1.5",
+            })}
+          >
+            <Globe className="h-4 w-4" aria-hidden="true" />
+            <span>Translation Manager</span>
+          </Link>
+          <Link
+            href="/en"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonClasses({
+              variant: "primary",
+              className: "gap-1.5",
+            })}
+          >
+            <span>Preview Live Site</span>
+            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
+
+      {/* 3 Multilingual Completeness Cards */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        {localeStats.map((stat) => (
+          <Link
+            key={stat.code}
+            href={`/admin/languages?locale=${stat.code}`}
+            className="group border-warm-ivory-border bg-warm-ivory-soft hover:border-antique-gold rounded-xl border p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-dark-espresso inline-flex items-center gap-1.5 text-sm font-medium">
+                <span>{stat.label}</span>
+                <ArrowRight
+                  className="text-royal-wine h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </span>
+              <span className="font-heading text-dark-espresso text-2xl font-semibold">
+                {stat.pct}%
+              </span>
+            </div>
+
+            <p className="text-dark-espresso-muted mt-1.5 text-xs">
+              {stat.missing === 0
+                ? `All ${totalTranslatable} records translated`
+                : `${stat.missing} record(s) missing translation`}
+            </p>
+
+            <div className="bg-warm-ivory-muted mt-4 h-2 w-full overflow-hidden rounded-full">
+              <div
+                className={
+                  stat.pct === 100
+                    ? "bg-antique-gold h-full rounded-full"
+                    : "bg-royal-wine h-full rounded-full"
+                }
+                style={{ width: `${stat.pct}%` }}
+              />
+            </div>
+          </Link>
+        ))}
+      </div>
+
+      {/* Page & Section Editor List */}
+      <section className="border-warm-ivory-border border-t-antique-gold bg-warm-ivory-soft overflow-hidden rounded-xl border border-t-2 shadow-xs">
+        <div className="border-warm-ivory-border flex flex-wrap items-center justify-between gap-4 border-b px-6 py-5">
+          <div>
+            <h2 className="font-heading text-dark-espresso text-2xl font-medium">
+              Page &amp; Section Editor List
+            </h2>
+            <p className="text-dark-espresso-muted mt-0.5 text-xs">
+              Manage core website pages, multilingual copy, and publish status
+            </p>
+          </div>
+          <Link
+            href="/admin/pages"
+            className={buttonClasses({
+              variant: "secondary",
+              className: "gap-1.5 text-xs",
+            })}
+          >
+            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>All Pages</span>
+          </Link>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead className="border-warm-ivory-border bg-warm-ivory text-dark-espresso-muted border-b text-xs font-semibold tracking-wider uppercase">
+              <tr>
+                <th className="px-6 py-3.5">Page Key / Title</th>
+                <th className="px-4 py-3.5">Last Updated</th>
+                <th className="px-4 py-3.5">Language Status</th>
+                <th className="px-4 py-3.5">Status</th>
+                <th className="px-6 py-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-warm-ivory-border/70 divide-y">
+              {pages.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="text-dark-espresso-muted px-6 py-8 text-center text-sm"
+                  >
+                    No CMS pages created yet. Open All Pages to create one.
+                  </td>
+                </tr>
+              ) : (
+                pages.map((page) => {
+                  const enTr = page.translations.find((t) => t.locale === "en");
+                  const langs = new Set(page.translations.map((t) => t.locale));
+                  return (
+                    <tr key={page.id} className="hover:bg-warm-ivory/60">
+                      <td className="px-6 py-4">
+                        <p className="text-dark-espresso font-medium">
+                          {enTr?.title || page.key}
+                        </p>
+                        <p className="text-dark-espresso-muted text-xs">
+                          /{page.slug}
+                        </p>
+                      </td>
+                      <td className="text-dark-espresso-muted px-4 py-4 text-xs">
+                        {page.updatedAt.toISOString().slice(0, 10)}
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="flex flex-wrap gap-1.5">
+                          {(["en", "am", "om"] as const).map((loc) => (
+                            <Badge
+                              key={loc}
+                              variant={langs.has(loc) ? "gold" : "neutral"}
+                            >
+                              {loc.toUpperCase()}
+                            </Badge>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="px-4 py-4">
+                        <Badge
+                          variant={
+                            page.status === "PUBLISHED" ? "wine" : "neutral"
+                          }
+                        >
+                          {page.status}
+                        </Badge>
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <Link
+                          href={`/admin/pages/${page.id}`}
+                          className={buttonClasses({
+                            variant: "secondary",
+                            className: "min-h-9 px-3 py-1.5 text-xs",
+                          })}
+                        >
+                          Edit Page
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Content Modules Quick Links */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {moduleCards.map((mod) => {
+          const Icon = mod.icon;
+          return (
+            <Link
+              key={mod.label}
+              href={mod.href}
+              className="group border-warm-ivory-border bg-warm-ivory-soft hover:border-antique-gold flex items-center justify-between rounded-xl border p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md"
+            >
+              <div>
+                <p className="text-dark-espresso-muted text-xs font-medium">
+                  {mod.label}
+                </p>
+                <p className="font-heading text-dark-espresso mt-2 text-3xl font-semibold">
+                  {mod.count}
+                </p>
+              </div>
+              <span className="bg-royal-wine-tint text-royal-wine inline-flex h-11 w-11 items-center justify-center rounded-lg">
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
