@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { hasLocale } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { routing, type AppLocale } from "@/modules/i18n/routing";
 import { Link } from "@/modules/i18n/navigation";
 import { sanitizeRichTextHtml } from "@/modules/content/sanitize";
 import {
-  getPublishedServiceParams,
   getServiceBySlug,
+  getServiceCategorySlug,
 } from "@/modules/services/public-services";
 import { buildLocalizedMetadata } from "@/modules/seo/metadata";
 import {
@@ -15,23 +15,13 @@ import {
   buildFaqPageJsonLd,
   buildServiceJsonLd,
 } from "@/modules/seo/jsonld";
+import { getServiceCategoryImage } from "@/components/sections/home/ServicesSection";
+import { PageHero } from "@/components/sections/PageHero";
 import { Accordion } from "@/components/ui/Accordion";
 import { buttonClasses } from "@/components/ui/Button";
+import { PhotoFallback } from "@/components/ui/PhotoFallback";
 import { Section } from "@/components/ui/Section";
 import { SephImage } from "@/components/ui/SephImage";
-
-export const revalidate = 3600;
-
-export async function generateStaticParams() {
-  const serviceParams = await getPublishedServiceParams();
-  return routing.locales.flatMap((locale) =>
-    serviceParams.map((item) => ({
-      locale,
-      category: item.category,
-      slug: item.slug,
-    }))
-  );
-}
 
 export async function generateMetadata({
   params,
@@ -68,6 +58,13 @@ export default async function ServiceDetailPage({
 
   const service = await getServiceBySlug(category, slug, resolvedLocale);
   if (!service) {
+    // The service may have moved to another category: keep old links working.
+    const currentCategory = await getServiceCategorySlug(slug);
+    if (currentCategory && currentCategory !== category) {
+      permanentRedirect(
+        `/${resolvedLocale}/services/${currentCategory}/${slug}`
+      );
+    }
     notFound();
   }
 
@@ -94,10 +91,16 @@ export default async function ServiceDetailPage({
     service.faqs.length > 0 ? buildFaqPageJsonLd(service.faqs) : null;
 
   const cleanDescription = sanitizeRichTextHtml(service.descriptionHtml);
-  const allPhotos = [
+  const ownPhotos = [
     ...(service.heroImage ? [service.heroImage] : []),
     ...service.photos,
   ];
+  const categoryImage = getServiceCategoryImage(
+    service.categorySlug,
+    service.categoryImage
+  );
+  const allPhotos =
+    ownPhotos.length > 0 || !categoryImage ? ownPhotos : [categoryImage];
 
   return (
     <>
@@ -125,13 +128,15 @@ export default async function ServiceDetailPage({
         />
       )}
 
-      <Section
+      <PageHero
+        compact
         eyebrow={service.categoryTitle}
-        heading={service.title}
-        headingAs="h1"
+        title={service.title}
         intro={service.summary}
-        tone="ivory"
-      >
+        imageSrc={allPhotos[0]}
+      />
+
+      <Section tone="soft">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           <div className="space-y-8 lg:col-span-7">
             {cleanDescription && (
@@ -142,7 +147,7 @@ export default async function ServiceDetailPage({
             )}
 
             {service.inclusions.length > 0 && (
-              <div className="border-warm-ivory-border bg-warm-ivory-soft rounded-sm border p-6">
+              <div className="float-card p-6">
                 <h2 className="text-royal-wine text-2xl font-medium">
                   {tServices("inclusionsHeading")}
                 </h2>
@@ -163,7 +168,7 @@ export default async function ServiceDetailPage({
                   {service.processSteps.map((step, idx) => (
                     <li
                       key={`${step.title}-${idx}`}
-                      className="border-warm-ivory-border bg-warm-ivory-soft rounded-sm border p-5"
+                      className="float-card p-5"
                     >
                       <p className="text-royal-wine font-mono text-xs">
                         0{idx + 1}
@@ -183,11 +188,15 @@ export default async function ServiceDetailPage({
 
           <aside className="space-y-6 lg:col-span-5">
             {allPhotos.length > 0 ? (
-              <div className="space-y-4">
+              <div
+                className="space-y-4"
+                aria-label={tServices("galleryHeading")}
+                role="group"
+              >
                 {allPhotos.map((src, idx) => (
                   <div
                     key={`${src}-${idx}`}
-                    className="border-warm-ivory-border bg-warm-ivory-muted relative aspect-[4/3] overflow-hidden rounded-sm border"
+                    className="bg-warm-ivory-muted relative aspect-[4/3] overflow-hidden rounded-xl shadow-lg"
                   >
                     <SephImage
                       src={src}
@@ -200,14 +209,10 @@ export default async function ServiceDetailPage({
                 ))}
               </div>
             ) : (
-              <div className="border-warm-ivory-border bg-dark-espresso flex aspect-[4/3] items-end rounded-sm border p-6">
-                <p className="text-warm-ivory-muted text-xs">
-                  [PLACEHOLDER – {service.title} photographs]
-                </p>
-              </div>
+              <PhotoFallback className="aspect-[4/3] rounded-sm" />
             )}
 
-            <div className="border-warm-ivory-border bg-warm-ivory-soft rounded-sm border p-6">
+            <div className="float-card p-6">
               <Link
                 href={`/contact?service=${service.slug}#consultation`}
                 className={buttonClasses({
@@ -226,7 +231,7 @@ export default async function ServiceDetailPage({
       {service.faqs.length > 0 && (
         <Section
           heading={tServices("faqsHeading")}
-          tone="soft"
+          tone="ivory"
           containerSize="narrow"
         >
           <Accordion

@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { hasLocale } from "next-intl";
 import { getTranslations } from "next-intl/server";
-import { db } from "@/lib/db";
+import { notFound } from "next/navigation";
 import { routing, type AppLocale } from "@/modules/i18n/routing";
-import { sanitizeRichTextHtml } from "@/modules/content/sanitize";
-import { buildLocalizedMetadata } from "@/modules/seo/metadata";
+import {
+  buildCmsPageMetadata,
+  getCmsPage,
+} from "@/modules/content/public-pages";
+import { PageHero } from "@/components/sections/PageHero";
 import { Section } from "@/components/ui/Section";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +26,8 @@ export async function generateMetadata({
     namespace: "footer",
   });
 
-  return buildLocalizedMetadata({
+  return buildCmsPageMetadata({
+    key: "privacy",
     locale: resolvedLocale,
     pathname: "/privacy",
     title: `${t("privacy")} | SEPHÉLIA Orthodox Events`,
@@ -43,31 +47,25 @@ export default async function PrivacyPolicyPage({
 
   const [tFooter, page] = await Promise.all([
     getTranslations({ locale: resolvedLocale, namespace: "footer" }),
-    db.page.findUnique({
-      where: { key: "privacy" },
-      include: { translations: true },
-    }),
+    getCmsPage("privacy", resolvedLocale),
   ]);
 
-  const tr =
-    page?.translations.find((t) => t.locale === resolvedLocale) ??
-    page?.translations.find((t) => t.locale === "en");
-
-  const bodyObj = (tr?.body ?? {}) as { html?: string };
-  const rawHtml =
-    bodyObj.html?.trim() ||
-    `<p>[PLACEHOLDER – legal review required] SEPHÉLIA Orthodox Events collects consultation inquiry details and RSVP responses solely to coordinate your event. IP addresses are stored only in salted hashed form, and analytics scripts load only after your explicit consent. Contact us to request export or deletion of your data.</p>`;
+  // Not published yet (or taken offline by staff): do not show an empty page.
+  if (!page?.html) notFound();
 
   return (
     <>
-      <Section
+      <PageHero
+        compact
         eyebrow="SEPHÉLIA"
-        heading={tr?.title || tFooter("privacy")}
-        headingAs="h1"
-      >
+        title={page.title || tFooter("privacy")}
+        imageSrc={page.heroImage}
+      />
+
+      <Section tone="soft" containerSize="narrow">
         <div
-          className="prose prose-base text-dark-espresso-muted max-w-3xl"
-          dangerouslySetInnerHTML={{ __html: sanitizeRichTextHtml(rawHtml) }}
+          className="prose prose-base text-dark-espresso-muted max-w-none"
+          dangerouslySetInnerHTML={{ __html: page.html }}
         />
       </Section>
     </>

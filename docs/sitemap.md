@@ -7,19 +7,17 @@ All public pages are localized under `/{locale}` where `{locale}` is one of `en`
 - **Home** (`/{locale}`)
 - **About Us** (`/{locale}/about`)
 - **Our Services** (`/{locale}/services`)
-  - Service Category 1 Detail (`/{locale}/services/{category-slug}`)
-  - Service Category 2 Detail (`/{locale}/services/{category-slug}`)
-  - Service Category 3 Detail (`/{locale}/services/{category-slug}`)
-  - Service Category 4 Detail (`/{locale}/services/{category-slug}`)
-  - Service Category 5 Detail (`/{locale}/services/{category-slug}`)
+  - Service detail (`/{locale}/services/{category}/{service}`), categories:
+    `orthodox-weddings`, `religious-celebrations`, `family-private-events`, `orthodox-institutional-events`, `event-production-coordination`
+  - A category address (`/{locale}/services/{category}`) leads to that part of the overview. Old category addresses are redirected.
 - **Weddings** (`/{locale}/weddings`)
 - **Orthodox Celebrations** (`/{locale}/orthodox-celebrations`)
 - **Our Portfolio** (`/{locale}/portfolio`)
   - Portfolio Item Detail (`/{locale}/portfolio/{slug}`)
 - **Digital Invitations** (`/{locale}/invitations`)
-  - Invitation Template Page (`/{locale}/invitations/templates/{slug}`)
-  - Live Invitation Page (`/{locale}/invitations/{slug}`)
+  - Invitation design (`/{locale}/invitations/{slug}`)
+  - Client invitation (`/{locale}/invite/{slug}`, not in search engines)
 - **Resources** (`/{locale}/resources`)
 - **Contact Us** (`/{locale}/contact`)
-
-> **Note**: Exact route slugs for the 5 service categories, admin/auth routes, and any additional sub-pages will be updated here as they are defined.
+- **Privacy Policy** (`/{locale}/privacy`) and **Terms of Service** (`/{locale}/terms`)
+- **Extra pages** made in Admin → Pages (`/{locale}/{address}`)

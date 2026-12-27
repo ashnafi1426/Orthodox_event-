@@ -1,15 +1,24 @@
 # Placeholders Registry — SEPHÉLIA Orthodox Events
 
-Every unverified or temporary piece of copy/data marked with `"[PLACEHOLDER – replace]"` (e.g., contact details, addresses, phone numbers, pricing, testimonials, client names, or awards) **must** be logged in this file and replaced before launch.
+Information that only the client can give. **Rule**: never invent facts. Values marked `[PLACEHOLDER …]` or left empty are hidden from visitors; check progress in `/admin/launch-readiness`.
 
-> **Rule**: Never invent facts. Use `"[PLACEHOLDER – replace]"` in code/i18n/seed data and record it here.
+| ID     | Where to enter it                                | What is needed                                                                         | What visitors see until then                        |
+| ------ | ------------------------------------------------ | -------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| PH-001 | `/admin/settings`                                | Address, phone, email, WhatsApp, Instagram, Facebook, TikTok                           | The rows are hidden; the contact form is offered    |
+| PH-002 | `/admin/settings`                                | Budget ranges                                                                          | A free text field in the forms                      |
+| PH-003 | `/admin/settings`                                | Google Analytics 4 ID                                                                  | No statistics and no cookie banner                  |
+| PH-004 | Server settings (`RESEND_*`, `CONTACT_EMAIL_TO`) | Verified sender address for emails                                                     | Requests are saved in the admin; no emails are sent |
+| PH-005 | `/admin/portfolio`                               | Real projects with client permission                                                   | Cards marked as samples                             |
+| PH-006 | `/admin/testimonials`, `/admin/team`             | Genuine testimonials with consent; team members                                        | Testimonials are hidden; the team part has a note   |
+| PH-007 | `/admin/services`                                | Real photographs for each service                                                      | The photo of the service category                   |
+| PH-008 | `/admin/blog`                                    | "Ethiopian Orthodox Wedding Traditions" and "Cultural and Religious Event Information" | Both articles are hidden                            |
 
-| ID     | Location (File / Route / DB)                                                                              | Description                                                                                                                                                                                                                         | Status |
-| ------ | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| PH-001 | `src/components/layout/BrandLogo.tsx` (`/public/brand`)                                                   | Official SEPHÉLIA logo image files not yet in `/public/brand`; renders clearly labeled text placeholder (`SEPHÉLIA` + `[PLACEHOLDER – replace with official logo]`).                                                                | Open   |
-| PH-002 | `src/modules/i18n/messages/{en,am,om}.json` (`footer.description`, `footer.contact.*`, `footer.social.*`) | Brand footer description, physical address, contact phone/email, and social profile URLs use `[PLACEHOLDER – replace]` until official details are provided.                                                                         | Open   |
-| PH-003 | `prisma/seed.ts` (`SiteSetting` keys `contact`, `social`)                                                 | Seeded default `SiteSetting` values for studio address, phone, email, and social URLs use `[PLACEHOLDER – replace]`.                                                                                                                | Open   |
-| PH-004 | `messages/{en,am,om}.json` (`home.*`) & Homepage sections                                                 | Hero media slot, intro copy/photos, featured wedding/portfolio fallback cards, invitation preview cards, and CTA band note use `[PLACEHOLDER – replace]` until real photography and copy are added in `/admin`.                     | Open   |
-| PH-005 | `messages/{en,am,om}.json` (`about.*`, `services.*`) & `/[locale]/about`, `/[locale]/services`            | Brand story paragraphs, SEPHÉLIA name meaning, heritage copy, vision/mission, core value descriptions, team empty state, and service photo briefs use `[PLACEHOLDER – replace]` until client-approved content is added in `/admin`. | Open   |
-| PH-006 | `messages/{en,am,om}.json` (`weddings.*`), `WeddingInquiryForm.tsx`                                       | Wedding planning pillar descriptions, cultural/traditional elements copy (requires client & clergy review), budget tier options, and wedding portfolio empty state use `[PLACEHOLDER – replace]`.                                   | Open   |
-| PH-007 | `prisma/seed.ts` (`BlogPost` / `BlogPostTranslation`), `/[locale]/resources/[slug]`                       | 8 seeded Resources articles/guides/checklists/FAQs use `[PLACEHOLDER – replace]` editorial bodies until real Orthodox planning guides and clergy-reviewed content are authored in `/admin/blog`.                                    | Open   |
+## Text That Needs Approval
+
+| Text                                                             | Who should check it |
+| ---------------------------------------------------------------- | ------------------- |
+| About Us (story, meaning of the name, heritage, vision, mission) | Client              |
+| Weddings and Orthodox Celebrations (cultural descriptions)       | Client and clergy   |
+| Privacy Policy and Terms of Service (`prisma/content/pages.ts`)  | Lawyer              |
+| All Amharic and Afaan Oromoo text (`docs/translation-review.md`) | Native speakers     |
+| Services and planning guides (`prisma/content/*`)                | Client              |

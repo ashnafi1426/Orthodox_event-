@@ -1,4 +1,4 @@
-import { Resend } from "resend";
+import { sendEmail } from "@/lib/email";
 import type { AppLocale } from "@/modules/i18n/routing";
 
 export interface InquiryEmailPayload {
@@ -45,34 +45,26 @@ export async function sendInquiryEmails(
     return { adminSent: false, clientSent: false };
   }
 
-  const resend = new Resend(apiKey);
-  let adminSent = false;
-  let clientSent = false;
-
-  try {
-    await resend.emails.send({
-      from: adminEmail,
+  const reply = AUTO_REPLY_COPY[payload.locale] ?? AUTO_REPLY_COPY.en;
+  const [adminSent, clientSent] = await Promise.all([
+    sendEmail({
       to: adminEmail,
       subject: `[SEPHÉLIA] New ${payload.type} Inquiry (${payload.inquiryId})`,
       text: `A new ${payload.type} inquiry was submitted.\nInquiry ID: ${payload.inquiryId}\nLocale: ${payload.locale}\nView full details in the Admin Console.`,
-    });
-    adminSent = true;
-  } catch {
+    }),
+    sendEmail({
+      to: payload.email,
+      subject: reply.subject,
+      text: reply.body(payload.fullName),
+    }),
+  ]);
+
+  if (!adminSent) {
     console.error(
       `Failed to send admin notification for inquiry ${payload.inquiryId}`
     );
   }
-
-  try {
-    const reply = AUTO_REPLY_COPY[payload.locale] ?? AUTO_REPLY_COPY.en;
-    await resend.emails.send({
-      from: adminEmail,
-      to: payload.email,
-      subject: reply.subject,
-      text: reply.body(payload.fullName),
-    });
-    clientSent = true;
-  } catch {
+  if (!clientSent) {
     console.error(
       `Failed to send client auto-reply for inquiry ${payload.inquiryId}`
     );

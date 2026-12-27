@@ -22,3 +22,14 @@ Checklist of build prompts (1–20). Update status and add task notes as each pr
 - [x] Prompt 18 — Performance & Accessibility Optimization (`SephVideo.tsx` `Save-Data` / `2g` low-bandwidth fallback; `src/lib/cache-tags.ts` `revalidateTag` on admin mutations + CDN `Cache-Control` headers in `next.config.ts`; `lighthouserc.json`; `e2e/a11y-perf.spec.ts` WCAG 2.2 AA axe checks across `en`/`am`/`om` + 10 key routes + skip-link keyboard + CLS < 0.1; and `docs/performance-report.md`)
 - [x] Prompt 19 — Content Integration Preparation (`/admin/launch-readiness` `SUPER_ADMIN` audit for placeholders, permissions, alt text, translations, SEO/OG, consent, broken internal links; `scripts/check-links.ts`; `/admin/import` & `scripts/import-content.ts` JSON/CSV dry-run & bulk media alt-text importer; `docs/content-guide.md`; `docs/admin-guide.md`; and unit tests in `src/modules/content/phase4.test.ts`)
 - [x] Prompt 20 — Final Acceptance Testing & Audit (`playwright.config.ts` 5-browser/mobile projects; `e2e/acceptance.spec.ts` responsive baselines at `360..1440` px, desktop/mobile CTA, 404s, sitemap/robots; `scripts/load-test.js` k6 load script; `docs/acceptance-checklist.md` with Section 20 mapping & Section 21 DO-NOT audit; `docs/test-report.md`; and full `pnpm check` + `pnpm build` + Playwright verification)
+
+## Guidelines update — 2026-12-25
+
+- [x] Scripts were blocked on static pages in production → all pages render per request (ADR-007)
+- [x] Services regrouped into the 5 categories of the guidelines, 31 service pages in `en`/`am`/`om`, old addresses redirect
+- [x] Invitation categories birthday, graduation, religious celebration, corporate event; one design for every category
+- [x] Admin → Pages, Languages, Import and Launch Check restored; staff can create pages and edit every website text
+- [x] Page titles, descriptions and share images from Admin → Pages are used on the website
+- [x] No `[PLACEHOLDER]` text is shown to visitors; empty contact details are hidden
+- [x] Budget ranges come from Settings; Privacy Policy, Terms and 6 planning guides written
+- [x] Emails report real failures; calendar file and rate limiting corrected; consent banner in 3 languages

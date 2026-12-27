@@ -12,12 +12,12 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-royal-wine text-warm-ivory hover:bg-royal-wine-hover active:bg-royal-wine-active border border-transparent shadow-xs",
+    "bg-wine text-ivory hover:bg-espresso active:bg-dark-espresso-hover border border-transparent shadow-[0_8px_20px_rgb(165_46_59/0.22)]",
   secondary:
-    "bg-transparent text-royal-wine border border-royal-wine hover:bg-royal-wine-tint active:bg-royal-wine-tint",
-  gold: "bg-antique-gold text-dark-espresso hover:bg-antique-gold-hover border border-transparent shadow-xs",
+    "bg-transparent text-espresso border border-espresso/55 hover:bg-espresso/5 active:bg-espresso/10",
+  gold: "bg-gold text-espresso hover:bg-gold/90 border border-transparent shadow-xs",
   ghost:
-    "bg-transparent text-dark-espresso hover:bg-warm-ivory-muted border border-transparent",
+    "bg-transparent text-espresso hover:bg-espresso/5 border border-transparent",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -37,8 +37,8 @@ export function buttonClasses({
   className?: string;
 }): string {
   return cn(
-    "inline-flex items-center justify-center gap-2 rounded-sm font-medium tracking-wide transition-colors duration-200",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-royal-wine",
+    "inline-flex items-center justify-center gap-2 rounded-sm font-semibold tracking-wide transition-colors duration-200",
+    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wine",
     "disabled:pointer-events-none disabled:opacity-50",
     "cursor-pointer",
     variantClasses[variant],

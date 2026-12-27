@@ -3,6 +3,44 @@ import type { BlogKind } from "@/generated/prisma/client";
 import { getLocalized } from "@/modules/i18n/localized";
 import type { AppLocale } from "@/modules/i18n/routing";
 import { sanitizeRichTextHtml } from "@/modules/content/sanitize";
+import { isRealText } from "@/modules/content/placeholder";
+
+type ResourceTranslation = {
+  locale: AppLocale;
+  title: string;
+  excerpt: string | null;
+  body: unknown;
+};
+
+function isReady(t: ResourceTranslation): boolean {
+  const html = (t.body as { html?: unknown } | null)?.html;
+  return (
+    isRealText(t.title) &&
+    isRealText(html) &&
+    (!t.excerpt?.trim() || isRealText(t.excerpt))
+  );
+}
+
+/** Translations that are finished. Texts still waiting for review stay hidden. */
+function readyTranslations<T extends ResourceTranslation>(rows: T[]): T[] {
+  return rows.filter(isReady);
+}
+
+/** False while every translation is empty or still marked as unfinished. */
+export function isResourceReadable(rows: ResourceTranslation[]): boolean {
+  return rows.some(isReady);
+}
+
+/** Published guides that have finished text, for the sitemap. */
+export async function getPublicResourceSlugs() {
+  const posts = await db.blogPost.findMany({
+    where: { deletedAt: null, status: "PUBLISHED" },
+    include: { translations: true },
+  });
+  return posts
+    .filter((p) => readyTranslations(p.translations).length > 0)
+    .map((p) => ({ slug: p.slug, updatedAt: p.updatedAt }));
+}
 
 function toLocaleMap<T extends { locale: AppLocale }>(
   translations: T[]
@@ -72,8 +110,10 @@ export async function getPublicResourcesList(
     },
   });
 
-  return posts.map((post) => {
-    const tr = getLocalized(toLocaleMap(post.translations), locale).value;
+  return posts.flatMap((post) => {
+    const ready = readyTranslations(post.translations);
+    if (ready.length === 0) return [];
+    const tr = getLocalized(toLocaleMap(ready), locale).value;
     const catTr = getLocalized(
       toLocaleMap(post.category.translations),
       locale
@@ -106,9 +146,10 @@ export async function getPublicResourceBySlug(slug: string, locale: AppLocale) {
     },
   });
 
-  if (!post) return null;
+  const ready = post ? readyTranslations(post.translations) : [];
+  if (!post || ready.length === 0) return null;
 
-  const tr = getLocalized(toLocaleMap(post.translations), locale).value;
+  const tr = getLocalized(toLocaleMap(ready), locale).value;
   const catTr = getLocalized(
     toLocaleMap(post.category.translations),
     locale
@@ -127,7 +168,6 @@ export async function getPublicResourceBySlug(slug: string, locale: AppLocale) {
       status: "PUBLISHED",
     },
     orderBy: { publishedAt: "desc" },
-    take: 3,
     include: { translations: true },
   });
 
@@ -148,15 +188,19 @@ export async function getPublicResourceBySlug(slug: string, locale: AppLocale) {
     headings,
     readingTimeMinutes,
     faqs,
-    related: relatedRaw.map((r) => {
-      const rt = getLocalized(toLocaleMap(r.translations), locale).value;
-      return {
-        id: r.id,
-        slug: r.slug,
-        kind: r.kind,
-        title: rt?.title ?? r.slug,
-        excerpt: rt?.excerpt ?? "",
-      };
-    }),
+    related: relatedRaw
+      .map((r) => ({ ...r, translations: readyTranslations(r.translations) }))
+      .filter((r) => r.translations.length > 0)
+      .slice(0, 3)
+      .map((r) => {
+        const rt = getLocalized(toLocaleMap(r.translations), locale).value;
+        return {
+          id: r.id,
+          slug: r.slug,
+          kind: r.kind,
+          title: rt?.title ?? r.slug,
+          excerpt: rt?.excerpt ?? "",
+        };
+      }),
   };
 }

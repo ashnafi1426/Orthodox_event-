@@ -1,22 +1,21 @@
 import * as React from "react";
 import { MessageCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { TrackedAnchor } from "./TrackedLink";
 
 /**
- * Floating WhatsApp contact button. Renders only when NEXT_PUBLIC_WHATSAPP_NUMBER is configured.
+ * Floating WhatsApp contact button. Renders only when a number is configured.
  */
 export function WhatsAppButton({ phoneNumber }: { phoneNumber?: string }) {
   const t = useTranslations("common");
-  const rawNumber =
-    phoneNumber && !phoneNumber.includes("[PLACEHOLDER") && phoneNumber.trim()
-      ? phoneNumber
-      : (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "");
-  const sanitized = rawNumber.replace(/[^\d]/g, "");
+  const sanitized = (phoneNumber ?? "").replace(/[^\d]/g, "");
 
   if (!sanitized) return null;
 
   return (
-    <a
+    <TrackedAnchor
+      event="whatsapp_click"
+      placement="floating_button"
       href={`https://wa.me/${sanitized}`}
       target="_blank"
       rel="noopener noreferrer"
@@ -25,6 +24,6 @@ export function WhatsAppButton({ phoneNumber }: { phoneNumber?: string }) {
     >
       <MessageCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
       <span className="hidden sm:inline">{t("whatsappLabel")}</span>
-    </a>
+    </TrackedAnchor>
   );
 }

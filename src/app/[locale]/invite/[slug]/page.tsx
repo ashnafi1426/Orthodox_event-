@@ -9,9 +9,11 @@ import {
   parseLayoutConfig,
   type InvitationRenderData,
 } from "@/modules/invitations/layout";
+import { isValidInvitationPreviewToken } from "@/modules/invitations/preview";
 import { InvitationRenderer } from "@/components/invitations/InvitationRenderer";
 import { InviteRsvpForm } from "@/components/invitations/InviteRsvpForm";
 import { InviteShareBar } from "@/components/invitations/InviteShareBar";
+import { parseInvitationDate } from "@/modules/invitations/client-helpers";
 import { Container } from "@/components/ui/Container";
 import { cn } from "@/lib/cn";
 
@@ -69,10 +71,13 @@ export async function generateMetadata({
 
 export default async function PublicClientInvitePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string; slug: string }>;
+  searchParams: Promise<{ preview?: string }>;
 }) {
   const { locale, slug } = await params;
+  const { preview } = await searchParams;
   const resolvedLocale: AppLocale = hasLocale(routing.locales, locale)
     ? locale
     : routing.defaultLocale;
@@ -82,7 +87,11 @@ export default async function PublicClientInvitePage({
     include: { template: true },
   });
 
-  if (!invitation || invitation.status === "DRAFT") {
+  const isDraftPreview =
+    invitation?.status === "DRAFT" &&
+    isValidInvitationPreviewToken(invitation.id, preview);
+
+  if (!invitation || (invitation.status === "DRAFT" && !isDraftPreview)) {
     notFound();
   }
 
@@ -131,6 +140,11 @@ export default async function PublicClientInvitePage({
   return (
     <main className="bg-warm-ivory min-h-screen py-10 sm:py-16">
       <Container size="narrow" className="space-y-8">
+        {isDraftPreview && (
+          <div className="border-antique-gold bg-warm-ivory-soft text-dark-espresso rounded-sm border px-4 py-2.5 text-center text-xs font-medium">
+            Draft Preview — This invitation is not yet published to guests.
+          </div>
+        )}
         {/* Language Toggle if multiple languages enabled */}
         {enabledLocales.length > 1 && (
           <nav
@@ -170,6 +184,7 @@ export default async function PublicClientInvitePage({
           slug={invitation.slug}
           shareUrl={shareUrl}
           whatsappText={`${data.names || ""} — ${t("whatsappSharePrefix")}`}
+          hasCalendarDate={parseInvitationDate(data.date) !== null}
           labels={{
             addToCalendar: t("addToCalendar"),
             shareWhatsApp: t("shareWhatsApp"),

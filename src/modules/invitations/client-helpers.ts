@@ -58,6 +58,51 @@ function escapeIcsText(val: string): string {
     .replace(/;/g, "\\;");
 }
 
+function pad(value: number, length = 2): string {
+  return String(value).padStart(length, "0");
+}
+
+/** Reads "2027-03-27" or an English date such as "Saturday, March 27, 2027". */
+export function parseInvitationDate(
+  raw: string | null | undefined
+): { year: number; month: number; day: number } | null {
+  const text = raw?.trim() ?? "";
+  const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/);
+  if (iso) {
+    const [year, month, day] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
+    const check = new Date(Date.UTC(year, month - 1, day));
+    return check.getUTCMonth() === month - 1 && check.getUTCDate() === day
+      ? { year, month, day }
+      : null;
+  }
+  if (!/[a-z]{3,}/i.test(text) || !/\b\d{4}\b/.test(text)) return null;
+  const parsed = new Date(text);
+  return Number.isNaN(parsed.getTime())
+    ? null
+    : {
+        year: parsed.getFullYear(),
+        month: parsed.getMonth() + 1,
+        day: parsed.getDate(),
+      };
+}
+
+/** Reads "09:30" or "9:30 AM". Anything else, such as Ethiopian clock time, is null. */
+function parseClockTime(
+  raw: string | undefined
+): { hours: number; minutes: number } | null {
+  const match = raw?.trim().match(/^(\d{1,2}):(\d{2})\s*(am|pm)?$/i);
+  if (!match) return null;
+  let hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const half = match[3]?.toLowerCase();
+  if (minutes > 59 || hours > 23 || (half && (hours < 1 || hours > 12))) {
+    return null;
+  }
+  if (half === "pm" && hours < 12) hours += 12;
+  if (half === "am" && hours === 12) hours = 0;
+  return { hours, minutes };
+}
+
 function formatIcsUtc(d: Date): string {
   return d
     .toISOString()
@@ -66,7 +111,9 @@ function formatIcsUtc(d: Date): string {
 }
 
 /**
- * Generates an RFC 5545 .ics calendar event string for an invitation.
+ * Generates an RFC 5545 .ics calendar event string for an invitation, or null when
+ * the date cannot be understood. Times are the local time at the celebration, so
+ * they carry no "Z"; without a clear time the event covers the whole day.
  */
 export function buildInvitationIcs(input: {
   uid: string;
@@ -77,24 +124,28 @@ export function buildInvitationIcs(input: {
   venue?: string;
   description?: string;
   url: string;
-}): string {
-  const parsedDate = new Date(input.date);
-  const start = Number.isNaN(parsedDate.getTime())
-    ? new Date("2027-01-01T09:00:00Z")
-    : parsedDate;
+}): string | null {
+  const day = parseInvitationDate(input.date);
+  if (!day) return null;
+  const clock = parseClockTime(input.time);
 
-  if (input.time) {
-    const match = input.time.match(/(\d{1,2}):(\d{2})/);
-    if (match) {
-      const hours = Number(match[1]);
-      const mins = Number(match[2]);
-      if (hours >= 0 && hours <= 23 && mins >= 0 && mins <= 59) {
-        start.setUTCHours(hours, mins, 0, 0);
-      }
-    }
-  }
-
-  const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+  // UTC arithmetic is used only to add hours or days without a time zone shift.
+  const start = new Date(
+    Date.UTC(
+      day.year,
+      day.month - 1,
+      day.day,
+      clock?.hours ?? 0,
+      clock?.minutes ?? 0
+    )
+  );
+  const end = new Date(start.getTime() + (clock ? 2 : 24) * 60 * 60 * 1000);
+  const dateOf = (d: Date) =>
+    `${pad(d.getUTCFullYear(), 4)}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
+  const stamp = (d: Date) =>
+    clock
+      ? `:${dateOf(d)}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00`
+      : `;VALUE=DATE:${dateOf(d)}`;
   const locationParts = [input.church, input.venue].filter(Boolean);
   const location = locationParts.join(" — ");
 
@@ -107,8 +158,8 @@ export function buildInvitationIcs(input: {
     "BEGIN:VEVENT",
     `UID:${input.uid}@sephelia`,
     `DTSTAMP:${formatIcsUtc(new Date())}`,
-    `DTSTART:${formatIcsUtc(start)}`,
-    `DTEND:${formatIcsUtc(end)}`,
+    `DTSTART${stamp(start)}`,
+    `DTEND${stamp(end)}`,
     `SUMMARY:${escapeIcsText(input.title)}`,
     ...(location ? [`LOCATION:${escapeIcsText(location)}`] : []),
     ...(input.description

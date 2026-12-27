@@ -1,6 +1,24 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
+import {
+  Ban,
+  Check,
+  Filter,
+  KeyRound,
+  MoreVertical,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Shield,
+  ShieldOff,
+  Trash2,
+  UserCheck,
+  UserX,
+  X,
+} from "lucide-react";
 import type { AdminRole } from "@/generated/prisma/client";
 import {
   createAdminUserAction,
@@ -11,11 +29,11 @@ import {
   updateAdminUserAction,
   updateAdminUserRoleAction,
 } from "@/modules/auth/users-actions";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
+import { cn } from "@/lib/cn";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { useToast } from "./ToastContext";
 
@@ -37,6 +55,13 @@ const ROLES: AdminRole[] = [
   "INQUIRY_MANAGER",
 ];
 
+const ROLE_LABELS: Record<AdminRole, string> = {
+  SUPER_ADMIN: "SUPER ADMIN",
+  CONTENT_ADMIN: "CONTENT ADMIN",
+  PORTFOLIO_MANAGER: "PORTFOLIO MGR",
+  INQUIRY_MANAGER: "INQUIRY MGR",
+};
+
 export function UsersManager({
   users,
   currentUserId,
@@ -44,9 +69,20 @@ export function UsersManager({
   users: AdminUserRow[];
   currentUserId: string;
 }) {
+  const router = useRouter();
   const { addToast } = useToast();
+  const [createModalOpen, setCreateModalOpen] = React.useState(false);
   const [createState, createAction, createPending] = React.useActionState(
-    createAdminUserAction,
+    async (
+      prev: Awaited<ReturnType<typeof createAdminUserAction>> | null,
+      formData: FormData
+    ) => {
+      const res = await createAdminUserAction(prev, formData);
+      if (res.ok) {
+        setCreateModalOpen(false);
+      }
+      return res;
+    },
     null
   );
   const [confirmToggle, setConfirmToggle] = React.useState<AdminUserRow | null>(
@@ -60,9 +96,15 @@ export function UsersManager({
   );
   const [editName, setEditName] = React.useState("");
   const [editEmail, setEditEmail] = React.useState("");
+  const [openMenuId, setOpenMenuId] = React.useState<string | null>(null);
+  const [filterOpen, setFilterOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [roleFilter, setRoleFilter] = React.useState<string>("ALL");
+  const [statusFilter, setStatusFilter] = React.useState<
+    "ALL" | "ACTIVE" | "INACTIVE"
+  >("ALL");
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [refreshing, setRefreshing] = React.useState(false);
 
   React.useEffect(() => {
     if (!createState) return;
@@ -71,6 +113,12 @@ export function UsersManager({
       tone: createState.ok ? "success" : "error",
     });
   }, [createState, addToast]);
+
+  const handleRefresh = () => {
+    setRefreshing(true);
+    router.refresh();
+    setTimeout(() => setRefreshing(false), 450);
+  };
 
   const handleRoleChange = async (userId: string, nextRole: string) => {
     setBusyId(userId);
@@ -98,6 +146,7 @@ export function UsersManager({
   };
 
   const handleResetLink = async (userId: string) => {
+    setOpenMenuId(null);
     setBusyId(userId);
     try {
       const res = await sendUserPasswordResetAction(userId);
@@ -108,6 +157,7 @@ export function UsersManager({
   };
 
   const handleRevokeSessions = async (userId: string) => {
+    setOpenMenuId(null);
     setBusyId(userId);
     try {
       const res = await revokeUserSessionsAction(userId);
@@ -123,13 +173,13 @@ export function UsersManager({
     try {
       const res = await deleteAdminUserAction(confirmDelete.id);
       addToast({ title: res.message, tone: res.ok ? "success" : "error" });
-      if (res.ok) setConfirmDelete(null);
+      setConfirmDelete(null);
     } finally {
       setBusyId(null);
     }
   };
 
-  const handleSaveEdit = async (e: React.FormEvent) => {
+  const handleEditSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingUser) return;
     setBusyId(editingUser.id);
@@ -146,249 +196,560 @@ export function UsersManager({
     }
   };
 
+  const activeCount = users.filter((u) => u.isActive).length;
+  const inactiveCount = users.length - activeCount;
+
   const filteredUsers = users.filter((u) => {
-    const q = searchQuery.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      u.name.toLowerCase().includes(q) ||
-      u.email.toLowerCase().includes(q);
-    const matchesRole = roleFilter === "ALL" || u.role === roleFilter;
-    return matchesSearch && matchesRole;
+    if (roleFilter !== "ALL" && u.role !== roleFilter) return false;
+    if (statusFilter === "ACTIVE" && !u.isActive) return false;
+    if (statusFilter === "INACTIVE" && u.isActive) return false;
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)
+    );
   });
 
+  const handleResetFilters = () => {
+    setSearchQuery("");
+    setRoleFilter("ALL");
+    setStatusFilter("ALL");
+  };
+
   return (
-    <div className="space-y-8">
-      <section className="border-warm-ivory-border bg-warm-ivory-soft rounded-xl border p-6">
-        <h2 className="text-dark-espresso mb-4 text-xl font-medium">
-          Create Admin User
-        </h2>
-        <form
-          action={createAction}
-          className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4"
-        >
-          <FormField id="new-user-name" label="Full Name" required>
-            {(props) => <Input {...props} name="name" required />}
-          </FormField>
-
-          <FormField id="new-user-email" label="Email" required>
-            {(props) => <Input {...props} name="email" type="email" required />}
-          </FormField>
-
-          <FormField id="new-user-role" label="Role" required>
-            {(props) => (
-              <Select {...props} name="role" defaultValue="CONTENT_ADMIN">
-                {ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </FormField>
-
-          <FormField
-            id="new-user-password"
-            label="Temporary Password"
-            hint="Min 12 chars, upper/lower/number."
-            required
-          >
-            {(props) => (
-              <Input
-                {...props}
-                name="temporaryPassword"
-                type="password"
-                required
-              />
-            )}
-          </FormField>
-
-          <div className="md:col-span-2 lg:col-span-4">
-            <Button type="submit" variant="primary" disabled={createPending}>
-              {createPending ? "Creating..." : "Create User"}
-            </Button>
-          </div>
-        </form>
-      </section>
-
-      <section className="border-warm-ivory-border bg-warm-ivory-soft space-y-4 overflow-x-auto rounded-xl border p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Input
-            type="search"
-            aria-label="Search admin users"
-            placeholder="Search by name or email..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="max-w-xs"
-          />
-          <Select
-            aria-label="Filter by role"
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-            className="w-48"
-          >
-            <option value="ALL">All Roles</option>
-            {ROLES.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </Select>
+    <div className="space-y-5">
+      {/* 3 Summary KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <p className="text-[11px] font-semibold tracking-[0.05em] text-[#64748B] uppercase dark:text-slate-400">
+            Total Staff
+          </p>
+          <p className="mt-2 text-3xl leading-none font-bold tracking-tight text-slate-900 dark:text-white">
+            {users.length}
+          </p>
         </div>
 
-        {editingUser && (
-          <form
-            onSubmit={handleSaveEdit}
-            className="border-antique-gold/40 grid grid-cols-1 gap-3 rounded-sm border bg-white p-4 md:grid-cols-3"
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <p className="text-[11px] font-semibold tracking-[0.05em] text-[#64748B] uppercase dark:text-slate-400">
+            Active Accounts
+          </p>
+          <p className="mt-2 text-3xl leading-none font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
+            {activeCount}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <p className="text-[11px] font-semibold tracking-[0.05em] text-[#64748B] uppercase dark:text-slate-400">
+            Inactive Accounts
+          </p>
+          <p className="text-royal-wine mt-2 text-3xl leading-none font-bold tracking-tight dark:text-rose-400">
+            {inactiveCount}
+          </p>
+        </div>
+      </div>
+
+      {/* Search & Action Toolbar */}
+      {/* Search & Filter Toolbar */}
+      <div className="border-espresso/12 bg-ivory flex flex-wrap items-center gap-3 rounded-2xl border p-3.5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+        <div className="relative min-w-[220px] flex-1">
+          <Search
+            className="text-espresso/50 pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search staff by name or email..."
+            aria-label="Search users"
+            className="border-espresso/20 bg-ivory text-espresso placeholder:text-espresso/50 focus:border-wine h-10 w-full rounded-xl border pr-3 pl-9 text-sm focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setFilterOpen((v) => !v)}
+          aria-expanded={filterOpen}
+          className={cn(
+            "inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors",
+            filterOpen
+              ? "border-wine/30 bg-wine/10 text-wine"
+              : "border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+          )}
+        >
+          {filterOpen ? (
+            <>
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Hide Filter</span>
+            </>
+          ) : (
+            <>
+              <Filter className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Filter</span>
+            </>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={handleRefresh}
+          title="Refresh list"
+          aria-label="Refresh user list"
+          className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-700"
+        >
+          <RefreshCw
+            className={cn("h-4 w-4", refreshing && "animate-spin")}
+            aria-hidden="true"
+          />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCreateModalOpen(true)}
+          className="bg-wine text-ivory hover:bg-espresso inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl px-4 text-xs font-semibold shadow-xs transition-colors"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span>Invite User</span>
+        </button>
+      </div>
+
+      {/* Collapsible Filter Panel */}
+      {filterOpen && (
+        <div className="grid grid-cols-1 items-end gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:grid-cols-3 dark:border-slate-700/80 dark:bg-slate-800">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="users-filter-role"
+              className="block text-xs font-semibold text-slate-600 dark:text-slate-300"
+            >
+              Role
+            </label>
+            <select
+              id="users-filter-role"
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+              className="h-10 w-full cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              <option value="ALL">All</option>
+              {ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABELS[r]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="users-filter-status"
+              className="block text-xs font-semibold text-slate-600 dark:text-slate-300"
+            >
+              Status
+            </label>
+            <select
+              id="users-filter-status"
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(e.target.value as "ALL" | "ACTIVE" | "INACTIVE")
+              }
+              className="h-10 w-full cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="ACTIVE">Active</option>
+              <option value="INACTIVE">Inactive</option>
+            </select>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleResetFilters}
+            className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
           >
-            <Input
-              aria-label="Edit user name"
-              value={editName}
-              onChange={(e) => setEditName(e.target.value)}
-              required
-            />
-            <Input
-              aria-label="Edit user email"
-              type="email"
-              value={editEmail}
-              onChange={(e) => setEditEmail(e.target.value)}
-              required
-            />
-            <div className="flex gap-2">
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={busyId === editingUser.id}
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Reset Filters</span>
+          </button>
+        </div>
+      )}
+
+      {/* Staff Table */}
+      <section className="border-espresso/12 bg-ivory overflow-hidden rounded-2xl border shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <thead className="bg-espresso text-ivory text-[11px] font-semibold tracking-[0.04em] uppercase">
+              <tr>
+                <th className="px-5 py-3.5">Full Name</th>
+                <th className="px-4 py-3.5">Email Address</th>
+                <th className="px-4 py-3.5">Role</th>
+                <th className="px-4 py-3.5">Last Login</th>
+                <th className="px-4 py-3.5">Status</th>
+                <th className="px-5 py-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-espresso/10 divide-y dark:divide-slate-700/70">
+              {filteredUsers.map((u) => {
+                const isSelf = u.id === currentUserId;
+                const isBusy = busyId === u.id;
+                const initial = (u.name?.trim()[0] || "U").toUpperCase();
+                return (
+                  <tr
+                    key={u.id}
+                    className="bg-ivory hover:bg-espresso/5 transition-colors dark:bg-slate-800 dark:hover:bg-slate-700/30"
+                  >
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <span className="bg-wine/10 text-wine flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold dark:bg-rose-950/60 dark:text-rose-300">
+                          {initial}
+                        </span>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-espresso font-semibold dark:text-white">
+                              {u.name}
+                            </span>
+                            {isSelf && (
+                              <span className="border-espresso/20 bg-espresso/5 text-espresso rounded-full border px-2 py-0.5 text-[10px] font-semibold dark:bg-slate-700 dark:text-slate-300">
+                                You
+                              </span>
+                            )}
+                          </div>
+                          {u.mustChangePassword && (
+                            <span className="text-wine text-[11px] font-medium dark:text-amber-400">
+                              Password change required
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+
+                    <td className="text-espresso/75 px-4 py-3.5 dark:text-slate-300">
+                      {u.email}
+                    </td>
+
+                    <td className="px-4 py-3.5">
+                      <div className="border-espresso/40 text-espresso inline-flex items-center gap-1.5 rounded-full border bg-transparent px-2.5 py-1 text-[11px] font-semibold dark:border-slate-500 dark:text-slate-200">
+                        <Shield
+                          className="h-3 w-3 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <select
+                          aria-label={`Role for ${u.name}`}
+                          value={u.role}
+                          disabled={isSelf || isBusy}
+                          onChange={(e) =>
+                            handleRoleChange(u.id, e.target.value)
+                          }
+                          className="cursor-pointer bg-transparent pr-1 font-semibold focus:outline-none disabled:cursor-not-allowed disabled:opacity-80"
+                        >
+                          {ROLES.map((r) => (
+                            <option
+                              key={r}
+                              value={r}
+                              className="bg-ivory text-espresso dark:bg-slate-800 dark:text-white"
+                            >
+                              {ROLE_LABELS[r]}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </td>
+
+                    <td className="text-espresso/65 px-4 py-3.5 text-xs dark:text-slate-400">
+                      {u.lastLoginAt
+                        ? new Date(u.lastLoginAt).toLocaleDateString()
+                        : "Never"}
+                    </td>
+
+                    <td className="px-4 py-3.5">
+                      {u.isActive ? (
+                        <span className="bg-espresso text-ivory inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold">
+                          <Check className="h-3 w-3" aria-hidden="true" />
+                          <span>Active</span>
+                        </span>
+                      ) : (
+                        <span className="border-wine text-wine inline-flex items-center gap-1.5 rounded-full border bg-transparent px-2.5 py-1 text-[11px] font-semibold">
+                          <Ban className="h-3 w-3" aria-hidden="true" />
+                          <span>Suspended</span>
+                        </span>
+                      )}
+                    </td>
+
+                    <td className="relative px-5 py-3.5 text-right">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          setOpenMenuId((cur) => (cur === u.id ? null : u.id))
+                        }
+                        aria-label={`Actions for ${u.name}`}
+                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-700"
+                      >
+                        <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                      </button>
+
+                      {openMenuId === u.id && (
+                        <div className="absolute right-5 z-20 mt-1 w-48 rounded-xl border border-slate-200 bg-white p-1.5 text-left shadow-lg dark:border-slate-700 dark:bg-slate-800">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setEditingUser(u);
+                              setEditName(u.name);
+                              setEditEmail(u.email);
+                            }}
+                            className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700"
+                          >
+                            <Pencil className="h-3.5 w-3.5 text-slate-400" />
+                            <span>Edit Details</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleResetLink(u.id)}
+                            className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700"
+                          >
+                            <KeyRound className="h-3.5 w-3.5 text-slate-400" />
+                            <span>Send Password Reset</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleRevokeSessions(u.id)}
+                            className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700"
+                          >
+                            <ShieldOff className="h-3.5 w-3.5 text-slate-400" />
+                            <span>Revoke Sessions</span>
+                          </button>
+                          {!isSelf && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  setConfirmToggle(u);
+                                }}
+                                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700"
+                              >
+                                {u.isActive ? (
+                                  <>
+                                    <UserX className="h-3.5 w-3.5 text-amber-500" />
+                                    <span>Disable Account</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <UserCheck className="h-3.5 w-3.5 text-emerald-500" />
+                                    <span>Enable Account</span>
+                                  </>
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  setConfirmDelete(u);
+                                }}
+                                className="text-royal-wine flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                <span>Delete User</span>
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+              {filteredUsers.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-5 py-10 text-center text-sm text-slate-500 dark:text-slate-400"
+                  >
+                    No matching administrator accounts found.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Create Admin User Modal */}
+      {createModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="create-user-title"
+          onClick={() => setCreateModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h2
+                  id="create-user-title"
+                  className="text-lg font-bold text-slate-900 dark:text-white"
+                >
+                  Create Admin User
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Add a staff member and assign their access role.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCreateModalOpen(false)}
+                aria-label="Close modal"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700"
               >
-                Save Changes
-              </Button>
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form action={createAction} className="space-y-4">
+              <FormField id="new-name" label="Full Name" required>
+                {(props) => (
+                  <Input {...props} name="name" placeholder="Abebe Bikila" />
+                )}
+              </FormField>
+
+              <FormField id="new-email" label="Email Address" required>
+                {(props) => (
+                  <Input
+                    {...props}
+                    name="email"
+                    type="email"
+                    placeholder="staff@sephelia.com"
+                  />
+                )}
+              </FormField>
+
+              <FormField id="new-role" label="Role" required>
+                {(props) => (
+                  <Select {...props} name="role" defaultValue="CONTENT_ADMIN">
+                    {ROLES.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </FormField>
+
+              <FormField
+                id="new-password"
+                label="Temporary Password"
+                hint="Min 12 chars, upper/lower/number."
+                required
+              >
+                {(props) => (
+                  <Input
+                    {...props}
+                    name="password"
+                    type="password"
+                    autoComplete="new-password"
+                  />
+                )}
+              </FormField>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setCreateModalOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={createPending}>
+                  {createPending ? "Creating..." : "Create User"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit User Modal */}
+      {editingUser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-user-title"
+          onClick={() => setEditingUser(null)}
+        >
+          <form
+            onSubmit={handleEditSave}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800"
+          >
+            <h2
+              id="edit-user-title"
+              className="text-lg font-bold text-slate-900 dark:text-white"
+            >
+              Edit Administrator
+            </h2>
+            <FormField id="edit-user-name" label="Full Name" required>
+              {(props) => (
+                <Input
+                  {...props}
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                />
+              )}
+            </FormField>
+            <FormField id="edit-user-email" label="Email Address" required>
+              {(props) => (
+                <Input
+                  {...props}
+                  type="email"
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                />
+              )}
+            </FormField>
+            <div className="flex justify-end gap-2 pt-2">
               <Button
                 type="button"
-                variant="ghost"
+                variant="secondary"
                 onClick={() => setEditingUser(null)}
               >
                 Cancel
               </Button>
+              <Button type="submit" disabled={busyId === editingUser.id}>
+                Save Changes
+              </Button>
             </div>
           </form>
-        )}
-
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-warm-ivory-border text-dark-espresso-muted border-b text-xs uppercase">
-              <th className="py-3 pr-4">Name</th>
-              <th className="py-3 pr-4">Email</th>
-              <th className="py-3 pr-4">Role</th>
-              <th className="py-3 pr-4">Status</th>
-              <th className="py-3">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-warm-ivory-muted divide-y">
-            {filteredUsers.map((u) => {
-              const isSelf = u.id === currentUserId;
-              return (
-                <tr key={u.id}>
-                  <td className="text-dark-espresso py-3 pr-4 font-medium">
-                    {u.name}
-                  </td>
-                  <td className="text-dark-espresso-muted py-3 pr-4">
-                    {u.email}
-                  </td>
-                  <td className="py-3 pr-4">
-                    <Select
-                      aria-label={`Role for ${u.name}`}
-                      value={u.role}
-                      disabled={isSelf || busyId === u.id}
-                      onChange={(e) => handleRoleChange(u.id, e.target.value)}
-                      className="min-w-44"
-                    >
-                      {ROLES.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </Select>
-                  </td>
-                  <td className="py-3 pr-4">
-                    <Badge variant={u.isActive ? "wine" : "neutral"}>
-                      {u.isActive ? "Active" : "Inactive"}
-                    </Badge>
-                  </td>
-                  <td className="py-3">
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        variant="ghost"
-                        disabled={busyId === u.id}
-                        onClick={() => {
-                          setEditingUser(u);
-                          setEditName(u.name);
-                          setEditEmail(u.email);
-                        }}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        disabled={busyId === u.id || !u.isActive}
-                        onClick={() => handleResetLink(u.id)}
-                      >
-                        Reset Password
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        disabled={busyId === u.id}
-                        onClick={() => handleRevokeSessions(u.id)}
-                      >
-                        Revoke Sessions
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        disabled={isSelf || busyId === u.id}
-                        onClick={() => setConfirmToggle(u)}
-                      >
-                        {u.isActive ? "Deactivate" : "Activate"}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        disabled={isSelf || busyId === u.id}
-                        onClick={() => setConfirmDelete(u)}
-                      >
-                        Delete
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </section>
+        </div>
+      )}
 
       <ConfirmDialog
         open={Boolean(confirmToggle)}
-        onClose={() => setConfirmToggle(null)}
-        onConfirm={handleToggleConfirm}
-        busy={Boolean(busyId)}
         title={
           confirmToggle?.isActive
-            ? "Deactivate Admin User"
-            : "Activate Admin User"
+            ? "Disable administrator account?"
+            : "Enable administrator account?"
         }
         description={
           confirmToggle?.isActive
-            ? `Deactivating ${confirmToggle.name} will immediately block admin sign-in.`
-            : `Reactivate ${confirmToggle?.name ?? ""}?`
+            ? `${confirmToggle?.email} will immediately lose admin access and active sessions.`
+            : `${confirmToggle?.email} will be able to sign in again.`
         }
-        confirmLabel={confirmToggle?.isActive ? "Deactivate" : "Activate"}
+        confirmLabel={confirmToggle?.isActive ? "Disable" : "Enable"}
+        busy={Boolean(busyId)}
+        onConfirm={handleToggleConfirm}
+        onClose={() => setConfirmToggle(null)}
       />
 
       <ConfirmDialog
         open={Boolean(confirmDelete)}
-        onClose={() => setConfirmDelete(null)}
-        onConfirm={handleDeleteConfirm}
+        title="Delete administrator account?"
+        description={`This permanently removes ${confirmDelete?.email}. This cannot be undone and cannot remove the last Super Administrator.`}
+        confirmLabel="Delete"
         busy={Boolean(busyId)}
-        title="Delete Admin User"
-        description={`Permanently delete ${confirmDelete?.name ?? ""}? This action is audited and cannot delete the last active Super Admin.`}
-        confirmLabel="Delete User"
+        onConfirm={handleDeleteConfirm}
+        onClose={() => setConfirmDelete(null)}
       />
     </div>
   );

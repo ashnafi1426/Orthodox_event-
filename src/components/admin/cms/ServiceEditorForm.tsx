@@ -62,15 +62,21 @@ export function ServiceEditorForm({
   initial,
   categories,
   mediaItems,
+  onSuccess,
+  onCancel,
 }: {
   initial: ServiceFormValues;
   categories: Array<{ id: string; title: string }>;
   mediaItems: MediaPickerItem[];
+  onSuccess?: () => void;
+  onCancel?: () => void;
 }) {
   const router = useRouter();
   const { addToast } = useToast();
   const [locale, setLocale] = React.useState<AppLocale>("en");
   const [saving, setSaving] = React.useState(false);
+  // A new item gets its web address from the English title.
+  const [autoSlug, setAutoSlug] = React.useState(!initial.slug);
   const [pickerOpen, setPickerOpen] = React.useState(false);
 
   const form = useForm<ServiceFormValues>({ defaultValues: initial });
@@ -122,9 +128,19 @@ export function ServiceEditorForm({
 
       addToast({ title: res.message, tone: res.ok ? "success" : "error" });
       if (res.ok) {
-        router.push("/admin/services");
+        if (onSuccess) {
+          onSuccess();
+        } else {
+          router.push("/admin/services");
+        }
         router.refresh();
       }
+    } catch {
+      addToast({
+        title:
+          "The service was not saved. Check your connection and try again.",
+        tone: "error",
+      });
     } finally {
       setSaving(false);
     }
@@ -132,7 +148,7 @@ export function ServiceEditorForm({
 
   return (
     <form onSubmit={onSubmit} className="space-y-6">
-      <div className="border-warm-ivory-border bg-warm-ivory-soft grid grid-cols-1 gap-4 rounded-sm border p-6 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-5 sm:p-6 md:grid-cols-3 dark:border-slate-700/80 dark:bg-slate-900/40">
         <FormField id="svc-cat" label="Category" required>
           {(props) => (
             <Select
@@ -155,16 +171,20 @@ export function ServiceEditorForm({
               <Input
                 {...props}
                 value={values.slug}
-                onChange={(e) => form.setValue("slug", e.target.value)}
+                onChange={(e) => {
+                  setAutoSlug(false);
+                  form.setValue("slug", e.target.value);
+                }}
               />
-              <Button
-                variant="ghost"
+              <button
+                type="button"
                 onClick={() =>
                   form.setValue("slug", slugify(values.translations.en.title))
                 }
+                className="inline-flex h-11 shrink-0 cursor-pointer items-center rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 Auto
-              </Button>
+              </button>
             </div>
           )}
         </FormField>
@@ -196,9 +216,13 @@ export function ServiceEditorForm({
                 value={values.heroImage}
                 onChange={(e) => form.setValue("heroImage", e.target.value)}
               />
-              <Button variant="secondary" onClick={() => setPickerOpen(true)}>
+              <button
+                type="button"
+                onClick={() => setPickerOpen(true)}
+                className="inline-flex h-11 shrink-0 cursor-pointer items-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
                 Pick
-              </Button>
+              </button>
             </div>
           )}
         </FormField>
@@ -229,7 +253,7 @@ export function ServiceEditorForm({
         completeness={completeness}
       />
 
-      <div className="border-warm-ivory-border bg-warm-ivory-soft space-y-5 rounded-sm border p-6">
+      <div className="space-y-5 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-5 sm:p-6 dark:border-slate-700/80 dark:bg-slate-900/40">
         <FormField
           id={`svc-title-${locale}`}
           label={`Title (${locale.toUpperCase()})`}
@@ -240,9 +264,12 @@ export function ServiceEditorForm({
               {...props}
               lang={locale}
               value={values.translations[locale].title}
-              onChange={(e) =>
-                form.setValue(`translations.${locale}.title`, e.target.value)
-              }
+              onChange={(e) => {
+                form.setValue(`translations.${locale}.title`, e.target.value);
+                if (locale === "en" && autoSlug) {
+                  form.setValue("slug", slugify(e.target.value));
+                }
+              }}
             />
           )}
         </FormField>
@@ -265,7 +292,7 @@ export function ServiceEditorForm({
         </FormField>
 
         <div>
-          <p className="text-dark-espresso mb-1.5 text-sm font-medium">
+          <p className="mb-1.5 text-sm font-medium text-slate-800 dark:text-slate-200">
             Detailed Description ({locale.toUpperCase()})
           </p>
           <RichTextEditor
@@ -359,10 +386,16 @@ export function ServiceEditorForm({
         </FormField>
       </div>
 
-      <div className="flex justify-end gap-3">
-        <Button variant="ghost" onClick={() => router.push("/admin/services")}>
+      <div className="flex items-center justify-end gap-3 border-t border-slate-200/80 pt-4 dark:border-slate-700">
+        <button
+          type="button"
+          onClick={() =>
+            onCancel ? onCancel() : router.push("/admin/services")
+          }
+          className="inline-flex h-10 cursor-pointer items-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+        >
           Cancel
-        </Button>
+        </button>
         <Button type="submit" variant="primary" disabled={saving}>
           {saving ? "Saving..." : "Save Service"}
         </Button>

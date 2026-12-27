@@ -1,11 +1,14 @@
 import Link from "next/link";
 import {
-  ArrowRight,
   ArrowUpRight,
   CheckCircle2,
+  FileText,
+  FolderKanban,
+  Inbox,
   Minus,
   ShieldCheck,
   UserPlus,
+  Users,
 } from "lucide-react";
 import type { AdminRole } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
@@ -14,6 +17,11 @@ import { can, type AdminResource } from "@/modules/auth/permissions";
 import { Badge } from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
+import {
+  RoleDashboardHeaderCard,
+  RoleKpiCard,
+  type KpiAccent,
+} from "@/components/admin/DashboardRolePrimitives";
 
 const MATRIX_ROLES: Array<{ role: AdminRole; label: string }> = [
   { role: "SUPER_ADMIN", label: "Super Admin" },
@@ -62,7 +70,7 @@ export default async function SuperAdminDashboardPage() {
     settingsRows,
     recentLogs,
   ] = await Promise.all([
-    db.inquiry.count(),
+    db.inquiry.count({ where: { deletedAt: null } }),
     db.portfolioProject.count({
       where: { deletedAt: null, status: "PUBLISHED" },
     }),
@@ -92,94 +100,80 @@ export default async function SuperAdminDashboardPage() {
   const contact = settingsMap.get("contact") ?? {};
   const seo = settingsMap.get("seo") ?? {};
 
-  const kpis = [
+  const kpis: Array<{
+    label: string;
+    value: number;
+    hint: string;
+    href: string;
+    accent: KpiAccent;
+    icon: typeof Inbox;
+  }> = [
     {
       label: "Total Inquiries",
       value: inquiriesCount,
       hint: "Client consultations",
       href: "/admin/inquiries",
+      accent: "wine",
+      icon: Inbox,
     },
     {
       label: "Active Portfolios",
       value: portfoliosCount,
       hint: "Published celebrations",
       href: "/admin/portfolio",
+      accent: "indigo",
+      icon: FolderKanban,
     },
     {
       label: "Published Pages",
       value: publishedPagesCount,
       hint: "Live CMS pages",
-      href: "/admin/pages",
+      href: "/admin/content-admin",
+      accent: "emerald",
+      icon: FileText,
     },
     {
       label: "Admin Users",
       value: activeAdminsCount,
       hint: "Active roles assigned",
       href: "/admin/users",
+      accent: "amber",
+      icon: Users,
     },
   ];
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-royal-wine text-xs font-semibold tracking-[0.16em] uppercase">
-            Super Admin / Overview &amp; System Control
-          </p>
-          <h1 className="font-heading text-dark-espresso mt-1 text-3xl font-medium sm:text-4xl">
-            Overview &amp; System Control
-          </h1>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            href="/admin/launch-readiness"
-            className={buttonClasses({
-              variant: "secondary",
-              className: "gap-1.5",
-            })}
-          >
-            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-            <span>Launch Readiness</span>
-          </Link>
-          <Link
-            href="/en"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonClasses({
-              variant: "primary",
-              className: "gap-1.5",
-            })}
-          >
-            <span>View Live Site</span>
-            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <RoleDashboardHeaderCard
+        title="Overview & System Control"
+        roleBadge="Super Admin"
+        subtitle="Real-time overview of inquiries, portfolio approvals, published content, and system governance."
+        actions={
+          <>
+            <Link
+              href="/admin/audit"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              <span>Audit Log</span>
+            </Link>
+            <Link
+              href="/en"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="bg-royal-wine hover:bg-royal-wine-hover inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-xs transition-colors"
+            >
+              <span>View Live Site</span>
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </>
+        }
+      />
 
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {kpis.map((card) => (
-          <Link
-            key={card.label}
-            href={card.href}
-            className="group border-warm-ivory-border bg-warm-ivory-soft hover:border-antique-gold rounded-xl border p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md"
-          >
-            <div className="flex items-center justify-between">
-              <p className="text-dark-espresso-muted text-xs font-medium">
-                {card.label}
-              </p>
-              <ArrowRight
-                className="text-royal-wine h-4 w-4 transition-transform group-hover:translate-x-0.5"
-                aria-hidden="true"
-              />
-            </div>
-            <p className="font-heading text-dark-espresso mt-3 text-4xl font-semibold">
-              {card.value}
-            </p>
-            <p className="text-dark-espresso-muted mt-1 text-xs">{card.hint}</p>
-          </Link>
+          <RoleKpiCard key={card.label} {...card} />
         ))}
       </div>
 

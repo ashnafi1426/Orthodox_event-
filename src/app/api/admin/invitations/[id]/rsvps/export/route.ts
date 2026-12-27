@@ -8,7 +8,7 @@ export async function GET(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const perm = await requireApiPermission("invitations", "EXPORT");
+  const perm = await requireApiPermission("invitation_orders", "EXPORT");
   if (!perm.ok) {
     return perm.response;
   }
@@ -58,6 +58,7 @@ export async function GET(
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="sephelia-rsvps-${invitation.slug}.csv"`,
+      "Cache-Control": "private, no-store",
       "X-Robots-Tag": "noindex, nofollow",
     },
   });

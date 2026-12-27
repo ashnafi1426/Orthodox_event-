@@ -18,8 +18,8 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           "focus-visible:outline-royal-wine focus-visible:outline-2 focus-visible:outline-offset-2",
           "disabled:bg-warm-ivory-muted disabled:cursor-not-allowed disabled:opacity-60",
           hasError
-            ? "border-royal-wine"
-            : "border-warm-ivory-border hover:border-dark-espresso-muted",
+            ? "border-wine"
+            : "border-espresso/55 hover:border-espresso/80",
           className
         )}
         {...props}

@@ -1,13 +1,13 @@
 import Link from "next/link";
+import { ExternalLink, Plus, Search } from "lucide-react";
 import type { InvitationOrderStatus } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { requireAdminPage } from "@/modules/auth/guard";
-import { can } from "@/modules/auth/permissions";
+import { hasDbPermission, requireAdminPage } from "@/modules/auth/guard";
 import type { AppLocale } from "@/modules/i18n/routing";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
+import { CopyLinkButton } from "@/components/admin/invitations/CopyLinkButton";
 import { InvitationCategoryEditor } from "@/components/admin/invitations/InvitationCategoryEditor";
 import { InvitationTemplatesTable } from "@/components/admin/invitations/InvitationTemplatesTable";
-import { Badge } from "@/components/ui/Badge";
 import { cn } from "@/lib/cn";
 
 export const dynamic = "force-dynamic";
@@ -30,12 +30,18 @@ export default async function AdminInvitationsHubPage({
   if (!auth.authorized) return <ForbiddenView />;
   const sp = await searchParams;
 
-  const canManageTemplates = can(auth.user, "update", "invitation_templates");
-  const canManageOrders = can(auth.user, "read", "invitation_orders");
+  const [canManageTemplates, canManageOrders] = await Promise.all([
+    hasDbPermission(auth.user, "invitation_templates", "update"),
+    hasDbPermission(auth.user, "invitation_orders", "read"),
+  ]);
 
   const defaultTab = canManageTemplates ? "templates" : "orders";
   const tab = sp.tab ?? defaultTab;
-  const orderStatusFilter = sp.status ?? "ALL";
+  const orderStatusFilter =
+    ORDER_STATUSES.find((status) => status === sp.status) ?? "ALL";
+  const siteUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"
+  ).replace(/\/$/, "");
   const q = (sp.q ?? "").trim();
 
   const [categories, templates, orders, clientInvitations] = await Promise.all([
@@ -58,7 +64,7 @@ export default async function AdminInvitationsHubPage({
           where: {
             deletedAt: null,
             ...(orderStatusFilter !== "ALL"
-              ? { status: orderStatusFilter as InvitationOrderStatus }
+              ? { status: orderStatusFilter }
               : {}),
             ...(q
               ? {
@@ -122,51 +128,159 @@ export default async function AdminInvitationsHubPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-dark-espresso text-2xl font-semibold">
-            Digital Invitations
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 space-y-1">
+          <h1 className="text-espresso text-2xl font-bold tracking-tight sm:text-[26px] dark:text-white">
+            {tab === "categories"
+              ? "Invitation Categories"
+              : "Digital Invitations"}
           </h1>
-          <p className="text-dark-espresso-muted text-sm">
-            Manage invitation templates, categories, and client design orders.
+          <p className="text-espresso/75 text-sm dark:text-slate-400">
+            {tab === "categories"
+              ? "Manage multilingual category labels and display order."
+              : "Manage invitation templates, categories, client design orders, and live RSVP invitations."}
           </p>
         </div>
-
-        {canManageTemplates && (
+        {tab === "categories" && canManageTemplates ? (
           <Link
-            href="/admin/invitations/templates/new"
-            className="bg-royal-wine text-warm-ivory hover:bg-royal-wine-hover inline-flex min-h-11 items-center rounded-sm px-4 py-2 text-sm font-medium"
+            href="/admin/invitations?tab=categories&new=1"
+            className="bg-wine text-ivory hover:bg-wine/90 focus-visible:outline-wine inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            New Template
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>New Category</span>
+          </Link>
+        ) : (
+          <Link
+            href="/en/invitations"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 focus-visible:outline-wine inline-flex h-9 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Public Gallery</span>
           </Link>
         )}
       </div>
 
-      {/* Tabs */}
-      <div className="border-warm-ivory-border flex flex-wrap gap-2 border-b pb-3">
+      {/* Summary KPI Cards (role-aware; hidden on Categories tab) */}
+      {tab !== "categories" && (
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-4 sm:grid-cols-2",
+            canManageTemplates ? "xl:grid-cols-4" : "xl:grid-cols-4"
+          )}
+        >
+          {(canManageTemplates
+            ? [
+                {
+                  label: "Templates",
+                  value: templateRows.length,
+                  href: "/admin/invitations?tab=templates",
+                },
+                {
+                  label: "Categories",
+                  value: categoryItems.length,
+                  href: "/admin/invitations?tab=categories",
+                },
+                {
+                  label: "Design Orders",
+                  value: orders.length,
+                  href: "/admin/invitations?tab=orders",
+                },
+                {
+                  label: "Client Invitations",
+                  value: clientInvitations.length,
+                  href: "/admin/invitations?tab=client-invitations",
+                },
+              ]
+            : [
+                {
+                  label: "Design Orders",
+                  value: orders.length,
+                  href: "/admin/invitations?tab=orders",
+                },
+                {
+                  label: "Client Invitations",
+                  value: clientInvitations.length,
+                  href: "/admin/invitations?tab=client-invitations",
+                },
+                {
+                  label: "Published",
+                  value: clientInvitations.filter(
+                    (inv) => inv.status === "PUBLISHED"
+                  ).length,
+                  href: "/admin/invitations?tab=client-invitations",
+                },
+                {
+                  label: "Drafts",
+                  value: clientInvitations.filter(
+                    (inv) => inv.status === "DRAFT"
+                  ).length,
+                  href: "/admin/invitations?tab=client-invitations",
+                },
+              ]
+          ).map((card) => (
+            <Link
+              key={card.label}
+              href={card.href}
+              className="border-espresso/12 bg-ivory hover:border-espresso/25 block rounded-2xl border p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700/80 dark:bg-slate-800"
+            >
+              <p className="text-espresso/70 text-[11px] font-semibold tracking-[0.05em] uppercase dark:text-slate-400">
+                {card.label}
+              </p>
+              <p className="text-espresso mt-2.5 text-[28px] leading-none font-bold tracking-tight tabular-nums sm:text-[32px] dark:text-white">
+                {card.value}
+              </p>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {/* Clean Underline Tabs */}
+      <div className="border-espresso/12 flex flex-wrap gap-6 border-b dark:border-slate-700">
         {canManageTemplates && (
           <>
             <Link
               href="/admin/invitations?tab=templates"
               className={cn(
-                "rounded-sm px-4 py-2 text-sm font-medium",
+                "-mb-px inline-flex items-center gap-2 border-b-2 pb-3 text-sm transition-colors",
                 tab === "templates"
-                  ? "bg-royal-wine text-warm-ivory"
-                  : "bg-warm-ivory-soft text-dark-espresso"
+                  ? "border-wine text-wine font-semibold"
+                  : "text-espresso/70 hover:text-espresso border-transparent font-medium dark:text-slate-300"
               )}
             >
-              Templates ({templateRows.length})
+              <span>Templates</span>
+              <span
+                className={cn(
+                  "inline-flex min-w-[22px] items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
+                  tab === "templates"
+                    ? "bg-wine/10 text-wine"
+                    : "bg-espresso/8 text-espresso/70 dark:bg-slate-700 dark:text-slate-300"
+                )}
+              >
+                {templateRows.length}
+              </span>
             </Link>
             <Link
               href="/admin/invitations?tab=categories"
               className={cn(
-                "rounded-sm px-4 py-2 text-sm font-medium",
+                "-mb-px inline-flex items-center gap-2 border-b-2 pb-3 text-sm transition-colors",
                 tab === "categories"
-                  ? "bg-royal-wine text-warm-ivory"
-                  : "bg-warm-ivory-soft text-dark-espresso"
+                  ? "border-wine text-wine font-semibold"
+                  : "text-espresso/70 hover:text-espresso border-transparent font-medium dark:text-slate-300"
               )}
             >
-              Categories ({categoryItems.length})
+              <span>Categories</span>
+              <span
+                className={cn(
+                  "inline-flex min-w-[22px] items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
+                  tab === "categories"
+                    ? "bg-wine/10 text-wine"
+                    : "bg-espresso/8 text-espresso/70 dark:bg-slate-700 dark:text-slate-300"
+                )}
+              >
+                {categoryItems.length}
+              </span>
             </Link>
           </>
         )}
@@ -174,94 +288,153 @@ export default async function AdminInvitationsHubPage({
           <Link
             href="/admin/invitations?tab=orders"
             className={cn(
-              "rounded-sm px-4 py-2 text-sm font-medium",
+              "-mb-px inline-flex items-center gap-2 border-b-2 pb-3 text-sm transition-colors",
               tab === "orders"
-                ? "bg-royal-wine text-warm-ivory"
-                : "bg-warm-ivory-soft text-dark-espresso"
+                ? "border-wine text-wine font-semibold"
+                : "text-espresso/70 hover:text-espresso border-transparent font-medium dark:text-slate-300"
             )}
           >
-            Orders ({orders.length})
+            <span>Orders</span>
+            <span
+              className={cn(
+                "inline-flex min-w-[22px] items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
+                tab === "orders"
+                  ? "bg-wine/10 text-wine"
+                  : "bg-espresso/8 text-espresso/70 dark:bg-slate-700 dark:text-slate-300"
+              )}
+            >
+              {orders.length}
+            </span>
           </Link>
         )}
         <Link
           href="/admin/invitations?tab=client-invitations"
           className={cn(
-            "rounded-sm px-4 py-2 text-sm font-medium",
+            "-mb-px inline-flex items-center gap-2 border-b-2 pb-3 text-sm transition-colors",
             tab === "client-invitations"
-              ? "bg-royal-wine text-warm-ivory"
-              : "bg-warm-ivory-soft text-dark-espresso"
+              ? "border-wine text-wine font-semibold"
+              : "text-espresso/70 hover:text-espresso border-transparent font-medium dark:text-slate-300"
           )}
         >
-          Client Invitations ({clientInvitations.length})
+          <span>Client Invitations</span>
+          <span
+            className={cn(
+              "inline-flex min-w-[22px] items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
+              tab === "client-invitations"
+                ? "bg-wine/10 text-wine"
+                : "bg-espresso/8 text-espresso/70 dark:bg-slate-700 dark:text-slate-300"
+            )}
+          >
+            {clientInvitations.length}
+          </span>
         </Link>
       </div>
 
       {tab === "client-invitations" && (
-        <div className="border-warm-ivory-border bg-warm-ivory-soft overflow-x-auto rounded-sm border">
-          <table className="w-full text-left text-sm">
-            <thead className="border-warm-ivory-border bg-warm-ivory text-dark-espresso-muted border-b text-xs uppercase">
-              <tr>
-                <th className="px-4 py-3">Invitation</th>
-                <th className="px-4 py-3">Template</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">RSVPs</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-warm-ivory-border divide-y">
-              {clientInvitations.map((inv) => {
-                const invData = inv.data as { names?: string };
-                const tplTitle =
-                  inv.template.translations.find((t) => t.locale === "en")
-                    ?.title ?? inv.template.slug;
-                return (
-                  <tr key={inv.id}>
-                    <td className="px-4 py-3 font-medium">
-                      <Link
-                        href={`/admin/invitations/${inv.id}`}
-                        className="text-royal-wine hover:underline"
-                      >
-                        {invData.names || inv.slug}
-                      </Link>
-                      <p className="text-dark-espresso-muted font-mono text-xs">
-                        /{inv.locale}/invite/{inv.slug}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3">{tplTitle}</td>
-                    <td className="px-4 py-3">
-                      <Badge variant="wine">{inv.status}</Badge>
-                    </td>
-                    <td className="px-4 py-3">{inv._count.rsvps}</td>
-                    <td className="px-4 py-3 text-right">
-                      <Link
-                        href={`/admin/invitations/${inv.id}`}
-                        className="text-royal-wine text-xs font-medium hover:underline"
-                      >
-                        Edit &amp; RSVPs
-                      </Link>
+        <section className="border-espresso/12 bg-ivory overflow-hidden rounded-2xl border shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[680px] text-left text-sm">
+              <thead className="border-espresso/12 bg-espresso/[0.03] text-espresso/65 border-b text-[11px] font-semibold tracking-[0.04em] uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
+                <tr>
+                  <th className="px-5 py-3.5">Invitation</th>
+                  <th className="px-4 py-3.5">Template</th>
+                  <th className="px-4 py-3.5">Status</th>
+                  <th className="px-4 py-3.5">RSVPs</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-espresso/10 divide-y dark:divide-slate-700/70">
+                {clientInvitations.map((inv) => {
+                  const invData = inv.data as { names?: string };
+                  const tplTitle =
+                    inv.template.translations.find((t) => t.locale === "en")
+                      ?.title ?? inv.template.slug;
+                  return (
+                    <tr
+                      key={inv.id}
+                      className="hover:bg-espresso/[0.03] transition-colors dark:hover:bg-slate-700/30"
+                    >
+                      <td className="px-5 py-3.5">
+                        <Link
+                          href={`/admin/invitations/${inv.id}`}
+                          className="text-espresso font-semibold hover:underline dark:text-white"
+                        >
+                          {invData.names || inv.slug}
+                        </Link>
+                        <p className="text-espresso/65 mt-0.5 font-mono text-xs dark:text-slate-400">
+                          /{inv.locale}/invite/{inv.slug}
+                        </p>
+                      </td>
+                      <td className="text-espresso/80 px-4 py-3.5 dark:text-slate-200">
+                        {tplTitle}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+                            inv.status === "PUBLISHED"
+                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                              : inv.status === "DISABLED"
+                                ? "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                                : "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "h-1.5 w-1.5 rounded-full",
+                              inv.status === "PUBLISHED"
+                                ? "bg-emerald-500"
+                                : inv.status === "DISABLED"
+                                  ? "bg-rose-500"
+                                  : "bg-amber-500"
+                            )}
+                          />
+                          {inv.status}
+                        </span>
+                      </td>
+                      <td className="text-espresso px-4 py-3.5 font-semibold tabular-nums dark:text-slate-200">
+                        {inv._count.rsvps}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center justify-end gap-2">
+                          <CopyLinkButton
+                            url={`${siteUrl}/${inv.locale}/invite/${inv.slug}`}
+                          />
+                          <Link
+                            href={`/admin/invitations/${inv.id}`}
+                            className="border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 inline-flex h-8 items-center rounded-lg border px-3 text-xs font-semibold transition-colors dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+                          >
+                            Edit &amp; RSVPs
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {clientInvitations.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="text-dark-espresso-muted px-4 py-8 text-center text-sm"
+                    >
+                      No client invitations yet. Create one from an Invitation
+                      Order.
                     </td>
                   </tr>
-                );
-              })}
-              {clientInvitations.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={5}
-                    className="text-dark-espresso-muted px-4 py-8 text-center text-sm"
-                  >
-                    No client invitations yet. Create one from an Invitation
-                    Order.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
 
       {tab === "templates" && canManageTemplates && (
         <InvitationTemplatesTable
           templates={templateRows}
+          categories={categoryItems.map((c) => ({
+            id: c.id,
+            title: c.translations.en.title || c.slug,
+          }))}
           canEdit={canManageTemplates}
         />
       )}
@@ -272,19 +445,25 @@ export default async function AdminInvitationsHubPage({
 
       {tab === "orders" && canManageOrders && (
         <div className="space-y-4">
-          <form className="flex flex-wrap gap-3">
+          <form className="flex flex-wrap items-center gap-3">
             <input type="hidden" name="tab" value="orders" />
-            <input
-              type="search"
-              name="q"
-              defaultValue={q}
-              placeholder="Search client name, email, or phone..."
-              className="border-warm-ivory-border bg-warm-ivory min-h-10 rounded-sm border px-3 text-sm"
-            />
+            <div className="relative min-w-[220px] flex-1">
+              <Search
+                className="text-espresso/70 pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                name="q"
+                defaultValue={q}
+                placeholder="Search client name, email, or phone..."
+                className="border-espresso/20 bg-ivory text-espresso placeholder:text-espresso/70 focus:border-wine focus:ring-wine h-10 w-full rounded-xl border pr-3.5 pl-9 text-sm focus:ring-1 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              />
+            </div>
             <select
               name="status"
               defaultValue={orderStatusFilter}
-              className="border-warm-ivory-border bg-warm-ivory min-h-10 rounded-sm border px-3 text-sm"
+              className="border-espresso/20 bg-ivory text-espresso focus:border-wine h-10 cursor-pointer rounded-xl border px-3 text-xs font-semibold focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
             >
               <option value="ALL">All Statuses</option>
               {ORDER_STATUSES.map((st) => (
@@ -295,79 +474,94 @@ export default async function AdminInvitationsHubPage({
             </select>
             <button
               type="submit"
-              className="bg-royal-wine text-warm-ivory min-h-10 rounded-sm px-4 text-sm font-medium"
+              className="bg-wine text-ivory hover:bg-wine/90 focus-visible:outline-wine h-10 cursor-pointer rounded-xl px-4 text-xs font-semibold shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
             >
-              Filter
+              Apply Filter
             </button>
           </form>
 
-          <div className="border-warm-ivory-border bg-warm-ivory-soft overflow-x-auto rounded-sm border">
-            <table className="w-full text-left text-sm">
-              <thead className="border-warm-ivory-border bg-warm-ivory text-dark-espresso-muted border-b text-xs uppercase">
-                <tr>
-                  <th className="px-4 py-3">Client</th>
-                  <th className="px-4 py-3">Template</th>
-                  <th className="px-4 py-3">Languages</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Assignee</th>
-                  <th className="px-4 py-3">Submitted</th>
-                </tr>
-              </thead>
-              <tbody className="divide-warm-ivory-border divide-y">
-                {orders.map((ord) => {
-                  const tplTitle =
-                    ord.template.translations.find((t) => t.locale === "en")
-                      ?.title ?? ord.template.slug;
-                  return (
-                    <tr key={ord.id}>
-                      <td className="px-4 py-3 font-medium">
-                        <Link
-                          href={`/admin/invitations/orders/${ord.id}`}
-                          className="text-royal-wine hover:underline"
-                        >
-                          {ord.clientName}
-                        </Link>
-                        <p className="text-dark-espresso-muted text-xs">
-                          {ord.email}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3">{tplTitle}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap gap-1">
-                          {ord.preferredLocales.map((l) => (
-                            <Badge key={l} variant="gold">
-                              {l.toUpperCase()}
-                            </Badge>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge variant="wine">
-                          {ord.status.replace("_", " ")}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        {ord.assignedTo?.name ?? "Unassigned"}
-                      </td>
-                      <td className="text-dark-espresso-muted px-4 py-3 text-xs">
-                        {ord.createdAt.toISOString().slice(0, 10)}
+          <section className="border-espresso/12 bg-ivory overflow-hidden rounded-2xl border shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] text-left text-sm">
+                <thead className="border-espresso/12 bg-espresso/[0.03] text-espresso/65 border-b text-[11px] font-semibold tracking-[0.04em] uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
+                  <tr>
+                    <th className="px-5 py-3.5">Client</th>
+                    <th className="px-4 py-3.5">Template</th>
+                    <th className="px-4 py-3.5">Status</th>
+                    <th className="px-4 py-3.5">Assignee</th>
+                    <th className="px-4 py-3.5">Submitted</th>
+                    <th className="px-5 py-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-espresso/10 divide-y dark:divide-slate-700/70">
+                  {orders.map((ord) => {
+                    const tplTitle =
+                      ord.template.translations.find((t) => t.locale === "en")
+                        ?.title ?? ord.template.slug;
+                    return (
+                      <tr
+                        key={ord.id}
+                        className="hover:bg-espresso/[0.03] transition-colors dark:hover:bg-slate-700/30"
+                      >
+                        <td className="px-5 py-3.5">
+                          <Link
+                            href={`/admin/invitations/orders/${ord.id}`}
+                            className="text-espresso font-semibold hover:underline dark:text-white"
+                          >
+                            {ord.clientName}
+                          </Link>
+                          <p className="text-espresso/70 mt-0.5 text-xs dark:text-slate-400">
+                            {ord.email}
+                          </p>
+                        </td>
+                        <td className="text-espresso px-4 py-3.5 dark:text-slate-200">
+                          {tplTitle}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                              ord.status === "NEW"
+                                ? "bg-wine text-ivory border-wine"
+                                : ord.status === "CANCELLED"
+                                  ? "bg-ivory text-wine border-wine"
+                                  : "bg-ivory text-espresso border-espresso/40"
+                            )}
+                          >
+                            {ord.status.replace("_", " ")}
+                          </span>
+                        </td>
+                        <td className="text-espresso/75 px-4 py-3.5 text-xs dark:text-slate-300">
+                          {ord.assignedTo?.name ?? "Unassigned"}
+                        </td>
+                        <td className="text-espresso/75 px-4 py-3.5 text-xs tabular-nums dark:text-slate-400">
+                          {ord.createdAt.toISOString().slice(0, 10)}
+                        </td>
+                        <td className="px-5 py-3.5 text-right">
+                          <Link
+                            href={`/admin/invitations/orders/${ord.id}`}
+                            className="border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 inline-flex h-8 items-center rounded-lg border px-3 text-xs font-semibold transition-colors dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+                          >
+                            Open
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {orders.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={6}
+                        className="text-espresso/70 px-4 py-8 text-center text-sm"
+                      >
+                        No invitation orders match the current filters.
                       </td>
                     </tr>
-                  );
-                })}
-                {orders.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={6}
-                      className="text-dark-espresso-muted px-4 py-8 text-center text-sm"
-                    >
-                      No invitation orders match the current filters.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
       )}
     </div>

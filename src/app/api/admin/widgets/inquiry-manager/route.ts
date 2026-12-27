@@ -17,9 +17,38 @@ export async function GET() {
   const perm = await requireApiPermission("inquiries", "READ");
   if (!perm.ok) return perm.response;
 
-  const [newInquiries, unassignedInquiries, grouped] = await Promise.all([
+  const now = new Date();
+  const [
+    newInquiries,
+    unassignedInquiries,
+    followUpsDue,
+    upcomingEvents,
+    grouped,
+  ] = await Promise.all([
     db.inquiry.count({ where: { status: "NEW", deletedAt: null } }),
     db.inquiry.count({ where: { assignedToId: null, deletedAt: null } }),
+    db.inquiry.count({
+      where: {
+        status: { in: ["NEW", "CONTACTED", "PROPOSAL_SENT"] },
+        deletedAt: null,
+      },
+    }),
+    db.inquiry.findMany({
+      where: {
+        eventDate: { gte: now },
+        status: { not: "CANCELLED" },
+        deletedAt: null,
+      },
+      orderBy: { eventDate: "asc" },
+      take: 5,
+      select: {
+        id: true,
+        fullName: true,
+        eventType: true,
+        eventDate: true,
+        status: true,
+      },
+    }),
     db.inquiry.groupBy({
       by: ["status"],
       where: { deletedAt: null },
@@ -46,6 +75,14 @@ export async function GET() {
     role: "INQUIRY_MANAGER",
     newInquiries,
     unassignedInquiries,
+    followUpsDue,
+    upcomingEvents: upcomingEvents.map((ev) => ({
+      id: ev.id,
+      fullName: ev.fullName,
+      eventType: ev.eventType,
+      eventDate: ev.eventDate ? ev.eventDate.toISOString() : "",
+      status: ev.status,
+    })),
     byStatus,
   });
 }

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Upload } from "lucide-react";
+import { ImagePlus, Trash2, Upload } from "lucide-react";
 import type { AppLocale } from "@/modules/i18n/routing";
 import {
   getSampleInvitationData,
@@ -38,6 +38,13 @@ export interface TemplateEditorProps {
     order: number;
     translations: Record<AppLocale, { title: string; description: string }>;
   };
+}
+
+function toSlug(text: string) {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 }
 
 const LOCALES: AppLocale[] = ["en", "am", "om"];
@@ -100,6 +107,12 @@ export function InvitationTemplateEditor({
     );
 
   const [uploading, setUploading] = React.useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const [uploadStatus, setUploadStatus] = React.useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+  const [dragActive, setDragActive] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [feedback, setFeedback] = React.useState<string | null>(null);
 
@@ -111,13 +124,9 @@ export function InvitationTemplateEditor({
       ...prev,
       [loc]: { ...prev[loc], title: value },
     }));
-    if (loc === "en" && !initial && !slug) {
-      setSlug(
-        value
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-|-$/g, "")
-      );
+    // Follow the English title until the slug is changed by hand.
+    if (loc === "en" && !initial && slug === toSlug(translations.en.title)) {
+      setSlug(toSlug(value));
     }
   };
 
@@ -131,29 +140,57 @@ export function InvitationTemplateEditor({
     );
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
+  const uploadPreviewFile = async (file: File) => {
     setUploading(true);
+    setUploadStatus(null);
     try {
       const fd = new FormData();
       fd.append("file", file);
+      fd.append("folder", "sephelia/invitations");
       const res = await fetch("/api/admin/media/upload", {
         method: "POST",
         body: fd,
       });
       const json = (await res.json()) as {
+        asset?: { url: string };
         media?: { url: string };
         error?: string;
       };
-      if (res.ok && json.media?.url) {
-        setPreviewImage(json.media.url);
+      const uploadedUrl = json.asset?.url ?? json.media?.url;
+      if (res.ok && uploadedUrl) {
+        setPreviewImage(uploadedUrl);
+        setUploadStatus({
+          ok: true,
+          message: "Template preview image uploaded.",
+        });
       } else {
-        setFeedback(json.error ?? "Upload failed.");
+        const msg = json.error ?? "Upload failed.";
+        setUploadStatus({ ok: false, message: msg });
+        setFeedback(msg);
       }
+    } catch {
+      const msg = "Upload failed. Please try again.";
+      setUploadStatus({ ok: false, message: msg });
+      setFeedback(msg);
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    await uploadPreviewFile(file);
+  };
+
+  const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragActive(false);
+    if (uploading) return;
+    const file = e.dataTransfer.files?.[0];
+    if (file && file.type.startsWith("image/")) {
+      await uploadPreviewFile(file);
     }
   };
 
@@ -166,26 +203,35 @@ export function InvitationTemplateEditor({
       .map((s) => s.trim())
       .filter(Boolean);
 
-    const res = await saveInvitationTemplateAction({
-      id: initial?.id,
-      categoryId,
-      slug,
-      previewImage: previewImage || null,
-      supportedLocales,
-      styleTags,
-      layoutConfig,
-      isActive,
-      order: Number(order) || 0,
-      translations,
-    });
+    try {
+      const res = await saveInvitationTemplateAction({
+        id: initial?.id,
+        categoryId,
+        slug,
+        previewImage: previewImage || null,
+        supportedLocales,
+        styleTags,
+        layoutConfig,
+        isActive,
+        order: Number(order) || 0,
+        translations,
+      });
 
-    setSaving(false);
-    setFeedback(res.message);
-    if (res.ok && !initial?.id && res.id) {
-      router.push(`/admin/invitations/templates/${res.id}`);
-      router.refresh();
-    } else if (res.ok) {
-      router.refresh();
+      setFeedback(res.message);
+      if (res.ok && !initial?.id && res.id) {
+        router.push(`/admin/invitations/templates/${res.id}`);
+        router.refresh();
+      } else if (res.ok) {
+        router.refresh();
+      }
+    } catch {
+      setFeedback(
+        "The template was not saved. Check your connection and try again."
+      );
+    } finally {
+      setSaving(false);
+      // The message is above the form, the button below it.
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
 
@@ -196,7 +242,10 @@ export function InvitationTemplateEditor({
     >
       <div className="space-y-6 xl:col-span-7">
         {feedback && (
-          <div className="border-antique-gold bg-warm-ivory-soft text-dark-espresso rounded-sm border px-4 py-3 text-sm">
+          <div
+            role="status"
+            className="border-antique-gold bg-warm-ivory-soft text-dark-espresso rounded-sm border px-4 py-3 text-sm"
+          >
             {feedback}
           </div>
         )}
@@ -293,35 +342,101 @@ export function InvitationTemplateEditor({
             </div>
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-semibold uppercase">
-              Preview Image URL (optional)
+          <div className="space-y-3">
+            <label className="block text-xs font-semibold uppercase">
+              Template Preview Artwork
             </label>
-            <div className="flex flex-wrap gap-2">
-              <Input
-                value={previewImage}
-                onChange={(e) => setPreviewImage(e.target.value)}
-                placeholder="https://... or /uploads/..."
-                className="flex-1"
-              />
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setPickerOpen(true)}
-              >
-                Choose from Media Library
-              </Button>
-              <label className="border-royal-wine text-royal-wine hover:bg-royal-wine-tint inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-sm border px-4 py-2 text-xs font-medium">
-                <Upload className="h-4 w-4" />
-                <span>{uploading ? "Uploading..." : "Upload"}</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="sr-only"
-                  disabled={uploading}
-                  onChange={handleImageUpload}
+
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragActive(true);
+              }}
+              onDragLeave={() => setDragActive(false)}
+              onDrop={handleDrop}
+              className={cn(
+                "flex flex-col gap-4 rounded-xl border-2 border-dashed p-4 transition-colors sm:flex-row sm:items-center",
+                dragActive
+                  ? "border-wine bg-espresso/5"
+                  : "border-espresso/30 bg-ivory"
+              )}
+            >
+              {previewImage ? (
+                <div className="border-espresso/15 bg-ivory relative h-28 w-24 shrink-0 overflow-hidden rounded-lg border">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={previewImage}
+                    alt="Template preview"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+              ) : (
+                <div className="text-espresso/50 border-espresso/15 bg-espresso/[0.03] flex h-28 w-24 shrink-0 flex-col items-center justify-center rounded-lg border text-center">
+                  <ImagePlus className="h-6 w-6" aria-hidden="true" />
+                  <span className="mt-1 text-[10px] font-medium">No image</span>
+                </div>
+              )}
+
+              <div className="min-w-0 flex-1 space-y-2.5">
+                <p className="text-espresso/75 text-xs">
+                  Drag and drop a template image here, upload a new file, or
+                  pick from your Media Library.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.webp,.avif"
+                    className="hidden"
+                    disabled={uploading}
+                    onChange={handleImageUpload}
+                  />
+                  <button
+                    type="button"
+                    disabled={uploading}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="bg-wine text-ivory hover:bg-wine/90 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-colors disabled:opacity-60"
+                  >
+                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{uploading ? "Uploading..." : "Upload Image"}</span>
+                  </button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => setPickerOpen(true)}
+                  >
+                    Choose from Media Library
+                  </Button>
+                  {previewImage && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreviewImage("");
+                        setUploadStatus(null);
+                      }}
+                      className="border-espresso/25 text-espresso hover:bg-espresso/5 inline-flex h-9 cursor-pointer items-center gap-1 rounded-lg border px-3 text-xs font-medium transition-colors"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Remove</span>
+                    </button>
+                  )}
+                </div>
+                <Input
+                  value={previewImage}
+                  onChange={(e) => setPreviewImage(e.target.value)}
+                  placeholder="Or paste image URL (https://... or /uploads/...)"
                 />
-              </label>
+                {uploadStatus && (
+                  <p
+                    className={cn(
+                      "text-xs font-medium",
+                      uploadStatus.ok ? "text-espresso" : "text-wine"
+                    )}
+                  >
+                    {uploadStatus.message}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
 

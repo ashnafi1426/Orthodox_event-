@@ -2,7 +2,10 @@ import { db } from "@/lib/db";
 import type { PortfolioCategory } from "@/generated/prisma/client";
 import { getLocalized } from "@/modules/i18n/localized";
 import type { AppLocale } from "@/modules/i18n/routing";
-import { canExposePortfolioMedia } from "@/modules/media/usage";
+import {
+  PUBLIC_COVER_MEDIA,
+  canExposePortfolioMedia,
+} from "@/modules/media/usage";
 
 function toLocaleMap<T extends { locale: AppLocale }>(
   translations: T[]
@@ -62,7 +65,7 @@ export async function getPublicPortfolioList(input: {
       include: {
         translations: true,
         media: {
-          where: { media: { deletedAt: null, clientApproved: true } },
+          where: { media: PUBLIC_COVER_MEDIA },
           orderBy: { order: "asc" },
           take: 1,
           include: { media: true },
@@ -158,7 +161,7 @@ export async function getPublicPortfolioBySlug(
       include: {
         translations: true,
         media: {
-          where: { media: { deletedAt: null, clientApproved: true } },
+          where: { media: PUBLIC_COVER_MEDIA },
           orderBy: { order: "asc" },
           take: 1,
           include: { media: true },
@@ -191,6 +194,9 @@ export async function getPublicPortfolioBySlug(
     title: tr?.title ?? project.slug,
     descriptionHtml: tr?.description ?? "",
     concept: tr?.concept ?? "",
+    coverUrl:
+      project.media.find(({ media }) => media.type === "IMAGE")?.media.url ??
+      null,
     servicesProvided: tr?.servicesProvided ?? [],
     gallery: project.media
       .filter(

@@ -1,13 +1,19 @@
 import type { InquiryStatus } from "@/generated/prisma/client";
 
+/** The last status in each list goes one step back, to correct a mistake. */
 export const VALID_INQUIRY_TRANSITIONS: Record<InquiryStatus, InquiryStatus[]> =
   {
     NEW: ["CONTACTED", "CONSULTATION_SCHEDULED", "CANCELLED"],
-    CONTACTED: ["CONSULTATION_SCHEDULED", "PROPOSAL_SENT", "CANCELLED"],
-    CONSULTATION_SCHEDULED: ["PROPOSAL_SENT", "CONFIRMED", "CANCELLED"],
-    PROPOSAL_SENT: ["CONFIRMED", "CANCELLED"],
-    CONFIRMED: ["COMPLETED", "CANCELLED"],
-    COMPLETED: [],
+    CONTACTED: ["CONSULTATION_SCHEDULED", "PROPOSAL_SENT", "CANCELLED", "NEW"],
+    CONSULTATION_SCHEDULED: [
+      "PROPOSAL_SENT",
+      "CONFIRMED",
+      "CANCELLED",
+      "CONTACTED",
+    ],
+    PROPOSAL_SENT: ["CONFIRMED", "CANCELLED", "CONSULTATION_SCHEDULED"],
+    CONFIRMED: ["COMPLETED", "CANCELLED", "PROPOSAL_SENT"],
+    COMPLETED: ["CONFIRMED"],
     CANCELLED: ["NEW"],
   };
 
@@ -48,6 +54,10 @@ export interface CsvInquiryRow {
   preferredVenue: string | null;
   guestCountRange: string | null;
   budgetRange: string | null;
+  ceremonyType: string | null;
+  services: string[];
+  message: string | null;
+  assignedTo?: { name: string } | null;
   locale: string;
   createdAt: Date;
 }
@@ -65,6 +75,10 @@ export function buildInquiriesCsv(rows: CsvInquiryRow[]): string {
     "Location / Venue",
     "Guest Count",
     "Budget Range",
+    "Ceremony",
+    "Services",
+    "Message",
+    "Assigned To",
     "Locale",
     "Submitted At",
   ];
@@ -84,6 +98,10 @@ export function buildInquiriesCsv(rows: CsvInquiryRow[]): string {
         r.eventLocation || r.preferredVenue || "",
         r.guestCountRange,
         r.budgetRange,
+        r.ceremonyType,
+        r.services.join("; "),
+        r.message,
+        r.assignedTo?.name,
         r.locale,
         r.createdAt.toISOString(),
       ]

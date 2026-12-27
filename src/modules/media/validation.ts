@@ -5,6 +5,21 @@ import sharp from "sharp";
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
 export const MAX_VIDEO_BYTES = 200 * 1024 * 1024; // 200 MB
 
+/** First "brand" of MP4 files made by common phones, cameras and editors. */
+const MP4_BRANDS = new Set([
+  "isom",
+  "iso2",
+  "iso4",
+  "iso5",
+  "iso6",
+  "mp41",
+  "mp42",
+  "avc1",
+  "m4v ",
+  "msnv",
+  "dash",
+]);
+
 export const ALLOWED_EXTENSIONS = new Set([
   "jpg",
   "jpeg",
@@ -71,14 +86,7 @@ export function sniffMediaBuffer(buffer: Buffer): DetectedMediaType | null {
     if (brand === "avif" || brand === "avis") {
       return { kind: "image", mimeType: "image/avif", ext: "avif" };
     }
-    if (
-      brand === "isom" ||
-      brand === "iso2" ||
-      brand === "mp41" ||
-      brand === "mp42" ||
-      brand === "avc1" ||
-      brand === "m4v "
-    ) {
+    if (MP4_BRANDS.has(brand)) {
       return { kind: "video", mimeType: "video/mp4", ext: "mp4" };
     }
   }
@@ -146,7 +154,9 @@ export async function validateAndPrepareUpload(input: {
   const ext = path.extname(input.originalName).replace(/^\./, "").toLowerCase();
 
   if (!ext || !ALLOWED_EXTENSIONS.has(ext)) {
-    throw new Error("Unsupported file extension.");
+    throw new Error(
+      "Unsupported file extension. Use JPG, PNG, WebP, AVIF, MP4 or WebM."
+    );
   }
 
   if (input.declaredMime?.toLowerCase().includes("svg")) {

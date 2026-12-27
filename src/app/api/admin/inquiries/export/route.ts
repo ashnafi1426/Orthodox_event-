@@ -1,8 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import type { InquiryStatus, InquiryType } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { writeAuditLog } from "@/modules/auth/audit";
 import { requireApiPermission } from "@/modules/auth/guard";
+import {
+  buildInquiryOrderBy,
+  buildInquiryWhere,
+  parseInquiryFilters,
+} from "@/modules/inquiries/filters";
 import { buildInquiriesCsv } from "@/modules/inquiries/workflow";
 
 export async function GET(request: NextRequest) {
@@ -12,41 +16,13 @@ export async function GET(request: NextRequest) {
   }
   const user = perm.user;
 
-  const sp = request.nextUrl.searchParams;
-  const q = (sp.get("q") ?? "").trim();
-  const status = sp.get("status") as InquiryStatus | null;
-  const type = sp.get("type") as InquiryType | null;
-  const assignedToId = sp.get("assignedToId");
-  const dateFrom = sp.get("dateFrom");
-  const dateTo = sp.get("dateTo");
-
-  const where = {
-    deletedAt: null,
-    ...(status && status !== ("ALL" as string) ? { status } : {}),
-    ...(type && type !== ("ALL" as string) ? { type } : {}),
-    ...(assignedToId ? { assignedToId } : {}),
-    ...(dateFrom || dateTo
-      ? {
-          createdAt: {
-            ...(dateFrom ? { gte: new Date(dateFrom) } : {}),
-            ...(dateTo ? { lte: new Date(`${dateTo}T23:59:59.999Z`) } : {}),
-          },
-        }
-      : {}),
-    ...(q
-      ? {
-          OR: [
-            { fullName: { contains: q, mode: "insensitive" as const } },
-            { email: { contains: q, mode: "insensitive" as const } },
-            { phone: { contains: q, mode: "insensitive" as const } },
-          ],
-        }
-      : {}),
-  };
-
+  const filters = parseInquiryFilters((key) =>
+    request.nextUrl.searchParams.get(key)
+  );
   const rows = await db.inquiry.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
+    where: buildInquiryWhere(filters),
+    orderBy: buildInquiryOrderBy(filters.sort),
+    include: { assignedTo: { select: { name: true } } },
   });
 
   const csv = buildInquiriesCsv(rows);
@@ -66,6 +42,7 @@ export async function GET(request: NextRequest) {
       "Content-Disposition": `attachment; filename="sephelia-inquiries-${new Date()
         .toISOString()
         .slice(0, 10)}.csv"`,
+      "Cache-Control": "private, no-store",
       "X-Robots-Tag": "noindex, nofollow",
     },
   });

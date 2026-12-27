@@ -84,3 +84,24 @@ Ethiopic script has taller ascenders and descenders; `html[lang="am"]` automatic
 - **Section rhythm**: Generous vertical padding (`py-16 md:py-24 lg:py-28`) with clear eyebrow → heading → intro hierarchy.
 - **Touch targets**: Minimum `44px × 44px` on all interactive controls (`min-h-11 min-w-11`).
 - **Motion**: Subtle fade and `8px` vertical slide-in transitions (`350ms ease-out`), disabled automatically under `@media (prefers-reduced-motion: reduce)`.
+
+---
+
+## Page Layout Style (December 2026)
+
+Layout inspired by a reference website chosen by the owner. Colours, fonts, logo, photos and texts stay SEPHÉLIA's own.
+
+- **Header**: translucent ivory bar. Its height is `--header-h`; page banners slide under it.
+- **Banners**: `HeroSection` (homepage) and `PageHero` (all other pages): photo, dark overlay, curved bottom edge (`CurveEdge`). Use `compact` for lists and detail pages.
+- **Sections**: `Section` has a centred small label, heading and intro. Alternate `soft` and `ivory`; use `dark` with `brand-pattern` for one band per page.
+- **Surfaces**: `lift-card` (links, rises on hover), `float-card` (forms and boxes), `glass-panel` (on photos).
+- **Decoration**: `brand-pattern` and `brand-pattern-light` are plain woven diamonds. Never add crosses or other religious symbols. `tilt-frame` puts two tilted outlines behind a photo.
+- **Steps**: `StepGrid` for numbered steps.
+- **Motion**: lift and scroll effects are switched off for visitors who prefer reduced motion.
+
+### Responsive rules
+
+- Phone (under 640px): card rows use `swipe-row`, buttons in banners are full width, form fields use 16px letters (no iPhone zoom).
+- Phone and tablet (under 1024px): filter buttons use `filter-row` (one row, swipe).
+- Smallest text on public pages is 12px. Tap areas are at least 44px high.
+- Admin under 768px: 44px buttons, and the Actions column of wide tables stays visible.

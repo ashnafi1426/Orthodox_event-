@@ -182,7 +182,7 @@ describe("Admin API routes RBAC matrix across all 4 roles", () => {
       role: "CONTENT_ADMIN",
       inquiriesExport: 403,
       invitationQr: 200,
-      rsvpExport: 200,
+      rsvpExport: 403,
       mediaSign: 200,
     },
     {

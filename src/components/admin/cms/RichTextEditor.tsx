@@ -38,6 +38,8 @@ export function RichTextEditor({
     extensions: [
       StarterKit.configure({
         heading: { levels: [2, 3] },
+        // Configured below.
+        link: false,
       }),
       LinkExtension.configure({
         openOnClick: false,
@@ -73,9 +75,24 @@ export function RichTextEditor({
   }
 
   const addLink = () => {
-    const url = window.prompt("Enter link URL (https://...)");
-    if (!url) return;
-    editor.chain().focus().setLink({ href: url }).run();
+    const current = String(editor.getAttributes("link").href ?? "");
+    const answer = window.prompt(
+      "Enter the link address. Leave it empty to remove the link.",
+      current
+    );
+    if (answer === null) return;
+    const address = answer.trim();
+    if (!address) {
+      editor.chain().focus().extendMarkRange("link").unsetLink().run();
+      return;
+    }
+    // "example.com" alone would be read as a page of this website.
+    const href = /^(https?:|mailto:|\/|#)/i.test(address)
+      ? address
+      : address.includes("@")
+        ? `mailto:${address}`
+        : `https://${address}`;
+    editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
   };
 
   const btnClass = (active: boolean) =>

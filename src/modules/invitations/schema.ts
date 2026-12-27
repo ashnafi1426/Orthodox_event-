@@ -26,7 +26,12 @@ export const invitationCategorySchema = z.object({
 
 export const invitationTemplateSchema = z.object({
   categoryId: z.string().min(1),
-  slug: z.string().regex(/^[a-z0-9-]+$/),
+  slug: z
+    .string()
+    .regex(
+      /^[a-z0-9-]+$/,
+      "The slug may only have small letters, numbers and dashes."
+    ),
   previewImage: z.string().min(1).optional().nullable(),
   supportedLocales: z.array(localeCodeSchema).min(1),
   styleTags: z.array(z.string()).default([]),
@@ -88,7 +93,15 @@ export const invitationDataSchema = z.object({
   time: z.string().optional(),
   church: z.string().optional(),
   venue: z.string().optional(),
-  mapUrl: z.string().url().optional().or(z.literal("")),
+  mapUrl: z
+    .string()
+    .url()
+    .refine(
+      (val) => /^https?:\/\//i.test(val),
+      "Map URL must start with http:// or https://"
+    )
+    .optional()
+    .or(z.literal("")),
   lat: z.string().optional(),
   lng: z.string().optional(),
   message: z.string().optional(),

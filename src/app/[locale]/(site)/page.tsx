@@ -1,13 +1,20 @@
 import type { Metadata } from "next";
 import { hasLocale } from "next-intl";
 import { getTranslations } from "next-intl/server";
+import { INQUIRY_EVENT_TYPES } from "@/modules/inquiries/event-types";
 import { routing, type AppLocale } from "@/modules/i18n/routing";
-import { buildLocalizedMetadata } from "@/modules/seo/metadata";
+import {
+  buildCmsPageMetadata,
+  getCmsPage,
+} from "@/modules/content/public-pages";
+import { getPublicSiteSettings } from "@/modules/content/site-settings";
 import { buildOrganizationJsonLd } from "@/modules/seo/jsonld";
 import { getHomepageData } from "@/modules/content/home-data";
+import { CmsCopy } from "@/components/ui/CmsCopy";
 import { HeroSection } from "@/components/sections/home/HeroSection";
 import { IntroSection } from "@/components/sections/home/IntroSection";
 import { ServicesSection } from "@/components/sections/home/ServicesSection";
+import { FaqSection } from "@/components/sections/home/FaqSection";
 import { FeaturedWeddingsSection } from "@/components/sections/home/FeaturedWeddingsSection";
 import { ApproachSection } from "@/components/sections/home/ApproachSection";
 import { InvitationsTeaserSection } from "@/components/sections/home/InvitationsTeaserSection";
@@ -24,28 +31,17 @@ export async function generateMetadata({
   const resolvedLocale: AppLocale = hasLocale(routing.locales, locale)
     ? locale
     : routing.defaultLocale;
-  const [tSeo, data] = await Promise.all([
+  const [tSeo, settings] = await Promise.all([
     getTranslations({ locale: resolvedLocale, namespace: "seo" }),
-    getHomepageData(resolvedLocale),
+    getPublicSiteSettings(resolvedLocale),
   ]);
 
-  const homeSeoTitle =
-    data.homeTranslation?.seoTitle &&
-    !data.homeTranslation.seoTitle.includes("[PLACEHOLDER")
-      ? data.homeTranslation.seoTitle
-      : tSeo("defaultTitle");
-  const homeSeoDesc =
-    data.homeTranslation?.seoDescription &&
-    !data.homeTranslation.seoDescription.includes("[PLACEHOLDER")
-      ? data.homeTranslation.seoDescription
-      : tSeo("defaultDescription");
-
-  return buildLocalizedMetadata({
+  return buildCmsPageMetadata({
+    key: "home",
     locale: resolvedLocale,
     pathname: "",
-    title: homeSeoTitle,
-    description: homeSeoDesc,
-    ogImage: data.homeTranslation?.ogImage || undefined,
+    title: settings.seoTitle || tSeo("defaultTitle"),
+    description: settings.seoDescription || tSeo("defaultDescription"),
   });
 }
 
@@ -59,25 +55,31 @@ export default async function HomePage({
     ? locale
     : routing.defaultLocale;
 
-  const [tHome, tSeo, data] = await Promise.all([
-    getTranslations({ locale: resolvedLocale, namespace: "home" }),
-    getTranslations({ locale: resolvedLocale, namespace: "seo" }),
-    getHomepageData(resolvedLocale),
-  ]);
+  const [tHome, tSeo, tCommon, tInv, tPortfolio, tRes, data, settings] =
+    await Promise.all([
+      getTranslations({ locale: resolvedLocale, namespace: "home" }),
+      getTranslations({ locale: resolvedLocale, namespace: "seo" }),
+      getTranslations({ locale: resolvedLocale, namespace: "common" }),
+      getTranslations({ locale: resolvedLocale, namespace: "invitations" }),
+      getTranslations({ locale: resolvedLocale, namespace: "portfolio" }),
+      getTranslations({ locale: resolvedLocale, namespace: "resources" }),
+      getHomepageData(resolvedLocale),
+      getPublicSiteSettings(resolvedLocale),
+    ]);
+
+  const cmsPage = await getCmsPage("home", resolvedLocale);
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
   const jsonLd = buildOrganizationJsonLd({
     siteUrl,
     locale: resolvedLocale,
-    description: data.seo.defaultDescription || tSeo("defaultDescription"),
-    email: data.contact.email,
-    phone: data.contact.phone,
-    address: data.contact.address,
-    sameAs: [
-      data.social.instagram,
-      data.social.facebook,
-      data.social.tiktok,
-    ].filter((v): v is string => Boolean(v)),
+    description: settings.seoDescription || tSeo("defaultDescription"),
+    email: settings.email,
+    phone: settings.phone,
+    address: settings.address,
+    sameAs: [settings.instagram, settings.facebook, settings.tiktok].filter(
+      (v): v is string => Boolean(v)
+    ),
   });
 
   const approachSteps = [
@@ -126,8 +128,9 @@ export default async function HomePage({
         subtitle={tHome("subtitle")}
         ctaServices={tHome("ctaServices")}
         ctaConsultation={tHome("ctaConsultation")}
-        scrollDiscover={tHome("scrollDiscover")}
-        mediaPlaceholder={tHome("heroMediaPlaceholder")}
+        cardHeading={tHome("ctaBandHeading")}
+        cardBody={tHome("ctaBandBody")}
+        imageAlt={tHome("heroMediaPlaceholder")}
         heroImageUrl={data.homeHeroImage || data.siteImages.homeHero}
       />
 
@@ -146,6 +149,7 @@ export default async function HomePage({
         eyebrow={tHome("servicesEyebrow")}
         heading={tHome("servicesHeading")}
         fallbackDesc={tHome("servicesFallbackDesc")}
+        viewServiceLabel={tHome("viewService")}
         categories={data.categories}
       />
 
@@ -170,9 +174,11 @@ export default async function HomePage({
       />
 
       <InvitationsTeaserSection
+        sample={(key) => tInv(key)}
         eyebrow={tHome("invitationsEyebrow")}
         heading={tHome("invitationsHeading")}
         body={tHome("invitationsBody")}
+        featuresLabel={tHome("invitationsFeatures")}
         ctaLabel={tHome("invitationsCta")}
         placeholderLabel={tHome("invitationsPlaceholderLabel")}
         templates={data.templates}
@@ -185,31 +191,62 @@ export default async function HomePage({
         placeholderCategory={tHome("portfolioPlaceholderCategory")}
         placeholderTitle={tHome("portfolioPlaceholderTitle")}
         placeholderDesc={tHome("portfolioPlaceholderDesc")}
-        projects={data.selectedProjects}
+        sampleImageLabel={tCommon("sampleImage")}
+        projects={data.selectedProjects.map((p) => ({
+          ...p,
+          categoryLabel: tPortfolio(`cat${p.category}`),
+        }))}
         fallbackPreviews={[
           {
             image: data.siteImages.weddingsTeklil,
-            category: "Orthodox Weddings",
+            category: tHome("sampleCard1Category"),
+            title: tHome("sampleCard1Title"),
+            description: tHome("sampleCard1Desc"),
           },
           {
             image: data.siteImages.celebrationsHero,
-            category: "Religious Celebrations",
+            category: tHome("sampleCard2Category"),
+            title: tHome("sampleCard2Title"),
+            description: tHome("sampleCard2Desc"),
           },
           {
             image: data.siteImages.aboutVision,
-            category: "Family & Private Events",
+            category: tHome("sampleCard3Category"),
+            title: tHome("sampleCard3Title"),
+            description: tHome("sampleCard3Desc"),
           },
           {
             image: data.siteImages.weddingsReception,
-            category: "Event Production",
+            category: tHome("sampleCard4Category"),
+            title: tHome("sampleCard4Title"),
+            description: tHome("sampleCard4Desc"),
           },
         ]}
       />
 
+      <CmsCopy html={cmsPage?.html} />
+
       <TestimonialsSection
         eyebrow={tHome("testimonialsEyebrow")}
         heading={tHome("testimonialsHeading")}
-        testimonials={data.testimonials}
+        testimonials={data.testimonials.map((item) => {
+          const known = INQUIRY_EVENT_TYPES.find(
+            (type) => type.value === item.eventType
+          );
+          return known
+            ? { ...item, eventType: tPortfolio(known.labelKey) }
+            : item;
+        })}
+      />
+
+      <FaqSection
+        eyebrow={tRes("kindFAQ")}
+        heading={tRes("faqHeading")}
+        items={([1, 2, 3, 4] as const).map((n) => ({
+          id: `faq-${n}`,
+          question: tRes(`faq${n}Q`),
+          answer: tRes(`faq${n}A`),
+        }))}
       />
 
       <CtaBandSection

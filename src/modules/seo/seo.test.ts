@@ -21,8 +21,15 @@ vi.mock("@/modules/portfolio/public-portfolio", () => ({
   getPublicPortfolioSlugs: () => mockGetPublicPortfolioSlugs(),
 }));
 
+const mockPageFindMany = vi.fn(async (): Promise<unknown[]> => []);
+const mockPageFindFirst = vi.fn(async (): Promise<unknown> => null);
+
 vi.mock("@/lib/db", () => ({
   db: {
+    page: {
+      findMany: () => mockPageFindMany(),
+      findFirst: () => mockPageFindFirst(),
+    },
     blogPost: {
       findMany: (...args: unknown[]) => mockBlogFindMany(...args),
     },
@@ -61,7 +68,13 @@ describe("robots.txt & sitemap.xml", () => {
   it("disallows /admin, /api, /invite, and /i in robots.txt", () => {
     const r = robots();
     const rules = Array.isArray(r.rules) ? r.rules[0] : r.rules;
-    expect(rules?.disallow).toEqual(["/admin", "/api", "/invite", "/i"]);
+    expect(rules?.disallow).toEqual([
+      "/admin",
+      "/api",
+      "/invite",
+      "/*/invite/",
+      "/i/",
+    ]);
   });
 
   it("generates sitemap with all 3 locales and excludes /admin and /invite", async () => {
@@ -70,7 +83,36 @@ describe("robots.txt & sitemap.xml", () => {
     ]);
     mockGetPublicPortfolioSlugs.mockResolvedValue(["approved-wedding"]);
     mockBlogFindMany.mockResolvedValue([
-      { slug: "orthodox-wedding-planning-guide", updatedAt: new Date() },
+      {
+        slug: "orthodox-wedding-planning-guide",
+        updatedAt: new Date(),
+        translations: [
+          { locale: "en", title: "Guide", body: { html: "<p>Text</p>" } },
+        ],
+      },
+      {
+        slug: "waiting-for-review",
+        updatedAt: new Date(),
+        translations: [
+          {
+            locale: "en",
+            title: "Traditions",
+            body: { html: "<p>[PLACEHOLDER – review]</p>" },
+          },
+        ],
+      },
+    ]);
+    const pageRow = (key: string, html: string) => ({
+      key,
+      slug: key,
+      sections: [],
+      updatedAt: new Date(),
+      translations: [{ locale: "en", title: key, body: { html } }],
+    });
+    mockPageFindFirst.mockResolvedValue(pageRow("privacy", "<p>Policy</p>"));
+    mockPageFindMany.mockResolvedValue([
+      pageRow("our-choir", "<p>Choir</p>"),
+      pageRow("empty-page", ""),
     ]);
     mockTplFindMany.mockResolvedValue([
       { slug: "teklil-royal-ivory", updatedAt: new Date() },
@@ -90,6 +132,10 @@ describe("robots.txt & sitemap.xml", () => {
     expect(
       urls.some((u) => u.endsWith("/en/invitations/teklil-royal-ivory"))
     ).toBe(true);
+    expect(urls.some((u) => u.endsWith("/am/privacy"))).toBe(true);
+    expect(urls.some((u) => u.endsWith("/om/our-choir"))).toBe(true);
+    expect(urls.some((u) => u.includes("empty-page"))).toBe(false);
+    expect(urls.some((u) => u.includes("waiting-for-review"))).toBe(false);
     expect(urls.some((u) => u.includes("/admin"))).toBe(false);
     expect(urls.some((u) => u.includes("/invite/"))).toBe(false);
   });

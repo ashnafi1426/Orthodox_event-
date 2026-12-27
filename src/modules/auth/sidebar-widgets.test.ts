@@ -5,6 +5,7 @@ import {
   getSidebarNavForResources,
 } from "@/components/admin/AdminShell";
 import { can, type AdminResource } from "./permissions";
+import { getAllowedReadResources } from "./guard";
 
 const mockAuthState = vi.hoisted(() => ({
   user: null as null | {
@@ -21,8 +22,12 @@ const mockAuthState = vi.hoisted(() => ({
 
 const mockDb = vi.hoisted(() => ({
   adminUser: { findUnique: vi.fn(), count: vi.fn() },
-  rolePermission: { findFirst: vi.fn() },
-  inquiry: { count: vi.fn(), groupBy: vi.fn() },
+  rolePermission: { findFirst: vi.fn(), findMany: vi.fn() },
+  inquiry: {
+    count: vi.fn(),
+    groupBy: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
+  },
   page: { count: vi.fn() },
   service: { count: vi.fn() },
   blogPost: { count: vi.fn() },
@@ -186,5 +191,42 @@ describe("Protected role dashboard widget APIs", () => {
     });
     expect(res.ok).toBe(false);
     expect(res.message).toMatch(/read-only/i);
+  });
+
+  it("dynamically reflects newly granted DB role permissions in the sidebar", async () => {
+    mockDb.rolePermission.findMany.mockResolvedValue([
+      { permission: { module: "dashboard", action: "READ" } },
+      { permission: { module: "portfolio", action: "READ" } },
+      { permission: { module: "blog", action: "CREATE" } },
+      { permission: { module: "invitation_orders", action: "UPDATE" } },
+    ]);
+
+    const allowed = await getAllowedReadResources({
+      id: "u-PORTFOLIO_MANAGER",
+      role: "PORTFOLIO_MANAGER",
+      roleId: "r-PORTFOLIO_MANAGER",
+      isActive: true,
+    });
+    const navHrefs = getSidebarNavForResources(allowed).map((i) => i.href);
+
+    expect(navHrefs).toContain("/admin");
+    expect(navHrefs).toContain("/admin/portfolio");
+    expect(navHrefs).toContain("/admin/blog");
+    expect(navHrefs).toContain("/admin/invitations");
+  });
+
+  it("returns empty sidebar when an existing DB role has all permissions removed", async () => {
+    mockDb.rolePermission.findMany.mockResolvedValue([]);
+    mockDb.role.findUnique.mockResolvedValue({ id: "r-PORTFOLIO_MANAGER" });
+
+    const allowed = await getAllowedReadResources({
+      id: "u-PORTFOLIO_MANAGER",
+      role: "PORTFOLIO_MANAGER",
+      roleId: "r-PORTFOLIO_MANAGER",
+      isActive: true,
+    });
+
+    expect(allowed).toEqual([]);
+    expect(getSidebarNavForResources(allowed)).toEqual([]);
   });
 });

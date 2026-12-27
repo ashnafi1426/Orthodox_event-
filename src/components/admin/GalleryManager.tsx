@@ -2,7 +2,20 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Film, UploadCloud } from "lucide-react";
+import {
+  AlertCircle,
+  Check,
+  Clock,
+  Film,
+  Filter,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  UploadCloud,
+  X,
+} from "lucide-react";
 import {
   deleteMediaAssetAction,
   updateMediaMetadataAction,
@@ -15,6 +28,7 @@ import { Modal } from "@/components/ui/Modal";
 import { SephImage } from "@/components/ui/SephImage";
 import { cn } from "@/lib/cn";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { RoleDashboardHeaderCard } from "./DashboardRolePrimitives";
 import { EmptyState } from "./EmptyState";
 import { useToast } from "./ToastContext";
 
@@ -43,9 +57,18 @@ interface UploadProgressItem {
   name: string;
   progress: number;
   error?: string;
+  file?: File;
 }
 
-type GalleryFilter = "ALL" | "AWAITING" | "APPROVED" | "VIDEO";
+type GalleryFilter = "ALL" | "AWAITING" | "APPROVED" | "IMAGE" | "VIDEO";
+
+const DEFAULT_FOLDERS = ["sephelia/gallery", "sephelia/portfolio"];
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export function GalleryManager({
   assets,
@@ -61,6 +84,10 @@ export function GalleryManager({
 
   const [search, setSearch] = React.useState("");
   const [filter, setFilter] = React.useState<GalleryFilter>("ALL");
+  const [folderFilter, setFolderFilter] = React.useState("ALL");
+  const [uploadFolder, setUploadFolder] = React.useState("sephelia/gallery");
+  const [filterOpen, setFilterOpen] = React.useState(false);
+  const [refreshing, setRefreshing] = React.useState(false);
   const [showUploadZone, setShowUploadZone] = React.useState(false);
   const [isDragging, setIsDragging] = React.useState(false);
   const [uploads, setUploads] = React.useState<UploadProgressItem[]>([]);
@@ -68,7 +95,7 @@ export function GalleryManager({
   const [selectedId, setSelectedId] = React.useState<string | null>(
     assets[0]?.id ?? null
   );
-  const [focalModalOpen, setFocalModalOpen] = React.useState(false);
+  const [detailModalOpen, setDetailModalOpen] = React.useState(false);
 
   const selectedAsset =
     assets.find((a) => a.id === selectedId) ?? assets[0] ?? null;
@@ -107,16 +134,23 @@ export function GalleryManager({
     setFocalY(asset?.focalY ?? 0.5);
   }, []);
 
-  const selectAsset = (asset: MediaAssetRow) => {
+  const openEditModal = (asset: MediaAssetRow) => {
     setSelectedId(asset.id);
     syncFormFromAsset(asset);
+    setDetailModalOpen(true);
+  };
+
+  const handleRefresh = () => {
+    setRefreshing(true);
+    router.refresh();
+    setTimeout(() => setRefreshing(false), 450);
   };
 
   const uploadSingleFile = (file: File, replaceId?: string) => {
     const uploadId = `${Date.now()}-${file.name}`;
     setUploads((prev) => [
       ...prev,
-      { id: uploadId, name: file.name, progress: 0 },
+      { id: uploadId, name: file.name, progress: 0, file },
     ]);
 
     const xhr = new XMLHttpRequest();
@@ -138,7 +172,13 @@ export function GalleryManager({
           description: file.name,
           tone: "success",
         });
-        if (replaceId) setFocalModalOpen(false);
+        if (replaceId) {
+          setDetailModalOpen(false);
+          addToast({
+            title: "Confirm client permission again for the new file.",
+            tone: "info",
+          });
+        }
         router.refresh();
       } else {
         let message = "Upload failed";
@@ -164,6 +204,7 @@ export function GalleryManager({
 
     const body = new FormData();
     body.append("file", file);
+    body.append("folder", uploadFolder.trim() || "sephelia/gallery");
     if (replaceId) {
       body.append("replaceId", replaceId);
     }
@@ -175,10 +216,7 @@ export function GalleryManager({
     Array.from(fileList).forEach((file) => uploadSingleFile(file));
   };
 
-  const handleSaveMetadata = async (
-    e: React.FormEvent,
-    forceApprove?: boolean
-  ) => {
+  const handleSaveMetadata = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedAsset) return;
     setSaving(true);
@@ -187,8 +225,6 @@ export function GalleryManager({
         .split(",")
         .map((t) => t.trim())
         .filter(Boolean);
-      const nextApproved =
-        typeof forceApprove === "boolean" ? forceApprove : clientApproved;
       const res = await updateMediaMetadataAction({
         id: selectedAsset.id,
         altText: { en: altEn, am: altAm, om: altOm },
@@ -197,12 +233,11 @@ export function GalleryManager({
         tags,
         focalX,
         focalY,
-        ...(canApproveClient ? { clientApproved: nextApproved } : {}),
+        ...(canApproveClient ? { clientApproved } : {}),
       });
       addToast({ title: res.message, tone: res.ok ? "success" : "error" });
       if (res.ok) {
-        if (typeof forceApprove === "boolean") setClientApproved(forceApprove);
-        setFocalModalOpen(false);
+        setDetailModalOpen(false);
         router.refresh();
       }
     } finally {
@@ -231,9 +266,14 @@ export function GalleryManager({
 
   const awaitingCount = assets.filter((a) => !a.clientApproved).length;
   const approvedCount = assets.filter((a) => a.clientApproved).length;
-  const videoCount = assets.filter((a) => a.type === "VIDEO").length;
+
+  const folders = [
+    ...new Set([...DEFAULT_FOLDERS, ...assets.map((a) => a.folder)]),
+  ].sort();
 
   const filtered = assets.filter((asset) => {
+    if (folderFilter !== "ALL" && asset.folder !== folderFilter) return false;
+    if (filter === "IMAGE" && asset.type !== "IMAGE") return false;
     if (filter === "AWAITING" && asset.clientApproved) return false;
     if (filter === "APPROVED" && !asset.clientApproved) return false;
     if (filter === "VIDEO" && asset.type !== "VIDEO") return false;
@@ -241,6 +281,8 @@ export function GalleryManager({
     const q = search.toLowerCase();
     return (
       asset.publicId.toLowerCase().includes(q) ||
+      asset.folder.toLowerCase().includes(q) ||
+      asset.tags.some((tag) => tag.toLowerCase().includes(q)) ||
       (asset.caption ?? "").toLowerCase().includes(q) ||
       (asset.altText.en ?? "").toLowerCase().includes(q) ||
       (asset.altText.am ?? "").toLowerCase().includes(q) ||
@@ -248,68 +290,175 @@ export function GalleryManager({
     );
   });
 
-  const filterPills: Array<{ id: GalleryFilter; label: string }> = [
-    { id: "ALL", label: "All media" },
-    { id: "AWAITING", label: `Awaiting client approval ${awaitingCount}` },
-    { id: "APPROVED", label: `Approved ${approvedCount}` },
-    { id: "VIDEO", label: videoCount > 0 ? `Videos ${videoCount}` : "Videos" },
-  ];
-
   return (
-    <div className="space-y-6">
-      {/* Header Row matching editorial mockup */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-dark-espresso font-serif text-3xl font-medium sm:text-4xl">
-            Gallery
-          </h1>
-          <p className="text-dark-espresso-muted mt-1 text-sm">
-            Photos and videos of completed events
+    <div className="space-y-5">
+      <RoleDashboardHeaderCard
+        title="Media Gallery"
+        roleBadge="Media Library"
+        subtitle="Upload photos and videos, manage multi-language alt text, focal points, and client permissions."
+      />
+
+      {/* 3 KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <p className="text-[11px] font-semibold tracking-[0.05em] text-[#64748B] uppercase dark:text-slate-400">
+            Total Media
+          </p>
+          <p className="mt-2 text-3xl leading-none font-bold tracking-tight text-slate-900 dark:text-white">
+            {assets.length}
           </p>
         </div>
-        <Button
-          variant="primary"
-          className="rounded-lg"
-          onClick={() => setShowUploadZone((v) => !v)}
-        >
-          Upload media
-        </Button>
-      </div>
 
-      {/* Filter Pills & Search */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {filterPills.map((pill) => {
-            const active = filter === pill.id;
-            return (
-              <button
-                key={pill.id}
-                type="button"
-                onClick={() => setFilter(pill.id)}
-                className={cn(
-                  "inline-flex min-h-9 cursor-pointer items-center rounded-full px-4 text-xs font-medium transition-colors",
-                  active
-                    ? "bg-royal-wine text-warm-ivory"
-                    : "border-warm-ivory-border bg-warm-ivory-soft text-dark-espresso hover:bg-warm-ivory-muted border"
-                )}
-              >
-                {pill.label}
-              </button>
-            );
-          })}
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <p className="text-[11px] font-semibold tracking-[0.05em] text-[#64748B] uppercase dark:text-slate-400">
+            Client Approved
+          </p>
+          <p className="mt-2 text-3xl leading-none font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
+            {approvedCount}
+          </p>
         </div>
 
-        <Input
-          aria-label="Search gallery"
-          placeholder="Search media..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="sm:max-w-xs"
-        />
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <p className="text-[11px] font-semibold tracking-[0.05em] text-[#64748B] uppercase dark:text-slate-400">
+            Awaiting Approval
+          </p>
+          <p className="text-royal-wine mt-2 text-3xl leading-none font-bold tracking-tight dark:text-rose-400">
+            {awaitingCount}
+          </p>
+        </div>
       </div>
 
-      {/* Expandable Drag-and-Drop Multi-Upload Zone */}
-      {(showUploadZone || assets.length === 0) && (
+      {/* Search & Action Toolbar */}
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+        <div className="relative min-w-[220px] flex-1">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search media by caption, folder, tag, or alt text..."
+            aria-label="Search media"
+            className="focus:border-royal-wine/40 h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-3 pl-9 text-sm text-slate-700 placeholder:text-slate-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setFilterOpen((v) => !v)}
+          aria-expanded={filterOpen}
+          className={cn(
+            "inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors",
+            filterOpen
+              ? "border-royal-wine/25 bg-royal-wine/10 text-royal-wine dark:border-rose-400/30 dark:bg-rose-950/50 dark:text-rose-300"
+              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+          )}
+        >
+          {filterOpen ? (
+            <>
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Hide Filter</span>
+            </>
+          ) : (
+            <>
+              <Filter className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Filter</span>
+            </>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={handleRefresh}
+          title="Refresh list"
+          aria-label="Refresh media list"
+          className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-700"
+        >
+          <RefreshCw
+            className={cn("h-4 w-4", refreshing && "animate-spin")}
+            aria-hidden="true"
+          />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowUploadZone((v) => !v)}
+          className="bg-royal-wine hover:bg-royal-wine-hover inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-xs transition-colors"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span>{showUploadZone ? "Close Uploader" : "Upload Media"}</span>
+        </button>
+      </div>
+
+      {/* Collapsible Filter Panel */}
+      {filterOpen && (
+        <div className="grid grid-cols-1 items-end gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:grid-cols-3 dark:border-slate-700/80 dark:bg-slate-800">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="gallery-filter-select"
+              className="block text-xs font-semibold text-slate-600 dark:text-slate-300"
+            >
+              Media Filter
+            </label>
+            <select
+              id="gallery-filter-select"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value as GalleryFilter)}
+              className="h-10 w-full cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              <option value="ALL">All Media ({assets.length})</option>
+              <option value="APPROVED">
+                Client Approved ({approvedCount})
+              </option>
+              <option value="AWAITING">
+                Awaiting Approval ({awaitingCount})
+              </option>
+              <option value="IMAGE">Photos Only</option>
+              <option value="VIDEO">Videos Only</option>
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="gallery-folder-select"
+              className="block text-xs font-semibold text-slate-600 dark:text-slate-300"
+            >
+              Folder
+            </label>
+            <select
+              id="gallery-folder-select"
+              value={folderFilter}
+              onChange={(e) => setFolderFilter(e.target.value)}
+              className="h-10 w-full cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            >
+              <option value="ALL">All Folders</option>
+              {folders.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setFilter("ALL");
+              setFolderFilter("ALL");
+            }}
+            className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Reset Filters</span>
+          </button>
+        </div>
+      )}
+
+      {/* Drag-and-Drop Multi-Upload Zone */}
+      {showUploadZone && (
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -321,21 +470,42 @@ export function GalleryManager({
             setIsDragging(false);
             handleFiles(e.dataTransfer.files);
           }}
-          className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 text-center transition-colors ${
+          className={cn(
+            "flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-colors",
             isDragging
-              ? "border-royal-wine bg-royal-wine-tint"
-              : "border-warm-ivory-border bg-warm-ivory-soft"
-          }`}
+              ? "border-wine bg-espresso/5"
+              : "border-espresso/55 bg-ivory dark:border-slate-700 dark:bg-slate-800"
+          )}
         >
-          <UploadCloud className="text-royal-wine h-8 w-8" aria-hidden="true" />
-          <p className="text-dark-espresso mt-3 text-sm font-medium">
-            Drag and drop images or videos here
+          <UploadCloud className="text-wine mb-2 h-8 w-8" aria-hidden="true" />
+          <p className="text-espresso text-sm font-semibold dark:text-white">
+            Drag and drop photos or videos here, or select files
           </p>
-          <p className="text-dark-espresso-muted mt-1 text-xs">
-            Allowed: JPG, PNG, WebP, AVIF (max 10 MB), MP4, WebM (max 200 MB).
-            EXIF GPS metadata is stripped automatically.
+          <p className="text-espresso/70 mt-1 text-xs dark:text-slate-400">
+            JPG, PNG, WebP, AVIF (max 10 MB) · MP4, WebM (max 200 MB). EXIF GPS
+            is stripped automatically.
           </p>
-          <label className="bg-royal-wine text-warm-ivory hover:bg-royal-wine-hover mt-4 inline-flex min-h-11 cursor-pointer items-center rounded-lg px-4 py-2 text-sm font-medium">
+          <div className="mt-4 w-full max-w-xs text-left">
+            <label
+              htmlFor="upload-folder"
+              className="text-espresso block text-xs font-semibold dark:text-slate-200"
+            >
+              Save in folder
+            </label>
+            <Input
+              id="upload-folder"
+              list="gallery-folders"
+              maxLength={120}
+              value={uploadFolder}
+              onChange={(e) => setUploadFolder(e.target.value)}
+            />
+            <datalist id="gallery-folders">
+              {folders.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+          </div>
+          <label className="bg-wine text-ivory hover:bg-espresso mt-4 inline-flex min-h-10 cursor-pointer items-center rounded-xl px-4 text-xs font-semibold transition-colors">
             <span>Select Files</span>
             <input
               type="file"
@@ -345,257 +515,263 @@ export function GalleryManager({
               onChange={(e) => handleFiles(e.target.files)}
             />
           </label>
-        </div>
-      )}
 
-      {uploads.length > 0 && (
-        <div className="border-warm-ivory-border bg-warm-ivory-soft space-y-2 rounded-xl border p-4">
-          {uploads.map((u) => (
-            <div key={u.id} className="space-y-1">
-              <div className="flex justify-between text-xs">
-                <span className="text-dark-espresso font-medium">{u.name}</span>
-                <span className="text-dark-espresso-muted">
-                  {u.error ? u.error : `${u.progress}%`}
-                </span>
-              </div>
-              <div className="bg-warm-ivory-muted h-2 w-full overflow-hidden rounded-full">
+          {uploads.length > 0 && (
+            <div className="mt-5 w-full max-w-md space-y-2 text-left">
+              {uploads.map((u) => (
                 <div
-                  className={`h-full transition-all ${
-                    u.error ? "bg-royal-wine" : "bg-antique-gold"
-                  }`}
-                  style={{ width: `${u.progress}%` }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {deleteBlockedUsedIn && (
-        <div
-          role="alert"
-          className="border-royal-wine bg-royal-wine-tint text-dark-espresso rounded-xl border p-4 text-sm"
-        >
-          <p className="text-royal-wine font-medium">
-            Cannot delete media asset because it is currently in use:
-          </p>
-          <ul className="mt-2 list-disc pl-5 text-xs">
-            {deleteBlockedUsedIn.map((loc) => (
-              <li key={`${loc.kind}-${loc.id}`}>{loc.label}</li>
-            ))}
-          </ul>
-          <Button
-            variant="ghost"
-            className="mt-2"
-            onClick={() => setDeleteBlockedUsedIn(null)}
-          >
-            Dismiss
-          </Button>
-        </div>
-      )}
-
-      {/* 2-Column Main Layout: 3-column Media Grid + Right Sticky Inspector */}
-      {filtered.length === 0 ? (
-        <EmptyState
-          title="No media assets found"
-          description="Upload images or videos above to populate the media gallery."
-        />
-      ) : (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          {/* Left: 3-column media grid */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-8 xl:grid-cols-3">
-            {filtered.map((asset) => {
-              const isSelected = selectedAsset?.id === asset.id;
-              const label = asset.caption || asset.altText.en || asset.publicId;
-              return (
-                <button
-                  key={asset.id}
-                  type="button"
-                  onClick={() => selectAsset(asset)}
+                  key={u.id}
                   className={cn(
-                    "bg-warm-ivory-soft flex cursor-pointer flex-col rounded-xl border p-3 text-left transition-all",
-                    isSelected
-                      ? "border-royal-wine ring-royal-wine/25 ring-2"
-                      : "border-warm-ivory-border hover:border-royal-wine/50"
+                    "bg-ivory rounded-xl border p-3 dark:bg-slate-900",
+                    u.error
+                      ? "border-wine"
+                      : "border-espresso/15 dark:border-slate-700"
                   )}
                 >
-                  <div className="bg-dark-espresso relative aspect-[4/3] w-full overflow-hidden rounded-lg">
-                    {asset.type === "IMAGE" ? (
-                      <SephImage
-                        src={asset.url}
-                        alt={asset.altText.en || label}
-                        fill
-                        focalX={asset.focalX}
-                        focalY={asset.focalY}
-                        sizes="(max-width: 768px) 100vw, 25vw"
-                      />
-                    ) : (
-                      <div className="bg-dark-espresso text-warm-ivory flex h-full w-full items-center justify-center">
-                        <Film className="h-9 w-9" aria-hidden="true" />
-                      </div>
-                    )}
-                    <div className="from-dark-espresso/85 via-dark-espresso/40 pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t to-transparent px-3 pt-6 pb-2">
-                      <p className="text-warm-ivory truncate text-xs font-medium">
-                        {label}
+                  <div className="text-espresso flex items-center justify-between text-xs font-medium dark:text-slate-200">
+                    <span className="truncate">{u.name}</span>
+                    <span>{u.error ? "Failed" : `${u.progress}%`}</span>
+                  </div>
+                  <div className="border-espresso/15 bg-espresso/10 mt-1.5 h-2 w-full overflow-hidden rounded-full border dark:bg-slate-700">
+                    <div
+                      className="bg-wine h-full transition-all"
+                      style={{ width: `${u.progress}%` }}
+                    />
+                  </div>
+                  {u.error && (
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <p className="text-wine flex items-center gap-1.5 text-xs font-medium">
+                        <AlertCircle
+                          className="h-3.5 w-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{u.error}</span>
                       </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-2.5 flex items-center justify-between gap-2">
-                    <span
-                      className={cn(
-                        "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium",
-                        asset.clientApproved
-                          ? "bg-emerald-100 text-emerald-900"
-                          : "bg-amber-100 text-amber-900"
+                      {u.file && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const f = u.file;
+                            setUploads((prev) =>
+                              prev.filter((item) => item.id !== u.id)
+                            );
+                            if (f) uploadSingleFile(f);
+                          }}
+                          className="border-espresso/55 text-espresso hover:bg-espresso/5 inline-flex h-7 cursor-pointer items-center rounded-lg border bg-transparent px-2.5 text-[11px] font-semibold transition-colors"
+                        >
+                          Retry
+                        </button>
                       )}
-                    >
-                      {asset.clientApproved ? "Approved" : "Awaiting approval"}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Right: Media details inspector */}
-          {selectedAsset && (
-            <aside className="border-warm-ivory-border bg-warm-ivory-soft rounded-xl border p-6 lg:sticky lg:top-20 lg:col-span-4">
-              <h2 className="text-dark-espresso font-serif text-2xl font-medium">
-                Media details
-              </h2>
-              <p className="text-dark-espresso-muted mt-0.5 truncate text-xs">
-                {selectedAsset.caption ||
-                  selectedAsset.altText.en ||
-                  selectedAsset.publicId}
-              </p>
-
-              <form
-                onSubmit={(e) =>
-                  handleSaveMetadata(
-                    e,
-                    canApproveClient && !selectedAsset.clientApproved
-                      ? true
-                      : undefined
-                  )
-                }
-                className="mt-5 space-y-4"
-              >
-                <FormField id="inspector-alt-en" label="Alt text (English)">
-                  {(props) => (
-                    <Input
-                      {...props}
-                      value={altEn}
-                      onChange={(e) => setAltEn(e.target.value)}
-                    />
-                  )}
-                </FormField>
-
-                <FormField id="inspector-alt-am" label="Alt text (አማርኛ)">
-                  {(props) => (
-                    <Input
-                      {...props}
-                      lang="am"
-                      value={altAm}
-                      onChange={(e) => setAltAm(e.target.value)}
-                    />
-                  )}
-                </FormField>
-
-                <FormField
-                  id="inspector-alt-om"
-                  label="Alt text (Afaan Oromoo)"
-                >
-                  {(props) => (
-                    <Input
-                      {...props}
-                      lang="om"
-                      value={altOm}
-                      onChange={(e) => setAltOm(e.target.value)}
-                    />
-                  )}
-                </FormField>
-
-                <FormField id="inspector-caption" label="Caption">
-                  {(props) => (
-                    <Input
-                      {...props}
-                      value={caption}
-                      onChange={(e) => setCaption(e.target.value)}
-                    />
-                  )}
-                </FormField>
-
-                <label className="text-dark-espresso flex items-start gap-2.5 pt-1 text-xs leading-relaxed">
-                  <input
-                    type="checkbox"
-                    checked={clientApproved}
-                    disabled={!canApproveClient}
-                    onChange={(e) => setClientApproved(e.target.checked)}
-                    className="accent-royal-wine mt-0.5 h-4 w-4"
-                  />
-                  <span>
-                    The client gave written permission to publish this media
-                  </span>
-                </label>
-
-                <Button
-                  type="submit"
-                  variant="primary"
-                  disabled={saving}
-                  className="w-full rounded-lg"
-                >
-                  {saving
-                    ? "Saving..."
-                    : canApproveClient && !selectedAsset.clientApproved
-                      ? "Mark as client-approved"
-                      : "Save media details"}
-                </Button>
-
-                <p className="text-dark-espresso-muted text-xs leading-relaxed">
-                  Only the Portfolio Manager and Super Administrator can
-                  approve. Unapproved media never shows on the public site.
-                </p>
-
-                <div className="border-warm-ivory-border flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-                  <button
-                    type="button"
-                    onClick={() => setFocalModalOpen(true)}
-                    className="text-royal-wine cursor-pointer text-xs font-medium hover:underline"
-                  >
-                    Focal point, folder &amp; replace
-                  </button>
-                  {canDelete && (
-                    <button
-                      type="button"
-                      onClick={() => setDeleting(selectedAsset)}
-                      className="text-dark-espresso-muted hover:text-royal-wine cursor-pointer text-xs font-medium"
-                    >
-                      Delete
-                    </button>
+                    </div>
                   )}
                 </div>
-              </form>
-            </aside>
+              ))}
+            </div>
           )}
         </div>
       )}
 
-      {/* Focal Point, Folder/Tags & Replace Modal */}
+      {/* Blocked Delete Warning */}
+      {deleteBlockedUsedIn && (
+        <div
+          role="alert"
+          className="border-royal-wine/40 rounded-2xl border bg-rose-50/80 p-4 text-sm dark:border-rose-500/30 dark:bg-rose-950/30"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-royal-wine font-semibold dark:text-rose-300">
+                Cannot delete: media asset is currently in use
+              </p>
+              <ul className="mt-2 list-disc pl-5 text-xs text-slate-700 dark:text-slate-300">
+                {deleteBlockedUsedIn.map((loc, idx) => (
+                  <li key={`${loc.kind}-${loc.id}-${idx}`}>
+                    {loc.kind}: <strong>{loc.label}</strong>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <Button
+              variant="ghost"
+              size="md"
+              onClick={() => setDeleteBlockedUsedIn(null)}
+            >
+              Dismiss
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Media Table Card */}
+      {filtered.length === 0 ? (
+        <EmptyState
+          title="No media assets found"
+          description="Upload your first photo or video, or adjust your search and filters."
+        />
+      ) : (
+        <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[780px] text-left text-sm">
+              <thead className="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-semibold tracking-[0.04em] text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
+                <tr>
+                  <th className="px-5 py-3.5">Media</th>
+                  <th className="px-4 py-3.5">Type</th>
+                  <th className="px-4 py-3.5">Folder</th>
+                  <th className="px-4 py-3.5">Alt Locales</th>
+                  <th className="px-4 py-3.5">Client Permission</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-700/70">
+                {filtered.map((asset) => {
+                  const fileName =
+                    asset.caption ||
+                    asset.publicId.split("/").pop() ||
+                    "Untitled media";
+                  const hasEn = Boolean(asset.altText.en?.trim());
+                  const hasAm = Boolean(asset.altText.am?.trim());
+                  const hasOm = Boolean(asset.altText.om?.trim());
+
+                  return (
+                    <tr
+                      key={asset.id}
+                      className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-700/30"
+                    >
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-900">
+                            {asset.type === "VIDEO" ? (
+                              <div className="flex h-full w-full items-center justify-center text-slate-500">
+                                <Film className="h-5 w-5" aria-hidden="true" />
+                              </div>
+                            ) : (
+                              <SephImage
+                                src={asset.url}
+                                alt={asset.altText.en || fileName}
+                                fill
+                                focalX={asset.focalX}
+                                focalY={asset.focalY}
+                                sizes="48px"
+                              />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="max-w-[240px] truncate font-semibold text-slate-900 dark:text-white">
+                              {fileName}
+                            </p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              {formatBytes(asset.size)}
+                              {asset.width && asset.height
+                                ? ` · ${asset.width}×${asset.height}`
+                                : ""}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3.5">
+                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                          {asset.type}
+                        </span>
+                      </td>
+
+                      <td className="px-4 py-3.5 text-xs text-slate-600 dark:text-slate-300">
+                        {asset.folder}
+                      </td>
+
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-1">
+                          {(
+                            [
+                              { code: "EN", ok: hasEn },
+                              { code: "AM", ok: hasAm },
+                              { code: "OM", ok: hasOm },
+                            ] as const
+                          ).map((loc) => (
+                            <span
+                              key={loc.code}
+                              className={cn(
+                                "rounded px-1.5 py-0.5 text-[10px] font-semibold",
+                                loc.ok
+                                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                  : "bg-slate-100 text-slate-400 dark:bg-slate-700 dark:text-slate-400"
+                              )}
+                            >
+                              {loc.code}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3.5">
+                        {asset.clientApproved ? (
+                          <span className="bg-espresso text-ivory inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold">
+                            <Check className="h-3 w-3" aria-hidden="true" />
+                            <span>Granted</span>
+                          </span>
+                        ) : (
+                          <span className="border-orange text-espresso inline-flex items-center gap-1.5 rounded-full border bg-transparent px-2.5 py-1 text-[11px] font-semibold">
+                            <Clock
+                              className="text-orange h-3 w-3"
+                              aria-hidden="true"
+                            />
+                            <span>Pending</span>
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="px-5 py-3.5 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(asset)}
+                            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+                          >
+                            <Pencil
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                            <span>Edit</span>
+                          </button>
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleting(asset)}
+                              title="Delete media"
+                              aria-label="Delete media"
+                              className="text-royal-wine inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-rose-200/80 bg-rose-50/70 transition-colors hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-300"
+                            >
+                              <Trash2
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* Media Details, Alt Text, Focal Point & Approval Modal */}
       <Modal
-        open={focalModalOpen && Boolean(selectedAsset)}
-        onClose={() => setFocalModalOpen(false)}
-        title="Focal Point, Folder & Replace"
+        open={detailModalOpen && Boolean(selectedAsset)}
+        onClose={() => setDetailModalOpen(false)}
+        title="Media Details & Focal Point"
         closeLabel="Close"
         className="max-w-2xl"
       >
         {selectedAsset && (
-          <form onSubmit={(e) => handleSaveMetadata(e)} className="space-y-5">
+          <form onSubmit={handleSaveMetadata} className="space-y-4">
             {selectedAsset.type === "IMAGE" && (
               <div>
-                <p className="text-dark-espresso mb-2 text-sm font-medium">
+                <p className="text-dark-espresso mb-2 text-xs font-semibold">
                   Focal Point Picker ({Math.round(focalX * 100)}%,{" "}
-                  {Math.round(focalY * 100)}%)
+                  {Math.round(focalY * 100)}%) — click image to adjust crop
                 </p>
                 <div
                   role="button"
@@ -614,7 +790,7 @@ export function GalleryManager({
                     setFocalX(Number(x.toFixed(2)));
                     setFocalY(Number(y.toFixed(2)));
                   }}
-                  className="border-warm-ivory-border relative aspect-[16/9] w-full cursor-crosshair overflow-hidden rounded-sm border"
+                  className="border-warm-ivory-border relative aspect-[16/9] w-full cursor-crosshair overflow-hidden rounded-xl border"
                 >
                   <SephImage
                     src={selectedAsset.url}
@@ -635,7 +811,49 @@ export function GalleryManager({
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <FormField id="modal-alt-en" label="Alt text (English)">
+                {(props) => (
+                  <Input
+                    {...props}
+                    value={altEn}
+                    onChange={(e) => setAltEn(e.target.value)}
+                  />
+                )}
+              </FormField>
+
+              <FormField id="modal-alt-am" label="Alt text (አማርኛ)">
+                {(props) => (
+                  <Input
+                    {...props}
+                    value={altAm}
+                    onChange={(e) => setAltAm(e.target.value)}
+                  />
+                )}
+              </FormField>
+
+              <FormField id="modal-alt-om" label="Alt text (Afaan Oromoo)">
+                {(props) => (
+                  <Input
+                    {...props}
+                    value={altOm}
+                    onChange={(e) => setAltOm(e.target.value)}
+                  />
+                )}
+              </FormField>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <FormField id="modal-caption" label="Caption">
+                {(props) => (
+                  <Input
+                    {...props}
+                    value={caption}
+                    onChange={(e) => setCaption(e.target.value)}
+                  />
+                )}
+              </FormField>
+
               <FormField id="modal-folder" label="Folder">
                 {(props) => (
                   <Input
@@ -646,23 +864,35 @@ export function GalleryManager({
                 )}
               </FormField>
 
-              <FormField
-                id="modal-tags"
-                label="Tags"
-                hint="Comma-separated (e.g. teklil, reception)"
-              >
+              <FormField id="modal-tags" label="Tags">
                 {(props) => (
                   <Input
                     {...props}
                     value={tagsText}
                     onChange={(e) => setTagsText(e.target.value)}
+                    placeholder="teklil, reception"
                   />
                 )}
               </FormField>
             </div>
 
-            <div className="border-warm-ivory-border border-t pt-4">
-              <label className="border-warm-ivory-border text-dark-espresso hover:bg-warm-ivory-muted inline-flex min-h-11 cursor-pointer items-center rounded-sm border px-4 text-xs font-medium">
+            <div className="border-warm-ivory-border flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+              <label className="flex items-start gap-2.5 text-xs">
+                <input
+                  type="checkbox"
+                  checked={clientApproved}
+                  disabled={!canApproveClient}
+                  onChange={(e) => setClientApproved(e.target.checked)}
+                  className="accent-royal-wine mt-0.5 h-4 w-4 rounded"
+                />
+                <span className="text-slate-700">
+                  Client gave written permission to publish this media
+                  {!canApproveClient &&
+                    " (Portfolio Manager / Super Admin only)"}
+                </span>
+              </label>
+
+              <label className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50">
                 <span>Replace File</span>
                 <input
                   type="file"
@@ -676,8 +906,12 @@ export function GalleryManager({
               </label>
             </div>
 
-            <div className="flex justify-end gap-3">
-              <Button variant="ghost" onClick={() => setFocalModalOpen(false)}>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setDetailModalOpen(false)}
+              >
                 Cancel
               </Button>
               <Button type="submit" variant="primary" disabled={saving}>

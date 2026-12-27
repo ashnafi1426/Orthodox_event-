@@ -38,19 +38,14 @@ export function Accordion({
   };
 
   return (
-    <div
-      className={cn(
-        "divide-warm-ivory-border border-warm-ivory-border divide-y border-y",
-        className
-      )}
-    >
+    <div className={cn("space-y-4", className)}>
       {items.map((item) => {
         const isOpen = openIds.includes(item.id);
         const buttonId = `${baseId}-btn-${item.id}`;
         const panelId = `${baseId}-panel-${item.id}`;
 
         return (
-          <div key={item.id}>
+          <div key={item.id} className="overflow-hidden rounded-md">
             <h3>
               <button
                 id={buttonId}
@@ -58,9 +53,9 @@ export function Accordion({
                 aria-expanded={isOpen}
                 aria-controls={panelId}
                 onClick={() => toggleItem(item.id)}
-                className="text-dark-espresso hover:text-royal-wine flex min-h-12 w-full cursor-pointer items-center justify-between gap-4 py-4 text-left font-medium transition-colors"
+                className="bg-espresso/6 text-dark-espresso hover:bg-espresso/10 font-body flex min-h-14 w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left font-semibold transition-colors focus-visible:-outline-offset-2 sm:px-6"
               >
-                <span className="text-base sm:text-lg">{item.question}</span>
+                <span className="text-base">{item.question}</span>
                 <ChevronDown
                   aria-hidden="true"
                   className={cn(
@@ -75,7 +70,7 @@ export function Accordion({
               role="region"
               aria-labelledby={buttonId}
               hidden={!isOpen}
-              className="text-dark-espresso-muted pb-5 text-sm sm:text-base"
+              className="text-dark-espresso-muted bg-warm-ivory-card px-5 py-5 text-sm leading-relaxed sm:px-6 sm:text-base"
             >
               {isOpen && item.answer}
             </div>

@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { requireAdminPage } from "@/modules/auth/guard";
+import { hasDbPermission, requireAdminPage } from "@/modules/auth/guard";
 import type { AppLocale } from "@/modules/i18n/routing";
 import {
   parseLayoutConfig,
   type InvitationRenderData,
 } from "@/modules/invitations/layout";
+import { getInvitationPreviewToken } from "@/modules/invitations/preview";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
 import { AdminRsvpPanel } from "@/components/admin/invitations/AdminRsvpPanel";
 import { ClientInvitationEditor } from "@/components/admin/invitations/ClientInvitationEditor";
@@ -15,14 +16,24 @@ import { Badge } from "@/components/ui/Badge";
 export const dynamic = "force-dynamic";
 
 export async function renderAdminInvitationEditor(id: string) {
-  const { authorized } = await requireAdminPage("read", "invitations");
+  const { authorized, user } = await requireAdminPage("read", "invitations");
   if (!authorized) return <ForbiddenView />;
+
+  // Guest replies and owner contact details are for staff who handle clients.
+  const canSeeClientData = await hasDbPermission(
+    user,
+    "invitation_orders",
+    "read"
+  );
 
   const [invitation, templates, media] = await Promise.all([
     db.invitation.findUnique({
       where: { id },
       include: {
-        rsvps: { orderBy: { createdAt: "desc" } },
+        rsvps: {
+          where: canSeeClientData ? {} : { id: { in: [] } },
+          orderBy: { createdAt: "desc" },
+        },
       },
     }),
     db.invitationTemplate.findMany({
@@ -82,8 +93,9 @@ export async function renderAdminInvitationEditor(id: string) {
           expiresAt: invitation.expiresAt
             ? invitation.expiresAt.toISOString().slice(0, 10)
             : "",
-          data,
+          data: canSeeClientData ? data : { ...data, ownerEmail: "" },
         }}
+        canSeeClientData={canSeeClientData}
         templates={templates.map((t) => ({
           id: t.id,
           title:
@@ -96,22 +108,25 @@ export async function renderAdminInvitationEditor(id: string) {
           label: m.publicId,
         }))}
         siteUrl={siteUrl}
+        previewToken={getInvitationPreviewToken(invitation.id)}
       />
 
-      <AdminRsvpPanel
-        invitationId={invitation.id}
-        rsvps={invitation.rsvps.map((r) => ({
-          id: r.id,
-          guestName: r.guestName,
-          phone: r.phone,
-          email: r.email,
-          attending: r.attending,
-          partySize: r.partySize,
-          message: r.message,
-          createdAt: r.createdAt.toISOString(),
-          isDuplicate: dupSet.has(r.id),
-        }))}
-      />
+      {canSeeClientData && (
+        <AdminRsvpPanel
+          invitationId={invitation.id}
+          rsvps={invitation.rsvps.map((r) => ({
+            id: r.id,
+            guestName: r.guestName,
+            phone: r.phone,
+            email: r.email,
+            attending: r.attending,
+            partySize: r.partySize,
+            message: r.message,
+            createdAt: r.createdAt.toISOString(),
+            isDuplicate: dupSet.has(r.id),
+          }))}
+        />
+      )}
     </div>
   );
 }

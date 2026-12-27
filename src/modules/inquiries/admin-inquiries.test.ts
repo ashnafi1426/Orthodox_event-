@@ -17,6 +17,16 @@ const mockInquiryUpdate = vi.fn();
 const mockInquiryStatusHistoryCreate = vi.fn();
 const mockInquiryNoteCreate = vi.fn();
 const mockTransaction = vi.fn();
+const mockInquiryNoteDeleteMany = vi.fn();
+const mockHistoryUpdateMany = vi.fn();
+const mockListStaff = vi.fn();
+const mockSendEmail = vi.fn();
+const mockEmailConfigured = vi.fn();
+
+vi.mock("@/lib/email", () => ({
+  sendEmail: (...args: unknown[]) => mockSendEmail(...args),
+  isEmailConfigured: () => mockEmailConfigured(),
+}));
 
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
@@ -25,6 +35,7 @@ vi.mock("next/cache", () => ({
 vi.mock("@/modules/auth/guard", () => ({
   requireAdminAction: (...args: unknown[]) => mockRequireAdminAction(...args),
   getAdminUser: () => mockGetAdminUser(),
+  listStaffWhoCan: (...args: unknown[]) => mockListStaff(...args),
   requireApiPermission: async (mod: string, act: string) => {
     const user = await mockGetAdminUser();
     if (!user) {
@@ -63,9 +74,11 @@ vi.mock("@/lib/db", () => ({
     },
     inquiryStatusHistory: {
       create: (...args: unknown[]) => mockInquiryStatusHistoryCreate(...args),
+      updateMany: (...args: unknown[]) => mockHistoryUpdateMany(...args),
     },
     inquiryNote: {
       create: (...args: unknown[]) => mockInquiryNoteCreate(...args),
+      deleteMany: (...args: unknown[]) => mockInquiryNoteDeleteMany(...args),
     },
     $transaction: (...args: unknown[]) => mockTransaction(...args),
   },
@@ -81,7 +94,10 @@ describe("inquiry status workflow", () => {
     expect(getAllowedNextStatuses("PROPOSAL_SENT")).toEqual([
       "CONFIRMED",
       "CANCELLED",
+      "CONSULTATION_SCHEDULED",
     ]);
+    // One step back corrects a mistake.
+    expect(isValidStatusTransition("COMPLETED", "CONFIRMED")).toBe(true);
   });
 });
 
@@ -101,6 +117,10 @@ describe("buildInquiriesCsv", () => {
         preferredVenue: "Addis Ababa, Ethiopia",
         guestCountRange: "200–400",
         budgetRange: "Prefer to discuss",
+        ceremonyType: "Teklil",
+        services: ["planning", "church"],
+        message: "Hello",
+        assignedTo: { name: "Hana" },
         locale: "am",
         createdAt: new Date("2026-04-01T10:00:00.000Z"),
       },
@@ -117,6 +137,9 @@ describe("buildInquiriesCsv", () => {
         preferredVenue: null,
         guestCountRange: null,
         budgetRange: null,
+        ceremonyType: null,
+        services: [],
+        message: null,
         locale: "en",
         createdAt: new Date("2026-04-02T12:00:00.000Z"),
       },
@@ -127,6 +150,7 @@ describe("buildInquiriesCsv", () => {
     expect(csv).toContain('"Addis Ababa, Ethiopia"');
     expect(csv).toContain("'=cmd|' /C calc'!A0");
     expect(csv).toContain("'+251911000000");
+    expect(csv).toContain("Teklil,planning; church,Hello,Hana");
   });
 });
 
@@ -232,6 +256,55 @@ describe("inquiry admin actions and export", () => {
         entityId: "inq_1",
       })
     );
+    // Notes repeat client details, so they are removed in the same transaction.
+    expect(mockInquiryNoteDeleteMany).toHaveBeenCalledWith({
+      where: { inquiryId: "inq_1" },
+    });
+    expect(mockHistoryUpdateMany).toHaveBeenCalledWith({
+      where: { inquiryId: "inq_1" },
+      data: { note: null },
+    });
+  });
+
+  it("assigns only to staff whose role can open inquiries", async () => {
+    mockRequireAdminAction.mockResolvedValue({ id: "admin_1" });
+    mockInquiryFindUnique.mockResolvedValue({ id: "inq_1", deletedAt: null });
+    mockListStaff.mockResolvedValue([{ id: "staff_ok", name: "A", role: "X" }]);
+    const { assignInquiryAction } = await import("./admin-actions");
+
+    expect((await assignInquiryAction("inq_1", "portfolio_user")).ok).toBe(
+      false
+    );
+    expect(mockInquiryUpdate).not.toHaveBeenCalled();
+    expect((await assignInquiryAction("inq_1", "staff_ok")).ok).toBe(true);
+    expect((await assignInquiryAction("inq_1", null)).ok).toBe(true);
+  });
+
+  it("saves a reply only when the email was really sent", async () => {
+    mockRequireAdminAction.mockResolvedValue({ id: "admin_1" });
+    mockInquiryFindUnique.mockResolvedValue({
+      id: "inq_1",
+      email: "client@example.com",
+      deletedAt: null,
+    });
+    const { sendInquiryReplyAction } = await import("./admin-actions");
+    const reply = { inquiryId: "inq_1", subject: "Hello", body: "Welcome" };
+
+    mockEmailConfigured.mockReturnValue(false);
+    expect((await sendInquiryReplyAction(reply)).ok).toBe(false);
+    expect(mockSendEmail).not.toHaveBeenCalled();
+
+    mockEmailConfigured.mockReturnValue(true);
+    mockSendEmail.mockResolvedValueOnce(false);
+    expect((await sendInquiryReplyAction(reply)).ok).toBe(false);
+    expect(mockInquiryNoteCreate).not.toHaveBeenCalled();
+
+    mockSendEmail.mockResolvedValueOnce(true);
+    expect((await sendInquiryReplyAction(reply)).ok).toBe(true);
+    expect(mockSendEmail).toHaveBeenLastCalledWith(
+      expect.objectContaining({ to: "client@example.com", text: "Welcome" })
+    );
+    expect(mockInquiryNoteCreate).toHaveBeenCalledTimes(1);
   });
 
   it("blocks CSV export for unauthorized roles and exports filtered rows for INQUIRY_MANAGER", async () => {
@@ -266,6 +339,10 @@ describe("inquiry admin actions and export", () => {
         preferredVenue: null,
         guestCountRange: "50-100",
         budgetRange: "Prefer to discuss",
+        ceremonyType: null,
+        services: [],
+        message: null,
+        assignedTo: null,
         locale: "en",
         createdAt: new Date("2026-04-05T08:00:00.000Z"),
       },

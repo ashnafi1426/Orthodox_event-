@@ -3,8 +3,11 @@ import { db } from "@/lib/db";
 import { requireAdminPage } from "@/modules/auth/guard";
 import { parseListQuery } from "@/modules/content/pagination";
 import { deletePageAction } from "@/modules/content/actions";
+import {
+  isBuiltInPageKey,
+  publicPathForPage,
+} from "@/modules/content/page-keys";
 import { buttonClasses } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
 import { AdminDataTable } from "@/components/admin/cms/AdminDataTable";
 
@@ -74,7 +77,11 @@ export default async function AdminPagesListPage({
         },
       },
       editHref: `/admin/pages/${p.id}`,
-      previewHref: p.slug === "home" ? "/en" : `/en/${p.slug}`,
+      previewHref:
+        p.status === "PUBLISHED" || isBuiltInPageKey(p.key)
+          ? `/en${publicPathForPage(p)}`
+          : null,
+      canDelete: !isBuiltInPageKey(p.key),
     };
   });
 
@@ -86,7 +93,8 @@ export default async function AdminPagesListPage({
             Pages
           </h1>
           <p className="text-dark-espresso-muted mt-1 text-sm">
-            Manage localized section content and SEO metadata for site pages.
+            Edit the text and search engine details of every page, or create and
+            publish a new page.
           </p>
         </div>
         <Link

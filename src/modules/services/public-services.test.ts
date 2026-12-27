@@ -42,6 +42,7 @@ vi.mock("@/lib/db", () => ({
     },
     service: {
       findFirst: mockFindFirst,
+      findUnique: vi.fn(async () => null),
       create: vi.fn(async ({ data }) => ({ id: "svc-1", ...data })),
       update: vi.fn(async ({ data }) => ({ id: "svc-1", ...data })),
     },

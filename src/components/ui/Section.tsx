@@ -15,13 +15,14 @@ export interface SectionProps extends React.HTMLAttributes<HTMLElement> {
 }
 
 const toneClasses: Record<SectionTone, string> = {
-  ivory: "bg-warm-ivory text-dark-espresso",
-  soft: "bg-warm-ivory-soft text-dark-espresso",
-  dark: "bg-dark-espresso text-warm-ivory",
+  ivory: "bg-ivory text-espresso",
+  soft: "bg-warm-ivory-soft text-espresso",
+  dark: "bg-espresso text-ivory",
 };
 
 /**
- * Editorial page section with generous vertical rhythm and optional eyebrow/heading/intro header.
+ * Editorial page section with generous vertical rhythm and an optional centred
+ * eyebrow/heading/intro header. Alternate "soft" and "ivory" between sections.
  */
 export function Section({
   eyebrow,
@@ -30,7 +31,7 @@ export function Section({
   intro,
   tone = "ivory",
   containerSize = "default",
-  centered = false,
+  centered = true,
   className,
   children,
   ...props
@@ -40,14 +41,18 @@ export function Section({
 
   return (
     <section
-      className={cn("py-16 md:py-24 lg:py-28", toneClasses[tone], className)}
+      className={cn(
+        "relative overflow-hidden py-16 md:py-24",
+        toneClasses[tone],
+        className
+      )}
       {...props}
     >
       <Container size={containerSize}>
         {(eyebrow || heading || intro) && (
           <header
             className={cn(
-              "mb-12 max-w-2xl md:mb-16",
+              "mb-12 max-w-2xl md:mb-14",
               centered && "mx-auto text-center"
             )}
           >
@@ -55,14 +60,19 @@ export function Section({
               <p
                 className={cn(
                   "mb-3 text-xs font-semibold tracking-[0.18em] uppercase",
-                  isDark ? "text-antique-gold" : "text-royal-wine"
+                  isDark ? "text-gold" : "text-wine"
                 )}
               >
                 {eyebrow}
               </p>
             )}
             {heading && (
-              <HeadingTag className="text-3xl font-medium tracking-tight sm:text-4xl lg:text-5xl">
+              <HeadingTag
+                className={cn(
+                  "text-3xl font-semibold tracking-tight sm:text-4xl lg:text-[44px]",
+                  isDark ? "text-ivory" : "text-espresso"
+                )}
+              >
                 {heading}
               </HeadingTag>
             )}
@@ -70,7 +80,7 @@ export function Section({
               <p
                 className={cn(
                   "mt-4 text-base sm:text-lg",
-                  isDark ? "text-warm-ivory-muted" : "text-dark-espresso-muted"
+                  isDark ? "text-ivory/80" : "text-espresso/75"
                 )}
               >
                 {intro}

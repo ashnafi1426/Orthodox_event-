@@ -2,13 +2,12 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import Image from "next/image";
 import { Calendar, ChevronDown, Globe, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/modules/i18n/navigation";
 import { buttonClasses } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 import { LanguageSwitcher } from "./LanguageSwitcher";
-import sepheliaLogo from "../../../public/brand/sephelia-logo.jpg";
 
 export interface NavItem {
   key: string;
@@ -42,6 +41,7 @@ export function MobileMenu({
   closeMenuLabel,
   triggerRef,
 }: MobileMenuProps) {
+  const tNav = useTranslations("nav");
   const pathname = usePathname();
   const drawerRef = React.useRef<HTMLDivElement>(null);
   const closeButtonRef = React.useRef<HTMLButtonElement>(null);
@@ -113,17 +113,17 @@ export function MobileMenu({
         onClick={onClose}
         aria-current={isActive ? "page" : undefined}
         className={cn(
-          "flex items-center gap-2.5 px-3 font-sans antialiased transition-colors",
+          "focus-visible:ring-gold flex items-center gap-2.5 px-3 font-sans antialiased transition-colors focus-visible:ring-2 focus-visible:outline-none",
           indented
             ? "min-h-10 pl-6 text-[14px] font-normal"
             : "min-h-12 text-[15px] font-medium",
           isActive
-            ? "border-warm-ivory-border border-l-royal-wine bg-warm-ivory-soft text-royal-wine border border-l-[3px] font-semibold"
-            : "text-dark-espresso hover:bg-warm-ivory-muted hover:text-royal-wine"
+            ? "border-l-gold bg-ivory/10 text-ivory border-l-[3px] font-semibold"
+            : "text-ivory hover:bg-ivory/10 hover:text-gold"
         )}
       >
         {indented && (
-          <span aria-hidden="true" className="text-antique-gold">
+          <span aria-hidden="true" className="text-gold">
             •
           </span>
         )}
@@ -134,7 +134,7 @@ export function MobileMenu({
 
   const content = (
     <div
-      className="bg-dark-espresso/60 fixed inset-0 z-50 flex h-dvh w-screen justify-end backdrop-blur-xs lg:hidden"
+      className="bg-espresso/60 fixed inset-0 z-50 flex h-dvh w-screen justify-end backdrop-blur-xs min-[1200px]:hidden"
       onClick={() => {
         onClose();
         triggerRef?.current?.focus();
@@ -146,16 +146,15 @@ export function MobileMenu({
         aria-modal="true"
         aria-label={closeMenuLabel}
         onClick={(e) => e.stopPropagation()}
-        className="bg-warm-ivory text-dark-espresso flex h-dvh w-full max-w-sm flex-col overflow-y-auto p-6 shadow-2xl"
+        className="bg-espresso text-ivory flex h-dvh w-full max-w-sm flex-col overflow-y-auto p-6 shadow-2xl"
       >
-        <div className="border-warm-ivory-border mb-5 flex items-center justify-between border-b pb-4">
-          <Image
-            src={sepheliaLogo}
-            alt=""
-            width={872}
-            height={338}
-            className="h-9 w-auto object-contain mix-blend-multiply brightness-[1.1] contrast-[1.12]"
-          />
+        <div className="border-ivory/15 mb-5 flex items-center justify-between border-b pb-4">
+          <div className="leading-tight">
+            <span className="font-heading text-ivory block text-lg font-semibold tracking-[0.18em] uppercase">
+              SEPHÉLIA
+            </span>
+            <span className="text-gold block text-xs">ሴፌሊያ</span>
+          </div>
           <button
             ref={closeButtonRef}
             type="button"
@@ -164,7 +163,7 @@ export function MobileMenu({
               triggerRef?.current?.focus();
             }}
             aria-label={closeMenuLabel}
-            className="text-dark-espresso hover:bg-warm-ivory-muted inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-sm"
+            className="text-ivory hover:bg-ivory/10 focus-visible:ring-gold inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:outline-none"
           >
             <X className="h-6 w-6" aria-hidden="true" />
           </button>
@@ -172,13 +171,13 @@ export function MobileMenu({
 
         <nav aria-label="Mobile Navigation" className="flex-1">
           {!isGrouped ? (
-            <ul className="divide-warm-ivory-border/70 divide-y">
+            <ul className="divide-ivory/15 divide-y">
               {topItems.map((item) => (
                 <li key={item.key}>{renderLink(item)}</li>
               ))}
             </ul>
           ) : (
-            <ul className="divide-warm-ivory-border/70 divide-y">
+            <ul className="divide-ivory/15 divide-y">
               {topItems
                 .filter((i) => i.key !== "portfolio")
                 .map((item) => (
@@ -187,10 +186,10 @@ export function MobileMenu({
 
               {celebrationItems.length > 0 && (
                 <li className="py-1.5">
-                  <p className="text-dark-espresso flex min-h-10 items-center gap-1.5 px-3 text-sm font-medium">
-                    <span>Celebrations</span>
+                  <p className="text-gold flex min-h-10 items-center gap-1.5 px-3 text-sm font-medium">
+                    <span>{tNav("celebrations")}</span>
                     <ChevronDown
-                      className="h-3.5 w-3.5 opacity-70"
+                      className="h-3.5 w-3.5 opacity-80"
                       aria-hidden="true"
                     />
                   </p>
@@ -210,10 +209,10 @@ export function MobileMenu({
 
               {moreItems.length > 0 && (
                 <li className="py-1.5">
-                  <p className="text-dark-espresso flex min-h-10 items-center gap-1.5 px-3 text-sm font-medium">
-                    <span>More</span>
+                  <p className="text-gold flex min-h-10 items-center gap-1.5 px-3 text-sm font-medium">
+                    <span>{tNav("more")}</span>
                     <ChevronDown
-                      className="h-3.5 w-3.5 opacity-70"
+                      className="h-3.5 w-3.5 opacity-80"
                       aria-hidden="true"
                     />
                   </p>
@@ -228,14 +227,12 @@ export function MobileMenu({
           )}
         </nav>
 
-        <div className="border-warm-ivory-border mt-6 space-y-4 border-t pt-5">
+        <div className="border-ivory/15 mt-6 space-y-4 border-t pt-5">
           <div className="flex items-center gap-2.5">
-            <Globe
-              className="text-dark-espresso h-4 w-4 shrink-0"
-              aria-hidden="true"
-            />
+            <Globe className="text-gold h-4 w-4 shrink-0" aria-hidden="true" />
             <LanguageSwitcher
               variant="pills"
+              tone="dark"
               className="flex-1 justify-between"
             />
           </div>
@@ -245,7 +242,8 @@ export function MobileMenu({
             className={buttonClasses({
               variant: "primary",
               fullWidth: true,
-              className: "gap-2 rounded-md",
+              className:
+                "bg-wine text-ivory focus-visible:outline-ivory gap-2 rounded-md",
             })}
           >
             <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />

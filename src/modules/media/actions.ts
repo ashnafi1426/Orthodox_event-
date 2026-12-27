@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { db } from "@/lib/db";
 import { writeAuditLog } from "@/modules/auth/audit";
 import { hasDbPermission, requirePermission } from "@/modules/auth/guard";
@@ -133,4 +134,50 @@ export async function deleteMediaAssetAction(
 
   revalidatePath("/admin/gallery");
   return { ok: true, message: "Media asset deleted." };
+}
+
+/** Confirms or withdraws the client's permission for photos and videos. */
+export async function setMediaApprovalAction(input: {
+  ids: string[];
+  approved: boolean;
+}): Promise<MediaActionResult> {
+  const actor = await requirePermission("gallery", "APPROVE_CLIENT");
+
+  const parsed = z
+    .object({
+      ids: z.array(z.string().min(1)).min(1).max(500),
+      approved: z.boolean(),
+    })
+    .safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "Choose at least one photo or video." };
+  }
+
+  const { ids, approved } = parsed.data;
+  const { count } = await db.mediaAsset.updateMany({
+    where: { id: { in: ids }, deletedAt: null },
+    data: { clientApproved: approved },
+  });
+
+  for (const id of ids) {
+    await writeAuditLog({
+      actorId: actor.id,
+      action: approved
+        ? "MEDIA_PERMISSION_GRANTED"
+        : "MEDIA_PERMISSION_REMOVED",
+      entity: "MediaAsset",
+      entityId: id,
+      after: { clientApproved: approved },
+    });
+  }
+
+  revalidatePath("/admin/gallery");
+  revalidatePath("/admin/portfolio");
+  revalidatePath("/", "layout");
+  return {
+    ok: count > 0,
+    message: approved
+      ? `Client permission saved for ${count} file(s).`
+      : `Client permission removed from ${count} file(s). They are now hidden from the portfolio.`,
+  };
 }

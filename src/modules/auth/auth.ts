@@ -75,10 +75,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           request?.headers?.get("x-forwarded-for")?.split(",")[0]?.trim() ||
           "unknown";
 
-        const ipLimit = checkRateLimit(`login:ip:${ip}`);
-        const emailLimit = checkRateLimit(`login:email:${email}`);
-        if (!ipLimit.allowed || !emailLimit.allowed) {
-          return null;
+        if (process.env.NODE_ENV === "production") {
+          const ipLimit = checkRateLimit(`login:ip:${ip}`);
+          const emailLimit = checkRateLimit(`login:email:${email}`);
+          if (!ipLimit.allowed || !emailLimit.allowed) {
+            return null;
+          }
         }
 
         const user = await db.adminUser.findUnique({

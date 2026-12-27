@@ -48,6 +48,8 @@ export function BlogEditorForm({
   const { addToast } = useToast();
   const [locale, setLocale] = React.useState<AppLocale>("en");
   const [saving, setSaving] = React.useState(false);
+  // A new item gets its web address from the English title.
+  const [autoSlug, setAutoSlug] = React.useState(!initial.slug);
   const [pickerOpen, setPickerOpen] = React.useState(false);
 
   const form = useForm<BlogFormValues>({ defaultValues: initial });
@@ -68,6 +70,12 @@ export function BlogEditorForm({
         router.push("/admin/blog");
         router.refresh();
       }
+    } catch {
+      addToast({
+        title:
+          "The resource was not saved. Check your connection and try again.",
+        tone: "error",
+      });
     } finally {
       setSaving(false);
     }
@@ -118,7 +126,10 @@ export function BlogEditorForm({
               <Input
                 {...props}
                 value={values.slug}
-                onChange={(e) => form.setValue("slug", e.target.value)}
+                onChange={(e) => {
+                  setAutoSlug(false);
+                  form.setValue("slug", e.target.value);
+                }}
               />
               <Button
                 variant="ghost"
@@ -184,9 +195,12 @@ export function BlogEditorForm({
               {...props}
               lang={locale}
               value={values.translations[locale].title}
-              onChange={(e) =>
-                form.setValue(`translations.${locale}.title`, e.target.value)
-              }
+              onChange={(e) => {
+                form.setValue(`translations.${locale}.title`, e.target.value);
+                if (locale === "en" && autoSlug) {
+                  form.setValue("slug", slugify(e.target.value));
+                }
+              }}
             />
           )}
         </FormField>
@@ -226,6 +240,7 @@ export function BlogEditorForm({
           <FormField
             id={`blog-seo-title-${locale}`}
             label={`SEO Title (${locale.toUpperCase()})`}
+            hint={`Best length: up to 60 characters. Now: ${values.translations[locale].seoTitle.length}`}
           >
             {(props) => (
               <Input
@@ -245,6 +260,7 @@ export function BlogEditorForm({
           <FormField
             id={`blog-seo-desc-${locale}`}
             label={`SEO Description (${locale.toUpperCase()})`}
+            hint={`Best length: up to 160 characters. Now: ${values.translations[locale].seoDescription.length}`}
           >
             {(props) => (
               <Input

@@ -1,28 +1,44 @@
-import Link from "next/link";
 import { db } from "@/lib/db";
-import { requireAdminPage } from "@/modules/auth/guard";
+import { hasDbPermission, requireAdminPage } from "@/modules/auth/guard";
 import { parseListQuery } from "@/modules/content/pagination";
 import { deleteServiceAction } from "@/modules/services/actions";
-import { buttonClasses } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
-import { AdminDataTable } from "@/components/admin/cms/AdminDataTable";
+import { RoleDashboardHeaderCard } from "@/components/admin/DashboardRolePrimitives";
+import { ServicesTableWithModal } from "@/components/admin/cms/ServicesTableWithModal";
+import { ServiceCategoriesCard } from "@/components/admin/cms/ServiceCategoriesCard";
+import { getServiceCategoryImage } from "@/components/sections/home/ServicesSection";
+
+function categoryText(
+  translations: Array<{
+    locale: string;
+    title: string;
+    description: string | null;
+  }>,
+  locale: "en" | "am" | "om"
+) {
+  const found = translations.find((t) => t.locale === locale);
+  return { title: found?.title ?? "", description: found?.description ?? "" };
+}
 
 export default async function AdminServicesPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { authorized } = await requireAdminPage("read", "services");
+  const { authorized, user } = await requireAdminPage("read", "services");
   if (!authorized) return <ForbiddenView />;
 
-  const query = parseListQuery(
-    await searchParams,
-    ["order", "slug", "status"],
-    "order"
-  );
+  const sp = await searchParams;
+  const query = parseListQuery(sp, ["order", "slug"], "order", "asc");
+  const categoryId = typeof sp.category === "string" ? sp.category : "ALL";
+  const [canCreate, canUpdate, canDelete] = await Promise.all([
+    hasDbPermission(user, "services", "create"),
+    hasDbPermission(user, "services", "update"),
+    hasDbPermission(user, "services", "delete"),
+  ]);
   const where = {
     deletedAt: null,
+    ...(categoryId !== "ALL" ? { categoryId } : {}),
     ...(query.status !== "ALL" &&
     (query.status === "DRAFT" || query.status === "PUBLISHED")
       ? { status: query.status as "DRAFT" | "PUBLISHED" }
@@ -43,11 +59,22 @@ export default async function AdminServicesPage({
       : {}),
   };
 
-  const [total, items] = await Promise.all([
+  const [
+    total,
+    items,
+    serviceCategories,
+    mediaRaw,
+    publishedCount,
+    draftCount,
+  ] = await Promise.all([
     db.service.count({ where }),
     db.service.findMany({
       where,
-      orderBy: { [query.sort]: query.dir },
+      orderBy: [
+        { category: { order: "asc" as const } },
+        { [query.sort]: query.dir },
+        { id: "asc" as const },
+      ],
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
       include: {
@@ -55,7 +82,44 @@ export default async function AdminServicesPage({
         category: { include: { translations: true } },
       },
     }),
+    db.serviceCategory.findMany({
+      where: { deletedAt: null },
+      orderBy: { order: "asc" },
+      include: {
+        translations: true,
+        _count: { select: { services: { where: { deletedAt: null } } } },
+      },
+    }),
+    db.mediaAsset.findMany({
+      where: { deletedAt: null, type: "IMAGE" },
+      orderBy: { createdAt: "desc" },
+      take: 60,
+    }),
+    db.service.count({ where: { deletedAt: null, status: "PUBLISHED" } }),
+    db.service.count({ where: { deletedAt: null, status: "DRAFT" } }),
   ]);
+
+  const categoryCards = serviceCategories.map((c) => ({
+    id: c.id,
+    slug: c.slug,
+    title: c.translations.find((t) => t.locale === "en")?.title ?? c.slug,
+    order: c.order,
+    image: c.image,
+    defaultImage: getServiceCategoryImage(c.slug),
+    serviceCount: c._count.services,
+    translations: {
+      en: categoryText(c.translations, "en"),
+      am: categoryText(c.translations, "am"),
+      om: categoryText(c.translations, "om"),
+    },
+  }));
+
+  const mediaItems = mediaRaw.map((m) => ({
+    id: m.id,
+    url: m.url,
+    caption: m.caption,
+    altText: (m.altText as { en?: string; am?: string; om?: string }) ?? {},
+  }));
 
   const rows = items.map((s) => ({
     id: s.id,
@@ -75,56 +139,97 @@ export default async function AdminServicesPage({
       },
     },
     editHref: `/admin/services/${s.id}`,
-    previewHref: `/en/services/${s.category.slug}/${s.slug}`,
+    // Drafts have no public page yet.
+    previewHref:
+      s.status === "PUBLISHED"
+        ? `/en/services/${s.category.slug}/${s.slug}`
+        : null,
+    canDelete,
   }));
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-dark-espresso font-serif text-3xl font-medium sm:text-4xl">
-            Services
-          </h1>
-          <p className="text-dark-espresso-muted mt-1 text-sm">
-            Manage service categories, inclusions, planning steps, and FAQs.
+      <RoleDashboardHeaderCard
+        title="Services Management"
+        roleBadge="CMS"
+        subtitle="Manage service categories, inclusions, planning steps, FAQs, and cover images."
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <p className="text-[11px] font-semibold tracking-[0.05em] text-[#64748B] uppercase dark:text-slate-400">
+            Total Services
+          </p>
+          <p className="mt-2 text-3xl leading-none font-bold tracking-tight text-slate-900 dark:text-white">
+            {publishedCount + draftCount}
           </p>
         </div>
-        <Link
-          href="/admin/services/new"
-          className={buttonClasses({
-            variant: "primary",
-            className: "rounded-lg",
-          })}
-        >
-          New Service
-        </Link>
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <p className="text-[11px] font-semibold tracking-[0.05em] text-[#64748B] uppercase dark:text-slate-400">
+            Published
+          </p>
+          <p className="mt-2 text-3xl leading-none font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
+            {publishedCount}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <p className="text-[11px] font-semibold tracking-[0.05em] text-[#64748B] uppercase dark:text-slate-400">
+            Drafts
+          </p>
+          <p className="text-royal-wine mt-2 text-3xl leading-none font-bold tracking-tight dark:text-rose-400">
+            {draftCount}
+          </p>
+        </div>
       </div>
 
-      <AdminDataTable
-        basePath="/admin/services"
-        rows={rows}
-        total={total}
-        page={query.page}
-        pageSize={query.pageSize}
-        q={query.q}
-        statusFilter={query.status}
-        statusOptions={[
-          { value: "ALL", label: "All Statuses" },
-          { value: "DRAFT", label: "Draft" },
-          { value: "PUBLISHED", label: "Published" },
-        ]}
-        columns={[
-          { key: "title", label: "Service" },
-          { key: "category", label: "Category" },
-          { key: "locales", label: "Locales" },
-          { key: "status", label: "Status" },
-        ]}
-        onDelete={async (id) => {
-          "use server";
-          await deleteServiceAction(id);
+      <ServicesTableWithModal
+        defaultOpen={sp.new === "1"}
+        categories={categoryCards.map((c) => ({ id: c.id, title: c.title }))}
+        mediaItems={mediaItems}
+        tableProps={{
+          basePath: "/admin/services",
+          createLabel: canCreate ? "New Service" : undefined,
+          filters: [
+            {
+              key: "category",
+              label: "Category",
+              value: categoryId,
+              options: [
+                { value: "ALL", label: "All Categories" },
+                ...categoryCards.map((c) => ({ value: c.id, label: c.title })),
+              ],
+            },
+          ],
+          rows,
+          total,
+          page: query.page,
+          pageSize: query.pageSize,
+          q: query.q,
+          statusFilter: query.status,
+          statusOptions: [
+            { value: "ALL", label: "All Statuses" },
+            { value: "DRAFT", label: "Draft" },
+            { value: "PUBLISHED", label: "Published" },
+          ],
+          columns: [
+            { key: "title", label: "Service" },
+            { key: "category", label: "Category" },
+            { key: "locales", label: "Locales" },
+            { key: "status", label: "Status" },
+          ],
+          onDelete: async (id) => {
+            "use server";
+            await deleteServiceAction(id);
+          },
+          emptyTitle: "No services found",
+          emptyDescription: "Create a service, or change the filters above.",
         }}
-        emptyTitle="No services found"
-        emptyDescription="Create a service record under one of the 5 categories."
+      />
+
+      <ServiceCategoriesCard
+        categories={categoryCards}
+        mediaItems={mediaItems}
+        can={{ create: canCreate, update: canUpdate, delete: canDelete }}
       />
     </div>
   );

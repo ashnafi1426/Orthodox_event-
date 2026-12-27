@@ -4,8 +4,14 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { writeAuditLog } from "@/modules/auth/audit";
-import { requireAdminAction } from "@/modules/auth/guard";
-import { inquiryNoteSchema, inquiryStatusUpdateSchema } from "./schema";
+import { listStaffWhoCan, requireAdminAction } from "@/modules/auth/guard";
+import { isEmailConfigured, sendEmail } from "@/lib/email";
+import {
+  inquiryNoteSchema,
+  inquiryReplySchema,
+  inquiryStatusUpdateSchema,
+} from "./schema";
+import { buildExpiredInquiryWhere, getInquiryRetentionDays } from "./retention";
 import { isValidStatusTransition } from "./workflow";
 
 export async function updateInquiryStatusAction(input: {
@@ -31,6 +37,13 @@ export async function updateInquiryStatusAction(input: {
     return {
       ok: false,
       message: `Transition from ${inquiry.status} to ${parsed.data.toStatus} is not allowed.`,
+    };
+  }
+
+  if (parsed.data.toStatus === "CANCELLED" && !parsed.data.note?.trim()) {
+    return {
+      ok: false,
+      message: "Please provide a reason when cancelling an inquiry.",
     };
   }
 
@@ -102,6 +115,63 @@ export async function addInquiryNoteAction(input: {
   return { ok: true, message: "Internal note added." };
 }
 
+/** Emails the client and keeps a copy of the answer in the internal notes. */
+export async function sendInquiryReplyAction(input: {
+  inquiryId: string;
+  subject: string;
+  body: string;
+}) {
+  const actor = await requireAdminAction("update", "inquiries");
+
+  const parsed = inquiryReplySchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "Write a subject and a message first." };
+  }
+
+  const inquiry = await db.inquiry.findUnique({
+    where: { id: parsed.data.inquiryId },
+  });
+  if (!inquiry || inquiry.deletedAt) {
+    return { ok: false, message: "Inquiry not found." };
+  }
+
+  if (!isEmailConfigured()) {
+    return {
+      ok: false,
+      message: "Email is not set up on this website. Nothing was sent.",
+    };
+  }
+
+  const sent = await sendEmail({
+    to: inquiry.email,
+    subject: parsed.data.subject,
+    text: parsed.data.body,
+    replyTo: process.env.CONTACT_EMAIL_TO?.trim() || undefined,
+  });
+  if (!sent) {
+    console.error(`Failed to send reply for inquiry ${inquiry.id}`);
+    return { ok: false, message: "The email could not be sent. Try again." };
+  }
+
+  await db.inquiryNote.create({
+    data: {
+      inquiryId: inquiry.id,
+      authorId: actor.id,
+      body: `Email sent to client\nSubject: ${parsed.data.subject}\n\n${parsed.data.body}`,
+    },
+  });
+
+  await writeAuditLog({
+    actorId: actor.id,
+    action: "INQUIRY_REPLY_SENT",
+    entity: "Inquiry",
+    entityId: inquiry.id,
+  });
+
+  revalidatePath(`/admin/inquiries/${inquiry.id}`);
+  return { ok: true, message: "Email sent. A copy is in the notes." };
+}
+
 export async function assignInquiryAction(
   inquiryId: string,
   assignedToId: string | null
@@ -111,6 +181,16 @@ export async function assignInquiryAction(
   const inquiry = await db.inquiry.findUnique({ where: { id: inquiryId } });
   if (!inquiry || inquiry.deletedAt) {
     return { ok: false, message: "Inquiry not found." };
+  }
+
+  if (assignedToId) {
+    const staff = await listStaffWhoCan("inquiries", "read");
+    if (!staff.some((member) => member.id === assignedToId)) {
+      return {
+        ok: false,
+        message: "This person's role cannot open inquiries.",
+      };
+    }
   }
 
   await db.inquiry.update({
@@ -132,6 +212,32 @@ export async function assignInquiryAction(
   return { ok: true, message: "Assignment updated." };
 }
 
+/**
+ * Removes everything that can identify the client. Staff notes and status notes
+ * go too, because they often repeat names, phone numbers and call details.
+ */
+function anonymizeInquiryWrites(inquiryId: string) {
+  return [
+    db.inquiry.update({
+      where: { id: inquiryId },
+      data: {
+        fullName: "Anonymized",
+        email: `anonymized-${inquiryId}@redacted.local`,
+        phone: "REDACTED",
+        message: null,
+        preferredVenue: null,
+        eventLocation: null,
+        deletedAt: new Date(),
+      },
+    }),
+    db.inquiryNote.deleteMany({ where: { inquiryId } }),
+    db.inquiryStatusHistory.updateMany({
+      where: { inquiryId },
+      data: { note: null },
+    }),
+  ];
+}
+
 export async function anonymizeInquiryAction(inquiryId: string) {
   const actor = await requireAdminAction("update", "inquiries");
 
@@ -140,18 +246,7 @@ export async function anonymizeInquiryAction(inquiryId: string) {
     return { ok: false, message: "Inquiry not found." };
   }
 
-  await db.inquiry.update({
-    where: { id: inquiryId },
-    data: {
-      fullName: "Anonymized",
-      email: `anonymized-${inquiryId}@redacted.local`,
-      phone: "REDACTED",
-      message: null,
-      preferredVenue: null,
-      eventLocation: null,
-      deletedAt: new Date(),
-    },
-  });
+  await db.$transaction(anonymizeInquiryWrites(inquiryId));
 
   await writeAuditLog({
     actorId: actor.id,
@@ -191,4 +286,32 @@ export async function saveInquiryRetentionAction(retentionDays: number) {
 
   revalidatePath("/admin/inquiries");
   return { ok: true, message: "Retention policy updated." };
+}
+
+/** Anonymizes completed and cancelled inquiries older than the saved retention period. */
+export async function anonymizeExpiredInquiriesAction() {
+  const actor = await requireAdminAction("update", "inquiries");
+
+  const expired = await db.inquiry.findMany({
+    where: buildExpiredInquiryWhere(await getInquiryRetentionDays()),
+    select: { id: true },
+  });
+
+  for (const { id } of expired) {
+    await db.$transaction(anonymizeInquiryWrites(id));
+    await writeAuditLog({
+      actorId: actor.id,
+      action: "INQUIRY_ANONYMIZED",
+      entity: "Inquiry",
+      entityId: id,
+      after: { reason: "retention period" },
+    });
+  }
+
+  revalidatePath("/admin/inquiries");
+  revalidatePath("/admin");
+  return {
+    ok: true,
+    message: `${expired.length} old inquiries anonymized.`,
+  };
 }

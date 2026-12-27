@@ -3,19 +3,41 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  AlertTriangle,
+  Calendar,
+  Download,
+  Filter,
+  RefreshCw,
+  Search,
+  X,
+} from "lucide-react";
 import type { InquiryStatus, InquiryType } from "@/generated/prisma/client";
 import {
   addInquiryNoteAction,
   assignInquiryAction,
   updateInquiryStatusAction,
 } from "@/modules/inquiries/admin-actions";
+import {
+  DEFAULT_INQUIRY_FILTERS,
+  INQUIRY_SORTS,
+  INQUIRY_STATUSES,
+  NO_VALUE,
+  inquiryFilterQuery,
+  type InquiryFilters,
+  type InquirySort,
+} from "@/modules/inquiries/filters";
 import { getAllowedNextStatuses } from "@/modules/inquiries/workflow";
-import { Button, buttonClasses } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { cn } from "@/lib/cn";
+import { RoleDashboardHeaderCard } from "./DashboardRolePrimitives";
 import { EmptyState } from "./EmptyState";
+import {
+  INQUIRY_STATUS_LABELS,
+  InquiryStatusBadge,
+} from "./InquiryStatusBadge";
 import { useToast } from "./ToastContext";
 
 export interface InquiryWorkbenchRow {
@@ -35,31 +57,23 @@ export interface InquiryWorkbenchRow {
   assignedToName: string | null;
 }
 
-const STATUS_LABELS: Record<InquiryStatus, string> = {
-  NEW: "New",
-  CONTACTED: "Contacted",
-  CONSULTATION_SCHEDULED: "Consultation Scheduled",
-  PROPOSAL_SENT: "Proposal Sent",
-  CONFIRMED: "Confirmed",
-  COMPLETED: "Completed",
-  CANCELLED: "Cancelled",
-};
+const STATUS_LABELS = INQUIRY_STATUS_LABELS;
 
-const ALL_STATUSES: InquiryStatus[] = [
-  "NEW",
-  "CONTACTED",
-  "CONSULTATION_SCHEDULED",
-  "PROPOSAL_SENT",
-  "CONFIRMED",
-  "COMPLETED",
-  "CANCELLED",
-];
+const ALL_STATUSES = INQUIRY_STATUSES;
+
+const SELECT_CLASSES =
+  "border-espresso/55 bg-ivory text-espresso focus:ring-wine h-10 w-full cursor-pointer rounded-xl border px-3 text-xs font-medium focus:ring-2 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200";
 
 function formatShortDate(iso: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
-  return d.toLocaleDateString("en-US", { month: "short", day: "2-digit" });
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 export function InquiriesWorkbench({
@@ -67,54 +81,115 @@ export function InquiriesWorkbench({
   staff,
   statusCounts,
   totalAll,
-  activeStatus,
-  searchQuery,
+  filters,
+  eventTypes,
   exportHref,
+  canUpdate,
+  canAssign,
   canExport,
 }: {
   items: InquiryWorkbenchRow[];
   staff: Array<{ id: string; name: string }>;
   statusCounts: Record<InquiryStatus, number>;
   totalAll: number;
-  activeStatus: string;
-  searchQuery: string;
+  filters: InquiryFilters;
+  eventTypes: Array<{ value: string | null; count: number }>;
   exportHref: string;
+  canUpdate: boolean;
+  canAssign: boolean;
   canExport: boolean;
 }) {
   const router = useRouter();
   const { addToast } = useToast();
 
-  const [search, setSearch] = React.useState(searchQuery);
+  const activeStatus = filters.status;
+  const [search, setSearch] = React.useState(filters.q);
+  const [filterOpen, setFilterOpen] = React.useState(
+    Boolean(
+      filters.eventType ||
+      filters.assignedToId ||
+      filters.dateFrom ||
+      filters.dateTo ||
+      filters.type !== "ALL"
+    )
+  );
+  const [refreshing, setRefreshing] = React.useState(false);
+  const [page, setPage] = React.useState(1);
+  const pageSize = 20;
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pagedItems = items.slice(
+    (safePage - 1) * pageSize,
+    safePage * pageSize
+  );
+
+  const scheduledEvents = React.useMemo(
+    () =>
+      items
+        .filter(
+          (i) =>
+            (i.status === "CONFIRMED" ||
+              i.status === "CONSULTATION_SCHEDULED") &&
+            i.eventDate
+        )
+        .sort((a, b) => (a.eventDate ?? "").localeCompare(b.eventDate ?? "")),
+    [items]
+  );
+
+  const confirmedDateCounts = React.useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const i of items) {
+      if (i.status === "CONFIRMED" && i.eventDate) {
+        const day = i.eventDate.slice(0, 10);
+        counts.set(day, (counts.get(day) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [items]);
+
   const [selectedId, setSelectedId] = React.useState<string | null>(
     items[0]?.id ?? null
   );
   const selected =
     items.find((item) => item.id === selectedId) ?? items[0] ?? null;
 
-  const [nextStatus, setNextStatus] = React.useState<InquiryStatus>(
-    selected?.status ?? "NEW"
-  );
-  const [assigneeId, setAssigneeId] = React.useState<string>(
-    selected?.assignedToId ?? ""
-  );
+  const [draftStatus, setDraftStatus] = React.useState<{
+    id: string;
+    base: InquiryStatus;
+    value: InquiryStatus;
+  } | null>(null);
+  const nextStatus: InquiryStatus =
+    selected &&
+    draftStatus?.id === selected.id &&
+    draftStatus.base === selected.status
+      ? draftStatus.value
+      : (selected?.status ?? "NEW");
+
+  const [draftAssignee, setDraftAssignee] = React.useState<{
+    id: string;
+    base: string;
+    value: string;
+  } | null>(null);
+  const assigneeId: string =
+    selected &&
+    draftAssignee?.id === selected.id &&
+    draftAssignee.base === (selected.assignedToId ?? "")
+      ? draftAssignee.value
+      : (selected?.assignedToId ?? "");
+
   const [noteBody, setNoteBody] = React.useState("");
   const [saving, setSaving] = React.useState(false);
 
   const selectInquiry = (row: InquiryWorkbenchRow) => {
     setSelectedId(row.id);
-    setNextStatus(row.status);
-    setAssigneeId(row.assignedToId ?? "");
+    setDraftStatus(null);
+    setDraftAssignee(null);
     setNoteBody("");
   };
 
-  const navigateFilter = (next: { status?: string; q?: string }) => {
-    const sp = new URLSearchParams();
-    const st = next.status !== undefined ? next.status : activeStatus;
-    const q = next.q !== undefined ? next.q : search;
-    if (st && st !== "ALL") sp.set("status", st);
-    if (q.trim()) sp.set("q", q.trim());
-    const qs = sp.toString();
-    router.push(qs ? `/admin/inquiries?${qs}` : "/admin/inquiries");
+  const navigateFilter = (next: Partial<InquiryFilters>) => {
+    const merged = { ...filters, q: search.trim(), ...next };
+    router.push(`/admin/inquiries${inquiryFilterQuery(merged)}`);
   };
 
   const handleSaveChanges = async (e: React.FormEvent) => {
@@ -160,6 +235,8 @@ export function InquiriesWorkbench({
         tone: hadError ? "error" : "success",
       });
       router.refresh();
+    } catch {
+      addToast({ title: "Changes were not saved. Try again.", tone: "error" });
     } finally {
       setSaving(false);
     }
@@ -169,47 +246,284 @@ export function InquiriesWorkbench({
     ? [selected.status, ...getAllowedNextStatuses(selected.status)]
     : ALL_STATUSES;
 
+  const handleRefresh = () => {
+    setRefreshing(true);
+    router.refresh();
+    setTimeout(() => setRefreshing(false), 450);
+  };
+
   return (
-    <div className="space-y-6">
-      {/* Header Row */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-dark-espresso font-serif text-3xl font-medium sm:text-4xl">
-            Inquiries
-          </h1>
-          <p className="text-dark-espresso-muted mt-1 text-sm">
-            Track every request from New to Completed
+    <div className="space-y-5">
+      <RoleDashboardHeaderCard
+        title="Inquiries & Consultations"
+        roleBadge="Inquiry Mgr"
+        subtitle="Track every consultation request from New to Completed, assign staff, and export reports."
+      />
+
+      {/* 3 Summary KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="border-espresso/12 border-t-gold bg-ivory rounded-2xl border border-t-2 p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <p className="text-espresso/70 text-[11px] font-semibold tracking-[0.05em] uppercase dark:text-slate-400">
+            Total Inquiries
+          </p>
+          <p className="text-espresso mt-2 text-3xl leading-none font-bold tracking-tight dark:text-white">
+            {totalAll}
           </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              navigateFilter({ q: search });
-            }}
-          >
-            <Input
-              aria-label="Search inquiries"
-              placeholder="Search name, phone, email"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-60 sm:w-64"
-            />
-          </form>
-          {canExport && (
-            <a
-              href={exportHref}
-              className={buttonClasses({
-                variant: "primary",
-                className: "rounded-lg",
-              })}
-            >
-              Export CSV
-            </a>
-          )}
+        <div className="border-espresso/12 border-t-wine bg-ivory rounded-2xl border border-t-2 p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <p className="text-espresso/70 text-[11px] font-semibold tracking-[0.05em] uppercase dark:text-slate-400">
+            New Requests
+          </p>
+          <p className="text-wine mt-2 text-3xl leading-none font-bold tracking-tight dark:text-rose-400">
+            {statusCounts.NEW ?? 0}
+          </p>
+        </div>
+        <div className="border-espresso/12 border-t-gold bg-ivory rounded-2xl border border-t-2 p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <p className="text-espresso/70 text-[11px] font-semibold tracking-[0.05em] uppercase dark:text-slate-400">
+            Confirmed Events
+          </p>
+          <p className="text-espresso mt-2 text-3xl leading-none font-bold tracking-tight dark:text-emerald-400">
+            {statusCounts.CONFIRMED ?? 0}
+          </p>
         </div>
       </div>
+
+      {/* Search & Action Toolbar */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          navigateFilter({ q: search });
+        }}
+        className="border-espresso/12 bg-ivory flex flex-wrap items-center gap-3 rounded-2xl border p-3.5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800"
+      >
+        <div className="relative min-w-[220px] flex-1">
+          <Search
+            className="text-espresso/75 pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            aria-label="Search inquiries"
+            placeholder="Search name, phone, email, event, venue..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="border-espresso/55 bg-ivory text-espresso placeholder:text-espresso/70 focus:ring-wine h-10 w-full rounded-xl border pr-3 pl-9 text-sm focus:ring-2 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <label
+            htmlFor="inquiries-sort"
+            className="text-espresso text-xs font-semibold dark:text-slate-300"
+          >
+            Sort by
+          </label>
+          <select
+            id="inquiries-sort"
+            value={filters.sort}
+            onChange={(e) =>
+              navigateFilter({ sort: e.target.value as InquirySort })
+            }
+            className={cn(SELECT_CLASSES, "w-auto")}
+          >
+            {Object.entries(INQUIRY_SORTS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setFilterOpen((v) => !v)}
+          aria-expanded={filterOpen}
+          className={cn(
+            "focus-visible:ring-wine inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none",
+            filterOpen
+              ? "border-wine bg-wine/10 text-wine dark:border-rose-400/30 dark:bg-rose-950/50 dark:text-rose-300"
+              : "border-espresso/55 bg-ivory text-espresso hover:bg-espresso/5 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+          )}
+        >
+          {filterOpen ? (
+            <>
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Hide Filter</span>
+            </>
+          ) : (
+            <>
+              <Filter className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Filter</span>
+            </>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={handleRefresh}
+          title="Refresh inquiries"
+          aria-label="Refresh inquiries"
+          className="border-espresso/55 bg-ivory text-espresso hover:bg-espresso/5 focus-visible:ring-wine inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border transition-colors focus-visible:ring-2 focus-visible:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-700"
+        >
+          <RefreshCw
+            className={cn("h-4 w-4", refreshing && "animate-spin")}
+            aria-hidden="true"
+          />
+        </button>
+
+        {canExport && (
+          <a
+            href={exportHref}
+            className="border-espresso bg-ivory text-espresso hover:bg-espresso/5 focus-visible:ring-wine inline-flex h-10 items-center gap-1.5 rounded-xl border px-4 text-xs font-semibold shadow-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Export CSV</span>
+          </a>
+        )}
+      </form>
+
+      {/* Collapsible Filter Panel */}
+      {filterOpen && (
+        <div className="border-espresso/12 bg-ivory grid grid-cols-1 items-end gap-4 rounded-2xl border p-4 shadow-xs sm:grid-cols-2 xl:grid-cols-4 dark:border-slate-700/80 dark:bg-slate-800">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="inquiries-filter-status"
+              className="text-espresso block text-xs font-semibold dark:text-slate-300"
+            >
+              Status
+            </label>
+            <select
+              id="inquiries-filter-status"
+              value={activeStatus}
+              onChange={(e) =>
+                navigateFilter({
+                  status: e.target.value as InquiryFilters["status"],
+                })
+              }
+              className={SELECT_CLASSES}
+            >
+              <option value="ALL">All ({totalAll})</option>
+              {ALL_STATUSES.map((st) => (
+                <option key={st} value={st}>
+                  {STATUS_LABELS[st]} ({statusCounts[st] ?? 0})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="inquiries-filter-event"
+              className="text-espresso block text-xs font-semibold dark:text-slate-300"
+            >
+              Event type
+            </label>
+            <select
+              id="inquiries-filter-event"
+              value={filters.eventType}
+              onChange={(e) => navigateFilter({ eventType: e.target.value })}
+              className={SELECT_CLASSES}
+            >
+              <option value="">All event types</option>
+              {eventTypes.map(({ value, count }) => (
+                <option key={value ?? NO_VALUE} value={value ?? NO_VALUE}>
+                  {value ?? "Not given"} ({count})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="inquiries-filter-form"
+              className="text-espresso block text-xs font-semibold dark:text-slate-300"
+            >
+              Form
+            </label>
+            <select
+              id="inquiries-filter-form"
+              value={filters.type}
+              onChange={(e) =>
+                navigateFilter({
+                  type: e.target.value as InquiryFilters["type"],
+                })
+              }
+              className={SELECT_CLASSES}
+            >
+              <option value="ALL">All forms</option>
+              <option value="WEDDING">Wedding consultation</option>
+              <option value="GENERAL">Contact form</option>
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="inquiries-filter-staff"
+              className="text-espresso block text-xs font-semibold dark:text-slate-300"
+            >
+              Assigned to
+            </label>
+            <select
+              id="inquiries-filter-staff"
+              value={filters.assignedToId}
+              onChange={(e) => navigateFilter({ assignedToId: e.target.value })}
+              className={SELECT_CLASSES}
+            >
+              <option value="">Everyone</option>
+              <option value={NO_VALUE}>Unassigned</option>
+              {staff.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="inquiries-filter-from"
+              className="text-espresso block text-xs font-semibold dark:text-slate-300"
+            >
+              Received from
+            </label>
+            <input
+              id="inquiries-filter-from"
+              type="date"
+              value={filters.dateFrom}
+              onChange={(e) => navigateFilter({ dateFrom: e.target.value })}
+              className={SELECT_CLASSES}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="inquiries-filter-to"
+              className="text-espresso block text-xs font-semibold dark:text-slate-300"
+            >
+              Received until
+            </label>
+            <input
+              id="inquiries-filter-to"
+              type="date"
+              value={filters.dateTo}
+              onChange={(e) => navigateFilter({ dateTo: e.target.value })}
+              className={SELECT_CLASSES}
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSearch("");
+              navigateFilter(DEFAULT_INQUIRY_FILTERS);
+            }}
+            className="border-espresso/55 bg-ivory text-espresso hover:bg-espresso/5 focus-visible:ring-wine inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Reset Filters</span>
+          </button>
+        </div>
+      )}
 
       {/* Status Filter Pills */}
       <div className="flex flex-wrap items-center gap-2">
@@ -217,10 +531,10 @@ export function InquiriesWorkbench({
           type="button"
           onClick={() => navigateFilter({ status: "ALL" })}
           className={cn(
-            "inline-flex min-h-9 cursor-pointer items-center rounded-full px-4 text-xs font-medium transition-colors",
+            "focus-visible:ring-wine inline-flex min-h-9 cursor-pointer items-center rounded-xl border px-3.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none",
             activeStatus === "ALL"
-              ? "bg-royal-wine text-warm-ivory"
-              : "border-warm-ivory-border bg-warm-ivory-soft text-dark-espresso hover:bg-warm-ivory-muted border"
+              ? "border-wine bg-wine text-ivory shadow-xs"
+              : "border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           )}
         >
           All {totalAll}
@@ -234,10 +548,10 @@ export function InquiriesWorkbench({
               type="button"
               onClick={() => navigateFilter({ status: st })}
               className={cn(
-                "inline-flex min-h-9 cursor-pointer items-center rounded-full px-4 text-xs font-medium transition-colors",
+                "focus-visible:ring-wine inline-flex min-h-9 cursor-pointer items-center rounded-xl border px-3.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none",
                 active
-                  ? "bg-royal-wine text-warm-ivory"
-                  : "border-warm-ivory-border bg-warm-ivory-soft text-dark-espresso hover:bg-warm-ivory-muted border"
+                  ? "border-wine bg-wine text-ivory shadow-xs"
+                  : "border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               )}
             >
               {STATUS_LABELS[st]} {statusCounts[st] ?? 0}
@@ -255,24 +569,28 @@ export function InquiriesWorkbench({
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           {/* Left: Table */}
-          <div className="border-warm-ivory-border bg-warm-ivory-soft overflow-x-auto rounded-xl border lg:col-span-8">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-warm-ivory-border text-dark-espresso-muted border-b text-xs">
-                  <th className="px-5 py-3.5 font-medium">Client</th>
-                  <th className="px-4 py-3.5 font-medium">Event</th>
-                  <th className="px-4 py-3.5 font-medium">Date</th>
-                  <th className="px-4 py-3.5 font-medium">Guests</th>
-                  <th className="px-4 py-3.5 font-medium">Status</th>
-                  <th className="px-5 py-3.5 font-medium">Assigned</th>
+          <div className="border-espresso/12 bg-ivory overflow-x-auto rounded-2xl border shadow-xs lg:col-span-8 dark:border-slate-700/80 dark:bg-slate-800">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead className="bg-espresso text-ivory text-[11px] font-semibold tracking-[0.04em] uppercase dark:bg-slate-900">
+                <tr>
+                  <th className="px-5 py-3.5">Client</th>
+                  <th className="px-4 py-3.5">Event</th>
+                  <th className="px-4 py-3.5">Date</th>
+                  <th className="px-4 py-3.5">Guests</th>
+                  <th className="px-4 py-3.5">Status</th>
+                  <th className="px-5 py-3.5">Assigned</th>
                 </tr>
               </thead>
-              <tbody className="divide-warm-ivory-border divide-y">
-                {items.map((item) => {
+              <tbody className="divide-espresso/10 divide-y dark:divide-slate-700/70">
+                {pagedItems.map((item) => {
                   const isSelected = selected?.id === item.id;
+                  const isUnread = item.status === "NEW";
                   const eventLabel =
                     item.eventType ||
                     (item.type === "WEDDING" ? "Wedding" : "General");
+                  const initial = (
+                    item.fullName?.trim()[0] || "C"
+                  ).toUpperCase();
                   return (
                     <tr
                       key={item.id}
@@ -280,35 +598,70 @@ export function InquiriesWorkbench({
                       className={cn(
                         "cursor-pointer transition-colors",
                         isSelected
-                          ? "bg-royal-wine-tint/50"
-                          : "hover:bg-warm-ivory-muted/50"
+                          ? "bg-wine/5 dark:bg-rose-950/30"
+                          : "bg-ivory hover:bg-espresso/5 dark:bg-slate-800 dark:hover:bg-slate-700/30",
+                        isUnread && "font-bold"
                       )}
                     >
-                      <td className="text-dark-espresso px-5 py-4 font-medium">
-                        {item.fullName}
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-2.5">
+                          <span className="bg-wine/10 text-wine flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold dark:bg-rose-950/60 dark:text-rose-300">
+                            {initial}
+                          </span>
+                          <button
+                            type="button"
+                            aria-pressed={isSelected}
+                            className={cn(
+                              "text-espresso focus-visible:ring-wine cursor-pointer rounded-sm text-left focus-visible:ring-2 focus-visible:outline-none dark:text-white",
+                              isUnread ? "font-bold" : "font-semibold"
+                            )}
+                          >
+                            {item.fullName}
+                          </button>
+                          {isUnread && (
+                            <span className="text-wine inline-flex items-center gap-1 text-[11px] font-bold">
+                              <span
+                                className="bg-wine h-2 w-2 rounded-full"
+                                aria-hidden="true"
+                              />
+                              <span>New</span>
+                            </span>
+                          )}
+                        </div>
                       </td>
-                      <td className="text-dark-espresso px-4 py-4">
+                      <td
+                        className={cn(
+                          "text-espresso/80 px-4 py-3.5 dark:text-slate-300",
+                          isUnread && "text-espresso font-bold"
+                        )}
+                      >
                         {eventLabel}
                       </td>
-                      <td className="text-dark-espresso-muted px-4 py-4">
+                      <td
+                        className={cn(
+                          "text-espresso/70 px-4 py-3.5 text-xs dark:text-slate-400",
+                          isUnread && "text-espresso font-bold"
+                        )}
+                      >
                         {formatShortDate(item.eventDate)}
                       </td>
-                      <td className="text-dark-espresso-muted px-4 py-4">
+                      <td
+                        className={cn(
+                          "text-espresso/70 px-4 py-3.5 text-xs dark:text-slate-400",
+                          isUnread && "text-espresso font-bold"
+                        )}
+                      >
                         {item.guestCountRange || "—"}
                       </td>
-                      <td className="px-4 py-4">
-                        <span
-                          className={cn(
-                            "inline-flex items-center rounded-full px-3 py-0.5 text-xs font-medium",
-                            item.status === "NEW"
-                              ? "bg-royal-wine text-warm-ivory"
-                              : "bg-warm-ivory-muted text-dark-espresso"
-                          )}
-                        >
-                          {STATUS_LABELS[item.status]}
-                        </span>
+                      <td className="px-4 py-3.5">
+                        <InquiryStatusBadge status={item.status} />
                       </td>
-                      <td className="text-dark-espresso-muted px-5 py-4">
+                      <td
+                        className={cn(
+                          "text-espresso/70 px-5 py-3.5 text-xs dark:text-slate-400",
+                          isUnread && "text-espresso font-bold"
+                        )}
+                      >
                         {item.assignedToName ?? "Unassigned"}
                       </td>
                     </tr>
@@ -320,33 +673,41 @@ export function InquiriesWorkbench({
 
           {/* Right: Sticky Inquiry Details Inspector */}
           {selected && (
-            <aside className="border-warm-ivory-border bg-warm-ivory-soft rounded-xl border p-6 lg:sticky lg:top-20 lg:col-span-4">
-              <h2 className="text-dark-espresso font-serif text-2xl font-medium">
+            <aside className="border-espresso/12 bg-ivory rounded-2xl border p-6 shadow-xs lg:sticky lg:top-20 lg:col-span-4 dark:border-slate-700/80 dark:bg-slate-800">
+              <h2 className="text-espresso text-lg font-bold tracking-tight dark:text-white">
                 Inquiry details
               </h2>
-              <p className="text-dark-espresso-muted mt-0.5 text-xs">
+              <p className="text-espresso/70 mt-0.5 text-xs dark:text-slate-400">
                 {selected.fullName} ·{" "}
                 {selected.eventType ||
                   (selected.type === "WEDDING" ? "Wedding" : "General")}
               </p>
 
-              <dl className="text-dark-espresso mt-4 space-y-2 text-sm">
+              <dl className="text-espresso mt-4 space-y-2 text-sm dark:text-slate-200">
                 <div>
-                  <dt className="text-dark-espresso-muted inline">Phone: </dt>
-                  <dd className="inline font-medium">{selected.phone}</dd>
+                  <dt className="text-espresso/70 inline dark:text-slate-400">
+                    Phone:{" "}
+                  </dt>
+                  <dd className="inline font-semibold">{selected.phone}</dd>
                 </div>
                 <div>
-                  <dt className="text-dark-espresso-muted inline">Email: </dt>
-                  <dd className="inline font-medium">{selected.email}</dd>
+                  <dt className="text-espresso/70 inline dark:text-slate-400">
+                    Email:{" "}
+                  </dt>
+                  <dd className="inline font-semibold">{selected.email}</dd>
                 </div>
                 <div>
-                  <dt className="text-dark-espresso-muted inline">Venue: </dt>
+                  <dt className="text-espresso/70 inline dark:text-slate-400">
+                    Venue:{" "}
+                  </dt>
                   <dd className="inline">
                     {selected.preferredVenue || selected.eventLocation || "—"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-dark-espresso-muted inline">Budget: </dt>
+                  <dt className="text-espresso/70 inline dark:text-slate-400">
+                    Budget:{" "}
+                  </dt>
                   <dd className="inline">{selected.budgetRange || "—"}</dd>
                 </div>
               </dl>
@@ -355,15 +716,20 @@ export function InquiriesWorkbench({
                 <div>
                   <label
                     htmlFor="inspector-status"
-                    className="text-dark-espresso mb-1 block text-xs font-semibold"
+                    className="text-espresso mb-1 block text-xs font-semibold"
                   >
                     Status
                   </label>
                   <Select
                     id="inspector-status"
                     value={nextStatus}
+                    disabled={!canUpdate}
                     onChange={(e) =>
-                      setNextStatus(e.target.value as InquiryStatus)
+                      setDraftStatus({
+                        id: selected.id,
+                        base: selected.status,
+                        value: e.target.value as InquiryStatus,
+                      })
                     }
                   >
                     {statusOptionsForSelected.map((st) => (
@@ -377,16 +743,29 @@ export function InquiriesWorkbench({
                 <div>
                   <label
                     htmlFor="inspector-assignee"
-                    className="text-dark-espresso mb-1 block text-xs font-semibold"
+                    className="text-espresso mb-1 block text-xs font-semibold"
                   >
                     Assigned to
                   </label>
                   <Select
                     id="inspector-assignee"
                     value={assigneeId}
-                    onChange={(e) => setAssigneeId(e.target.value)}
+                    disabled={!canAssign}
+                    onChange={(e) =>
+                      setDraftAssignee({
+                        id: selected.id,
+                        base: selected.assignedToId ?? "",
+                        value: e.target.value,
+                      })
+                    }
                   >
                     <option value="">Unassigned</option>
+                    {selected.assignedToId &&
+                      !staff.some((s) => s.id === selected.assignedToId) && (
+                        <option value={selected.assignedToId}>
+                          {selected.assignedToName}
+                        </option>
+                      )}
                     {staff.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
@@ -398,7 +777,7 @@ export function InquiriesWorkbench({
                 <div>
                   <label
                     htmlFor="inspector-notes"
-                    className="text-dark-espresso mb-1 block text-xs font-semibold"
+                    className="text-espresso mb-1 block text-xs font-semibold"
                   >
                     Internal notes
                   </label>
@@ -406,6 +785,7 @@ export function InquiriesWorkbench({
                     id="inspector-notes"
                     rows={3}
                     value={noteBody}
+                    disabled={!canUpdate}
                     onChange={(e) => setNoteBody(e.target.value)}
                     placeholder="Add an internal follow-up note..."
                   />
@@ -414,24 +794,106 @@ export function InquiriesWorkbench({
                 <Button
                   type="submit"
                   variant="primary"
-                  disabled={saving}
+                  disabled={saving || (!canUpdate && !canAssign)}
                   className="rounded-lg"
                 >
                   {saving ? "Saving..." : "Save changes"}
                 </Button>
               </form>
 
-              <div className="border-warm-ivory-border mt-4 border-t pt-3">
+              <div className="border-espresso/12 mt-4 border-t pt-3">
                 <Link
                   href={`/admin/inquiries/${selected.id}`}
-                  className="text-royal-wine text-xs font-medium hover:underline"
+                  className="text-wine text-xs font-medium hover:underline"
                 >
-                  Open full history &amp; actions →
+                  Reply to client, history &amp; actions →
                 </Link>
               </div>
             </aside>
           )}
         </div>
+      )}
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between pt-2">
+          <p className="text-espresso/70 text-xs">
+            Page {safePage} of {totalPages} ({items.length} inquiries)
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 h-8 cursor-pointer rounded-lg border px-3 text-xs font-semibold disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 h-8 cursor-pointer rounded-lg border px-3 text-xs font-semibold disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
+
+      {scheduledEvents.length > 0 && (
+        <section className="border-espresso/12 bg-ivory rounded-2xl border p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Calendar className="text-gold h-4 w-4" aria-hidden="true" />
+              <h2 className="text-espresso text-sm font-bold dark:text-white">
+                Consultation &amp; Booking Calendar
+              </h2>
+            </div>
+            <span className="text-espresso/70 text-xs">
+              {scheduledEvents.length} scheduled
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {scheduledEvents.slice(0, 9).map((ev) => {
+              const dayKey = ev.eventDate ? ev.eventDate.slice(0, 10) : "";
+              const hasConflict =
+                ev.status === "CONFIRMED" &&
+                (confirmedDateCounts.get(dayKey) ?? 0) > 1;
+              return (
+                <Link
+                  key={ev.id}
+                  href={`/admin/inquiries/${ev.id}`}
+                  className={cn(
+                    "border-espresso/12 bg-ivory hover:border-wine/40 flex flex-col justify-between gap-2 rounded-xl border p-3.5 transition-colors",
+                    hasConflict && "border-l-orange border-l-4"
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-espresso truncate text-sm font-semibold">
+                        {ev.fullName}
+                      </p>
+                      <p className="text-espresso/70 text-xs">
+                        {formatShortDate(ev.eventDate)} ·{" "}
+                        {ev.preferredVenue || ev.eventLocation || "Venue TBD"}
+                      </p>
+                    </div>
+                    <InquiryStatusBadge status={ev.status} />
+                  </div>
+                  {hasConflict && (
+                    <p className="text-orange inline-flex items-center gap-1 text-[11px] font-semibold">
+                      <AlertTriangle
+                        className="h-3.5 w-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>Multiple confirmed bookings on this date</span>
+                    </p>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        </section>
       )}
     </div>
   );

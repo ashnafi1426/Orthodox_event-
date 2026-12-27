@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
     "unknown";
   const ipHash = hashClientIp(ip);
 
-  if (!checkInquiryRateLimit(`inv-upload:${ipHash}`).allowed) {
+  if (!(await checkInquiryRateLimit(`inv-upload:${ipHash}`)).allowed) {
     return NextResponse.json(
       { error: "Too many uploads. Please wait a moment and try again." },
       { status: 429 }

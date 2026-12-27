@@ -224,6 +224,7 @@ export function resourceForAdminPath(pathname: string): AdminResource {
       return "dashboard";
     case "super-admin":
     case "users":
+    case "roles":
     case "permissions":
       return "users";
     case "content-admin":

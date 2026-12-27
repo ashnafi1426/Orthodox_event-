@@ -118,8 +118,8 @@ describe("Client invitation helpers", () => {
 
     expect(ics).toContain("BEGIN:VCALENDAR\r\n");
     expect(ics).toContain("BEGIN:VEVENT\r\n");
-    expect(ics).toContain("DTSTART:20270327T093000Z\r\n");
-    expect(ics).toContain("DTEND:20270327T113000Z\r\n");
+    expect(ics).toContain("DTSTART:20270327T093000\r\n");
+    expect(ics).toContain("DTEND:20270327T113000\r\n");
     expect(ics).toContain("SUMMARY:Dawit & Sara\r\n");
     expect(ics).toContain(
       "LOCATION:Holy Trinity Cathedral — Addis Ababa Hall\r\n"

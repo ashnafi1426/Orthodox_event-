@@ -4,8 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { writeAuditLog } from "@/modules/auth/audit";
-import { requireAdminAction } from "@/modules/auth/guard";
-import { can } from "@/modules/auth/permissions";
+import { hasDbPermission, requireAdminAction } from "@/modules/auth/guard";
 import type { AppLocale } from "@/modules/i18n/routing";
 import { sanitizeRichTextHtml } from "@/modules/content/sanitize";
 
@@ -30,7 +29,14 @@ const saveProjectInputSchema = z.object({
     "CHURCH_EVENT",
     "CORPORATE_INSTITUTIONAL",
   ]),
-  eventDate: z.string().optional().default(""),
+  eventDate: z
+    .string()
+    .refine(
+      (value) => value === "" || !Number.isNaN(new Date(value).getTime()),
+      "Enter a valid event date."
+    )
+    .optional()
+    .default(""),
   location: z.string().trim().optional().default(""),
   status: z.enum(["DRAFT", "PUBLISHED"]),
   isFeatured: z.boolean().default(false),
@@ -52,7 +58,10 @@ export async function savePortfolioProjectAction(
     "portfolio"
   );
 
-  if (input.status === "PUBLISHED" && !can(actor, "publish", "portfolio")) {
+  if (
+    input.status === "PUBLISHED" &&
+    !(await hasDbPermission(actor, "portfolio", "publish"))
+  ) {
     return {
       ok: false,
       message: "You do not have permission to publish portfolio projects.",
@@ -82,70 +91,137 @@ export async function savePortfolioProjectAction(
     return { ok: false, message: "English project title is required." };
   }
 
+  const existing = parsed.data.id
+    ? await db.portfolioProject.findUnique({ where: { id: parsed.data.id } })
+    : null;
+  if (parsed.data.id && (!existing || existing.deletedAt)) {
+    return { ok: false, message: "Project not found." };
+  }
+
+  if (
+    parsed.data.clientPermissionGranted &&
+    !existing?.clientPermissionGranted &&
+    !(await hasDbPermission(actor, "portfolio", "approve_client"))
+  ) {
+    return {
+      ok: false,
+      message: "Your role cannot confirm client permission.",
+    };
+  }
+
+  const mediaIds = [...new Set(parsed.data.mediaIds)];
+  const linkedMedia = await db.mediaAsset.findMany({
+    where: { id: { in: mediaIds }, deletedAt: null },
+    select: { id: true, clientApproved: true },
+  });
+  if (linkedMedia.length !== mediaIds.length) {
+    return {
+      ok: false,
+      message:
+        "A photo or video was deleted from the gallery. Reload the page and try again.",
+    };
+  }
+  const waiting = linkedMedia.filter((media) => !media.clientApproved).length;
+  if (parsed.data.status === "PUBLISHED" && waiting > 0) {
+    return {
+      ok: false,
+      message: `Cannot publish: ${waiting} photo(s) or video(s) do not have client permission yet.`,
+    };
+  }
+
+  const sameSlug = await db.portfolioProject.findUnique({
+    where: { slug: parsed.data.slug },
+    select: { id: true, slug: true, deletedAt: true },
+  });
+  if (sameSlug && sameSlug.id !== parsed.data.id) {
+    if (!sameSlug.deletedAt) {
+      return {
+        ok: false,
+        message: "Another project already uses this URL slug. Change it.",
+      };
+    }
+    // A deleted project must not block its old address.
+    await db.portfolioProject.update({
+      where: { id: sameSlug.id },
+      data: { slug: `${sameSlug.slug}-deleted-${sameSlug.id}` },
+    });
+  }
+
   const data = parsed.data;
   const eventDate = data.eventDate ? new Date(data.eventDate) : null;
 
-  const project = data.id
-    ? await db.portfolioProject.update({
-        where: { id: data.id },
-        data: {
-          slug: data.slug,
-          category: data.category,
-          eventDate,
-          location: data.location || null,
-          status: data.status,
-          isFeatured: data.isFeatured,
-          clientPermissionGranted: data.clientPermissionGranted,
-          permissionNote: data.permissionNote || null,
+  // All or nothing, so a failed save cannot leave the project without its gallery.
+  const project = await db.$transaction(async (tx) => {
+    const project = data.id
+      ? await tx.portfolioProject.update({
+          where: { id: data.id },
+          data: {
+            slug: data.slug,
+            category: data.category,
+            eventDate,
+            location: data.location || null,
+            status: data.status,
+            isFeatured: data.isFeatured,
+            clientPermissionGranted: data.clientPermissionGranted,
+            permissionNote: data.permissionNote || null,
+          },
+        })
+      : await tx.portfolioProject.create({
+          data: {
+            slug: data.slug,
+            category: data.category,
+            eventDate,
+            location: data.location || null,
+            status: data.status,
+            isFeatured: data.isFeatured,
+            clientPermissionGranted: data.clientPermissionGranted,
+            permissionNote: data.permissionNote || null,
+          },
+        });
+
+    for (const locale of ["en", "am", "om"] as AppLocale[]) {
+      const tr = data.translations[locale];
+      if (!tr.title && !tr.descriptionHtml) {
+        if (data.id && locale !== "en") {
+          await tx.projectTranslation.deleteMany({
+            where: { projectId: project.id, locale },
+          });
+        }
+        continue;
+      }
+
+      await tx.projectTranslation.upsert({
+        where: { projectId_locale: { projectId: project.id, locale } },
+        update: {
+          title: tr.title || data.translations.en.title,
+          description: sanitizeRichTextHtml(tr.descriptionHtml),
+          concept: tr.concept || null,
+          servicesProvided: tr.servicesProvided,
         },
-      })
-    : await db.portfolioProject.create({
-        data: {
-          slug: data.slug,
-          category: data.category,
-          eventDate,
-          location: data.location || null,
-          status: data.status,
-          isFeatured: data.isFeatured,
-          clientPermissionGranted: data.clientPermissionGranted,
-          permissionNote: data.permissionNote || null,
+        create: {
+          projectId: project.id,
+          locale,
+          title: tr.title || data.translations.en.title,
+          description: sanitizeRichTextHtml(tr.descriptionHtml),
+          concept: tr.concept || null,
+          servicesProvided: tr.servicesProvided,
         },
       });
+    }
 
-  for (const locale of ["en", "am", "om"] as AppLocale[]) {
-    const tr = data.translations[locale];
-    if (!tr.title && !tr.descriptionHtml) continue;
-
-    await db.projectTranslation.upsert({
-      where: { projectId_locale: { projectId: project.id, locale } },
-      update: {
-        title: tr.title || data.translations.en.title,
-        description: sanitizeRichTextHtml(tr.descriptionHtml),
-        concept: tr.concept || null,
-        servicesProvided: tr.servicesProvided,
-      },
-      create: {
-        projectId: project.id,
-        locale,
-        title: tr.title || data.translations.en.title,
-        description: sanitizeRichTextHtml(tr.descriptionHtml),
-        concept: tr.concept || null,
-        servicesProvided: tr.servicesProvided,
-      },
-    });
-  }
-
-  // Update ordered gallery media links
-  await db.projectMedia.deleteMany({ where: { projectId: project.id } });
-  if (data.mediaIds.length > 0) {
-    await db.projectMedia.createMany({
-      data: data.mediaIds.map((mediaId, idx) => ({
-        projectId: project.id,
-        mediaId,
-        order: idx,
-      })),
-    });
-  }
+    // Update ordered gallery media links
+    await tx.projectMedia.deleteMany({ where: { projectId: project.id } });
+    if (mediaIds.length > 0) {
+      await tx.projectMedia.createMany({
+        data: mediaIds.map((mediaId, idx) => ({
+          projectId: project.id,
+          mediaId,
+          order: idx,
+        })),
+      });
+    }
+    return project;
+  });
 
   await writeAuditLog({
     actorId: actor.id,
@@ -157,6 +233,7 @@ export async function savePortfolioProjectAction(
       slug: project.slug,
       status: project.status,
       clientPermissionGranted: project.clientPermissionGranted,
+      mediaCount: mediaIds.length,
     },
   });
 

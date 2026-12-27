@@ -52,8 +52,8 @@ export function ScrollReveal({ children, className }: ScrollRevealProps) {
     <div
       ref={ref}
       className={cn(
-        "transition-all duration-500 ease-out motion-reduce:transform-none motion-reduce:opacity-100 motion-reduce:transition-none",
-        visible ? "translate-y-0 opacity-100" : "translate-y-2 opacity-95",
+        "transition-all duration-700 ease-out motion-reduce:transform-none motion-reduce:opacity-100 motion-reduce:transition-none",
+        visible ? "translate-y-0 opacity-100" : "translate-y-6 opacity-95",
         className
       )}
     >

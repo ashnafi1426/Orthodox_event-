@@ -73,7 +73,8 @@ export async function updateRolePermissionsAction(input: {
   });
 
   revalidatePath("/admin/permissions");
-  revalidatePath("/admin");
+  revalidatePath("/admin/roles");
+  revalidatePath("/admin", "layout");
   return {
     ok: true,
     message: `Updated permissions for ${role.name}.`,

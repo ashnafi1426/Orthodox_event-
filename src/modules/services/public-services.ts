@@ -12,6 +12,30 @@ function toLocaleMap<T extends { locale: AppLocale }>(
   return map;
 }
 
+/** Category addresses used before the services were grouped as in the brief. */
+export const LEGACY_CATEGORY_SLUGS: Record<string, string> = {
+  "baptism-christening": "religious-celebrations",
+  "religious-family-celebrations": "religious-celebrations",
+  "church-community-events": "orthodox-institutional-events",
+  "diaspora-destination-coordination": "family-private-events",
+};
+
+/** Current category of a published service, whatever address was requested. */
+export async function getServiceCategorySlug(
+  serviceSlug: string
+): Promise<string | null> {
+  const service = await db.service.findFirst({
+    where: {
+      slug: serviceSlug,
+      status: "PUBLISHED",
+      deletedAt: null,
+      category: { deletedAt: null },
+    },
+    select: { category: { select: { slug: true } } },
+  });
+  return service?.category.slug ?? null;
+}
+
 export async function getServicesOverview(locale: AppLocale) {
   const categories = await db.serviceCategory.findMany({
     where: { deletedAt: null },
@@ -91,6 +115,7 @@ export async function getServiceBySlug(
     slug: service.slug,
     categorySlug: service.category.slug,
     categoryTitle: catTr?.title ?? service.category.slug,
+    categoryImage: service.category.image,
     heroImage: service.heroImage,
     photos: service.photos,
     title: svcTr?.title ?? service.slug,
@@ -128,9 +153,9 @@ export async function getOrthodoxCelebrationsServices(locale: AppLocale) {
       deletedAt: null,
       slug: {
         in: [
-          "baptism-christening",
-          "religious-family-celebrations",
-          "church-community-events",
+          "religious-celebrations",
+          "family-private-events",
+          "orthodox-institutional-events",
         ],
       },
     },

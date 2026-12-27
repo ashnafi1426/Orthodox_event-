@@ -3,14 +3,15 @@
 import * as React from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { saveSiteSettingAction } from "@/modules/content/actions";
+import {
+  redirectRulesProblem,
+  type RedirectRule,
+} from "@/modules/content/redirect-rules";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/admin/ToastContext";
 
-export interface RedirectRule {
-  from: string;
-  to: string;
-}
+export type { RedirectRule };
 
 export function RedirectManager({ initial }: { initial: RedirectRule[] }) {
   const { addToast } = useToast();
@@ -26,6 +27,11 @@ export function RedirectManager({ initial }: { initial: RedirectRule[] }) {
         items: next,
       });
       addToast({ title: res.message, tone: res.ok ? "success" : "error" });
+      if (res.ok) setItems(next);
+      return res.ok;
+    } catch {
+      addToast({ title: "The redirect was not saved.", tone: "error" });
+      return false;
     } finally {
       setSaving(false);
     }
@@ -35,20 +41,23 @@ export function RedirectManager({ initial }: { initial: RedirectRule[] }) {
     e.preventDefault();
     const cleanFrom = from.trim();
     const cleanTo = to.trim();
-    if (!cleanFrom.startsWith("/") || !cleanTo) return;
     const next = [
       ...items.filter((r) => r.from !== cleanFrom),
       { from: cleanFrom, to: cleanTo },
     ];
-    setItems(next);
-    setFrom("");
-    setTo("");
-    await persist(next);
+    const problem = redirectRulesProblem(next);
+    if (problem) {
+      addToast({ title: problem, tone: "error" });
+      return;
+    }
+    if (await persist(next)) {
+      setFrom("");
+      setTo("");
+    }
   };
 
   const handleRemove = async (targetFrom: string) => {
     const next = items.filter((r) => r.from !== targetFrom);
-    setItems(next);
     await persist(next);
   };
 
@@ -60,7 +69,8 @@ export function RedirectManager({ initial }: { initial: RedirectRule[] }) {
         </h2>
         <p className="text-dark-espresso-muted mt-1 text-xs">
           Permanent 301 redirects for legacy or renamed public paths (e.g.{" "}
-          <code>/old-page</code> → <code>/en/services</code>).
+          <code>/old-page</code> → <code>/en/services</code>). A change works
+          after about 30 seconds.
         </p>
       </div>
 
@@ -72,6 +82,7 @@ export function RedirectManager({ initial }: { initial: RedirectRule[] }) {
           value={from}
           onChange={(e) => setFrom(e.target.value)}
           placeholder="/old-path"
+          aria-label="Old address"
           className="sm:col-span-5"
           required
         />
@@ -79,6 +90,7 @@ export function RedirectManager({ initial }: { initial: RedirectRule[] }) {
           value={to}
           onChange={(e) => setTo(e.target.value)}
           placeholder="/en/new-path"
+          aria-label="New address"
           className="sm:col-span-5"
           required
         />

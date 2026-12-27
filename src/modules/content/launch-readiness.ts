@@ -149,7 +149,7 @@ export async function runLaunchReadinessAudit(): Promise<LaunchReadinessReport> 
         category: "SEO",
         severity: "warning",
         title: `Page "${p.key}" missing SEO title or description`,
-        detail: "Fill English SEO metadata in the page editor.",
+        detail: "Fill in the English SEO fields of this page.",
         adminHref: `/admin/pages/${p.id}`,
       });
     }

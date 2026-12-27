@@ -16,6 +16,9 @@ const inter = Inter({
   display: "swap",
 });
 
+// The CSP nonce changes on every request, so no admin page may be prerendered.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Admin Console | SEPHÉLIA Orthodox Events",
   robots: {
@@ -35,7 +38,7 @@ export default function AdminRootLayout({
       dir="ltr"
       className={`${cormorantGaramond.variable} ${inter.variable} h-full antialiased`}
     >
-      <body className="bg-warm-ivory text-dark-espresso min-h-full">
+      <body className="bg-warm-ivory/60 text-dark-espresso min-h-full font-sans">
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

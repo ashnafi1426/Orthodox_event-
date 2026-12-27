@@ -1,8 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useSearchParams } from "next/navigation";
-import { ChevronDown, Globe } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "@/modules/i18n/navigation";
 import type { AppLocale } from "@/modules/i18n/routing";
@@ -18,6 +17,7 @@ const localeOptions: Array<{ code: AppLocale; short: string; label: string }> =
 export interface LanguageSwitcherProps {
   className?: string;
   variant?: "pills" | "dropdown";
+  tone?: "light" | "dark";
 }
 
 function persistLocaleCookie(nextLocale: AppLocale) {
@@ -27,10 +27,10 @@ function persistLocaleCookie(nextLocale: AppLocale) {
 function LanguageSwitcherInner({
   className,
   variant = "pills",
+  tone = "light",
 }: LanguageSwitcherProps) {
   const locale = useLocale() as AppLocale;
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const router = useRouter();
   const t = useTranslations("common");
   const [announcement, setAnnouncement] = React.useState("");
@@ -65,7 +65,8 @@ function LanguageSwitcherInner({
     persistLocaleCookie(nextLocale);
     setAnnouncement(t("languageChanged", { language: label }));
 
-    const query = searchParams.toString();
+    const query =
+      typeof window !== "undefined" ? window.location.search.slice(1) : "";
     const target = query ? `${pathname}?${query}` : pathname;
     router.replace(target, { locale: nextLocale });
   };
@@ -86,11 +87,14 @@ function LanguageSwitcherInner({
           onClick={() => setOpen((prev) => !prev)}
           aria-expanded={open}
           aria-haspopup="menu"
-          className="border-warm-ivory-border bg-warm-ivory-soft text-dark-espresso hover:border-royal-wine/40 hover:bg-warm-ivory-muted hover:text-royal-wine inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors"
+          className="border-warm-ivory-border text-dark-espresso hover:border-royal-wine/40 hover:text-royal-wine inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border bg-transparent px-3 text-xs font-medium tracking-wide transition-colors"
         >
-          <Globe className="text-royal-wine h-4 w-4" aria-hidden="true" />
           <span>{activeOpt.short}</span>
-          <ChevronDown className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
+          <ChevronDown
+            className="h-3.5 w-3.5 opacity-70"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
         </button>
 
         {open && (
@@ -133,7 +137,10 @@ function LanguageSwitcherInner({
       role="group"
       aria-label={t("languageSwitcher")}
       className={cn(
-        "border-warm-ivory-border bg-warm-ivory-soft inline-flex items-center gap-1 rounded-full border p-1",
+        "inline-flex items-center gap-1 rounded-full border p-1",
+        tone === "dark"
+          ? "border-ivory/25 bg-espresso"
+          : "border-espresso/20 bg-ivory",
         className
       )}
     >
@@ -147,10 +154,15 @@ function LanguageSwitcherInner({
             aria-pressed={isActive}
             lang={option.code}
             className={cn(
-              "inline-flex min-h-9 cursor-pointer items-center justify-center rounded-full px-4 py-1.5 text-xs font-medium whitespace-nowrap transition-colors",
+              "inline-flex min-h-9 cursor-pointer items-center justify-center rounded-full px-4 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none",
+              tone === "dark"
+                ? "focus-visible:ring-gold"
+                : "focus-visible:ring-wine",
               isActive
-                ? "bg-royal-wine text-warm-ivory shadow-xs"
-                : "text-dark-espresso hover:bg-warm-ivory-muted"
+                ? "bg-wine text-ivory shadow-xs"
+                : tone === "dark"
+                  ? "text-ivory hover:bg-ivory/10"
+                  : "text-espresso hover:bg-espresso/5"
             )}
           >
             {option.label}
@@ -167,17 +179,13 @@ function LanguageSwitcherInner({
 export function LanguageSwitcher({
   className,
   variant = "pills",
+  tone = "light",
 }: LanguageSwitcherProps) {
   return (
-    <React.Suspense
-      fallback={
-        <div
-          className={cn("inline-flex min-h-11 items-center gap-1", className)}
-          aria-hidden="true"
-        />
-      }
-    >
-      <LanguageSwitcherInner className={className} variant={variant} />
-    </React.Suspense>
+    <LanguageSwitcherInner
+      className={className}
+      variant={variant}
+      tone={tone}
+    />
   );
 }

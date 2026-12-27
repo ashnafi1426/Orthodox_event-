@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 
 export default function PortfolioLoading() {
   return (
-    <section className="bg-warm-ivory py-16 md:py-24">
+    <section className="bg-warm-ivory-soft py-16 md:py-24">
       <Container>
         <Skeleton className="mb-4 h-4 w-32" />
         <Skeleton className="mb-10 h-12 w-72" />

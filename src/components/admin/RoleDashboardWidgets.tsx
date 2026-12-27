@@ -2,7 +2,25 @@
 
 import * as React from "react";
 import Link from "next/link";
+import {
+  AlertCircle,
+  AlertTriangle,
+  BarChart3,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  FileText,
+  FolderKanban,
+  Image as ImageIcon,
+  Inbox,
+  MessageSquareQuote,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 import type { AdminRole } from "@/generated/prisma/client";
+import { cn } from "@/lib/cn";
 
 type RecentActivityItem = {
   id: string;
@@ -33,9 +51,13 @@ type ContentAdminData = {
   role: "CONTENT_ADMIN";
   draftPages: number;
   draftServices: number;
+  publishedServices?: number;
   draftPosts: number;
+  publishedPosts?: number;
   totalDrafts: number;
   pendingTestimonials: number;
+  missingTranslations?: number;
+  missingSeo?: number;
 };
 
 type PortfolioManagerData = {
@@ -46,10 +68,20 @@ type PortfolioManagerData = {
   mediaAwaitingApproval: number;
 };
 
+type UpcomingEventItem = {
+  id: string;
+  fullName: string;
+  eventType: string | null;
+  eventDate: string;
+  status: string;
+};
+
 type InquiryManagerData = {
   role: "INQUIRY_MANAGER";
   newInquiries: number;
   unassignedInquiries: number;
+  followUpsDue?: number;
+  upcomingEvents?: UpcomingEventItem[];
   byStatus: Record<string, number>;
 };
 
@@ -73,25 +105,47 @@ const PIPELINE_ROWS: Array<{ key: string; label: string; muted?: boolean }> = [
   { key: "CANCELLED", label: "Cancelled", muted: true },
 ];
 
-const ROLE_BADGE_LABELS: Record<
+const ROLE_META: Record<
   AdminRole,
-  { badge: string; subtitle: string }
+  {
+    title: string;
+    badge: string;
+    subtitle: string;
+    ctaLabel: string;
+    ctaHref: string;
+  }
 > = {
   SUPER_ADMIN: {
-    badge: "Super Administrator",
-    subtitle: "Whole-system overview",
+    title: "Administrator Dashboard",
+    badge: "Super Admin",
+    subtitle:
+      "Real-time overview of inquiries, portfolio approvals, published content, and team operations.",
+    ctaLabel: "New Project",
+    ctaHref: "/admin/portfolio/new",
   },
   CONTENT_ADMIN: {
-    badge: "Content Administrator",
-    subtitle: "Pages, services, resources & testimonials overview",
+    title: "Content Dashboard",
+    badge: "Content Admin",
+    subtitle:
+      "Manage services, blog resources, multilingual copy, and client testimonials.",
+    ctaLabel: "New Service",
+    ctaHref: "/admin/services?new=1",
   },
   PORTFOLIO_MANAGER: {
-    badge: "Portfolio Manager",
-    subtitle: "Portfolio projects & media approval overview",
+    title: "Portfolio Dashboard",
+    badge: "Portfolio Mgr",
+    subtitle:
+      "Oversee published celebrations, client permissions, and media gallery approvals.",
+    ctaLabel: "Upload Project",
+    ctaHref: "/admin/portfolio/new",
   },
   INQUIRY_MANAGER: {
-    badge: "Inquiry Manager",
-    subtitle: "Client inquiries & consultation pipeline",
+    title: "Inquiry Dashboard",
+    badge: "Inquiry Mgr",
+    subtitle:
+      "Track consultation requests, staff assignments, and active event bookings.",
+    ctaLabel: "View Inquiries",
+    ctaHref: "/admin/inquiries",
   },
 };
 
@@ -117,6 +171,8 @@ function formatActivityText(item: RecentActivityItem): {
 export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
   const [data, setData] = React.useState<WidgetPayload | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [refreshing, setRefreshing] = React.useState(false);
+  const [refreshTick, setRefreshTick] = React.useState(0);
 
   React.useEffect(() => {
     let active = true;
@@ -129,7 +185,10 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
         return (await res.json()) as WidgetPayload;
       })
       .then((payload) => {
-        if (active) setData(payload);
+        if (active) {
+          setError(null);
+          setData(payload);
+        }
       })
       .catch((err) => {
         if (active) {
@@ -137,33 +196,71 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
             err instanceof Error ? err.message : "Failed to load widget"
           );
         }
+      })
+      .finally(() => {
+        if (active) setRefreshing(false);
       });
     return () => {
       active = false;
     };
-  }, [role]);
+  }, [role, refreshTick]);
 
-  const roleMeta = ROLE_BADGE_LABELS[role];
+  const handleRefresh = () => {
+    setRefreshing(true);
+    setError(null);
+    setRefreshTick((n) => n + 1);
+  };
+
+  const roleMeta = ROLE_META[role];
 
   return (
-    <div className="space-y-6">
-      {/* Header Row matching editorial mockup */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-dark-espresso font-serif text-3xl font-medium sm:text-4xl">
-            Dashboard
-          </h1>
-          <p className="text-dark-espresso-muted mt-1 text-sm">
-            {roleMeta.subtitle}
-          </p>
+    <div className="space-y-6 font-sans">
+      {/* Page Header Card */}
+      <section className="border-espresso/12 bg-ivory rounded-2xl border p-5 shadow-xs sm:p-6 dark:border-slate-700/80 dark:bg-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-espresso text-2xl font-bold tracking-tight sm:text-[26px] dark:text-white">
+                {roleMeta.title}
+              </h1>
+              <span className="border-gold/50 bg-gold/15 text-espresso inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
+                SEPHÉLIA
+              </span>
+              <span className="bg-wine/10 text-wine inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold dark:bg-rose-950/50 dark:text-rose-300">
+                {roleMeta.badge}
+              </span>
+            </div>
+            <p className="text-espresso/70 text-sm dark:text-slate-400">
+              {roleMeta.subtitle}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border px-4 text-xs font-semibold transition-colors disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              <RefreshCw
+                className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
+                aria-hidden="true"
+              />
+              <span>Refresh</span>
+            </button>
+            <Link
+              href={roleMeta.ctaHref}
+              className="bg-wine text-ivory hover:bg-espresso inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold shadow-xs transition-colors"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{roleMeta.ctaLabel}</span>
+            </Link>
+          </div>
         </div>
-        <span className="bg-dark-espresso text-warm-ivory inline-flex items-center rounded-full px-3.5 py-1.5 text-xs font-medium">
-          {roleMeta.badge}
-        </span>
-      </div>
+      </section>
 
       {error && (
-        <div className="border-royal-wine/30 bg-warm-ivory-soft text-royal-wine rounded-xl border p-4 text-sm">
+        <div className="border-royal-wine/30 text-royal-wine rounded-2xl border bg-rose-50/70 p-4 text-sm font-medium">
           {error}
         </div>
       )}
@@ -173,7 +270,7 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
           {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="border-warm-ivory-border bg-warm-ivory-soft h-32 animate-pulse rounded-xl border p-6"
+              className="h-32 animate-pulse rounded-2xl border border-slate-200/80 bg-white p-5"
             />
           ))}
         </div>
@@ -181,22 +278,27 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
 
       {data?.role === "SUPER_ADMIN" && (
         <>
-          {/* Top 4 KPI Cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <KpiCard
               label="New inquiries"
               value={data.newInquiries}
               sublabel={`${data.unassignedInquiries} unassigned`}
+              accent="wine"
+              icon={Inbox}
             />
             <KpiCard
               label="Published pages"
               value={data.publishedPages}
               sublabel={`${data.draftPages} drafts`}
+              accent="emerald"
+              icon={FileText}
             />
             <KpiCard
               label="Portfolio projects"
               value={data.publishedPortfolios}
               sublabel={`${data.mediaAwaitingApproval} media awaiting approval`}
+              accent="indigo"
+              icon={FolderKanban}
             />
             <KpiCard
               label="Active users"
@@ -206,37 +308,63 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
                   ? `${data.failedLogins24h} security alerts (24h)`
                   : "Across 4 admin roles"
               }
+              accent="amber"
+              icon={Users}
             />
           </div>
 
-          {/* Middle 2-Column Row: Inquiry Pipeline + Recent Activity */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <section className="border-warm-ivory-border bg-warm-ivory-soft rounded-xl border p-6 lg:col-span-7">
-              <h2 className="text-dark-espresso font-serif text-xl font-medium">
-                Inquiry pipeline
-              </h2>
+            <section className="border-espresso/12 bg-ivory rounded-2xl border p-6 shadow-xs lg:col-span-7 dark:border-slate-700/80 dark:bg-slate-800">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-espresso text-lg font-bold tracking-tight dark:text-white">
+                    Inquiry pipeline
+                  </h2>
+                  <p className="text-espresso/65 text-xs dark:text-slate-400">
+                    Live distribution across consultation stages
+                  </p>
+                </div>
+                <span className="bg-wine/10 text-wine flex h-9 w-9 items-center justify-center rounded-xl">
+                  <BarChart3 className="h-4 w-4" aria-hidden="true" />
+                </span>
+              </div>
               <InquiryPipelineBars byStatus={data.byStatus} />
             </section>
 
-            <section className="border-warm-ivory-border bg-warm-ivory-soft rounded-xl border p-6 lg:col-span-5">
-              <h2 className="text-dark-espresso font-serif text-xl font-medium">
-                Recent activity
-              </h2>
+            <section className="border-espresso/12 bg-ivory rounded-2xl border p-6 shadow-xs lg:col-span-5 dark:border-slate-700/80 dark:bg-slate-800">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-espresso text-lg font-bold tracking-tight dark:text-white">
+                    Recent activity
+                  </h2>
+                  <p className="text-espresso/65 text-xs dark:text-slate-400">
+                    Latest audit trail events
+                  </p>
+                </div>
+                <Link
+                  href="/admin/audit"
+                  className="text-wine text-xs font-semibold hover:underline"
+                >
+                  View all →
+                </Link>
+              </div>
               {data.recentActivity.length === 0 ? (
-                <p className="text-dark-espresso-muted mt-4 text-sm">
+                <p className="text-espresso/65 mt-4 text-sm">
                   No recent activity recorded yet.
                 </p>
               ) : (
-                <ul className="divide-warm-ivory-border mt-4 divide-y">
+                <ul className="divide-espresso/10 mt-4 divide-y">
                   {data.recentActivity.map((item) => {
                     const text = formatActivityText(item);
                     return (
                       <li key={item.id} className="py-3 first:pt-0 last:pb-0">
-                        <p className="text-dark-espresso text-sm">
+                        <p className="text-espresso text-sm dark:text-slate-100">
                           <span className="font-semibold">{text.actor}</span>{" "}
-                          {text.verb}
+                          <span className="text-espresso/75 dark:text-slate-300">
+                            {text.verb}
+                          </span>
                         </p>
-                        <p className="text-dark-espresso-muted mt-0.5 text-xs">
+                        <p className="text-espresso/75 mt-0.5 text-xs dark:text-slate-400">
                           {formatRelativeTime(item.createdAt)}
                         </p>
                       </li>
@@ -247,12 +375,21 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
             </section>
           </div>
 
-          {/* Bottom Full-Width Needs Attention Card */}
-          <section className="border-warm-ivory-border bg-warm-ivory-soft rounded-xl border p-6">
-            <h2 className="text-dark-espresso font-serif text-xl font-medium">
-              Needs attention
-            </h2>
-            <ul className="divide-warm-ivory-border mt-4 divide-y text-sm">
+          <section className="border-espresso/12 bg-ivory rounded-2xl border p-6 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-espresso text-lg font-bold tracking-tight dark:text-white">
+                  Needs attention
+                </h2>
+                <p className="text-espresso/65 text-xs dark:text-slate-400">
+                  Actionable items awaiting review
+                </p>
+              </div>
+              <span className="bg-wine/10 text-wine flex h-9 w-9 items-center justify-center rounded-xl">
+                <AlertCircle className="h-4 w-4" aria-hidden="true" />
+              </span>
+            </div>
+            <ul className="divide-espresso/10 mt-4 divide-y text-sm">
               <AttentionRow
                 text={`${data.unassignedInquiries} inquiries have no assigned team member`}
                 href="/admin/inquiries"
@@ -284,38 +421,129 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <KpiCard
-              label="Draft pages"
-              value={data.draftPages}
-              sublabel="Ready for review"
+              label="Published services"
+              value={data.publishedServices ?? 0}
+              sublabel="Live on website"
+              accent="wine"
+              icon={CheckCircle2}
             />
             <KpiCard
               label="Draft services"
               value={data.draftServices}
               sublabel="Unpublished services"
+              accent="indigo"
+              icon={FolderKanban}
             />
             <KpiCard
-              label="Draft blog posts"
-              value={data.draftPosts}
-              sublabel="Resources & guides"
+              label="Blog / Resources"
+              value={(data.publishedPosts ?? 0) + data.draftPosts}
+              sublabel={`${data.draftPosts} drafts awaiting review`}
+              accent="amber"
+              icon={FileText}
             />
             <KpiCard
               label="Pending testimonials"
               value={data.pendingTestimonials}
-              sublabel="Awaiting consent/approval"
+              sublabel="Awaiting consent"
+              accent="emerald"
+              icon={MessageSquareQuote}
             />
           </div>
-          <section className="border-warm-ivory-border bg-warm-ivory-soft rounded-xl border p-6">
-            <h2 className="text-dark-espresso font-serif text-xl font-medium">
+
+          {/* Quick Create Actions */}
+          <section className="border-espresso/12 bg-ivory rounded-2xl border p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+            <h2 className="text-espresso text-sm font-bold tracking-tight uppercase dark:text-white">
+              Quick Create
+            </h2>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <Link
+                href="/admin/services?new=1"
+                className="bg-wine text-ivory hover:bg-espresso inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold shadow-xs transition-colors"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>New Service</span>
+              </Link>
+              <Link
+                href="/admin/blog/new"
+                className="border-espresso/55 text-espresso hover:bg-espresso/5 inline-flex h-10 items-center gap-1.5 rounded-xl border bg-transparent px-4 text-xs font-semibold transition-colors dark:border-slate-600 dark:text-slate-200"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>New Blog Post</span>
+              </Link>
+              <Link
+                href="/admin/invitations/templates/new"
+                className="border-espresso/55 text-espresso hover:bg-espresso/5 inline-flex h-10 items-center gap-1.5 rounded-xl border bg-transparent px-4 text-xs font-semibold transition-colors dark:border-slate-600 dark:text-slate-200"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>New Template</span>
+              </Link>
+              <Link
+                href="/admin/seo"
+                className="border-espresso/55 text-espresso hover:bg-espresso/5 inline-flex h-10 items-center gap-1.5 rounded-xl border bg-transparent px-4 text-xs font-semibold transition-colors dark:border-slate-600 dark:text-slate-200"
+              >
+                <span>Review SEO</span>
+              </Link>
+            </div>
+          </section>
+
+          {/* Missing Translation & Missing SEO Warning Cards */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Link
+              href="/admin/services"
+              className="border-espresso/12 border-l-orange bg-ivory hover:bg-espresso/5 flex items-start gap-3.5 rounded-2xl border border-l-4 p-5 shadow-xs transition-colors dark:border-slate-700/80 dark:bg-slate-800"
+            >
+              <AlertTriangle
+                className="text-orange mt-0.5 h-5 w-5 shrink-0"
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <h3 className="text-espresso text-sm font-bold dark:text-white">
+                  Missing translation
+                </h3>
+                <p className="text-espresso/75 mt-1 text-xs dark:text-slate-300">
+                  {data.missingTranslations ?? 0} content items are missing EN,
+                  አማርኛ, or Afaan Oromoo translations.
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              href="/admin/seo"
+              className="border-espresso/12 border-l-orange bg-ivory hover:bg-espresso/5 flex items-start gap-3.5 rounded-2xl border border-l-4 p-5 shadow-xs transition-colors dark:border-slate-700/80 dark:bg-slate-800"
+            >
+              <AlertTriangle
+                className="text-orange mt-0.5 h-5 w-5 shrink-0"
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <h3 className="text-espresso text-sm font-bold dark:text-white">
+                  Missing SEO
+                </h3>
+                <p className="text-espresso/75 mt-1 text-xs dark:text-slate-300">
+                  {data.missingSeo ?? 0} resource entries are missing SEO titles
+                  or meta descriptions.
+                </p>
+              </div>
+            </Link>
+          </div>
+
+          <section className="border-espresso/12 bg-ivory rounded-2xl border p-6 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+            <h2 className="text-espresso text-lg font-bold tracking-tight dark:text-white">
               Needs attention
             </h2>
-            <ul className="divide-warm-ivory-border mt-4 divide-y text-sm">
+            <ul className="divide-espresso/10 mt-4 divide-y text-sm dark:divide-slate-700/70">
               <AttentionRow
-                text={`${data.totalDrafts} draft content items awaiting publishing`}
-                href="/admin/pages"
-                linkLabel="Review in Pages →"
+                text={`${data.draftServices} draft services awaiting publishing`}
+                href="/admin/services"
+                linkLabel="Review in Services →"
               />
               <AttentionRow
-                text={`${data.pendingTestimonials} testimonials wait for approval`}
+                text={`${data.draftPosts} draft blog & resource guides`}
+                href="/admin/blog"
+                linkLabel="Review in Blog →"
+              />
+              <AttentionRow
+                text={`${data.pendingTestimonials} testimonials awaiting approval`}
                 href="/admin/testimonials"
                 linkLabel="Review in Testimonials →"
               />
@@ -331,28 +559,78 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
               label="Published projects"
               value={data.publishedProjects}
               sublabel="Visible on public site"
+              accent="emerald"
+              icon={CheckCircle2}
             />
             <KpiCard
               label="Draft projects"
               value={data.draftProjects}
               sublabel="In preparation"
+              accent="indigo"
+              icon={FolderKanban}
             />
             <KpiCard
               label="Awaiting permission"
               value={data.projectsAwaitingPermission}
               sublabel="clientPermissionGranted = false"
+              accent="amber"
+              icon={ShieldCheck}
             />
             <KpiCard
               label="Media awaiting approval"
               value={data.mediaAwaitingApproval}
               sublabel="clientApproved = false"
+              accent="wine"
+              icon={ImageIcon}
             />
           </div>
-          <section className="border-warm-ivory-border bg-warm-ivory-soft rounded-xl border p-6">
-            <h2 className="text-dark-espresso font-serif text-xl font-medium">
+          {/* Portfolio Manager Alerts */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Link
+              href="/admin/gallery"
+              className="border-espresso/12 border-l-orange bg-ivory hover:bg-espresso/5 flex items-start gap-3.5 rounded-2xl border border-l-4 p-5 shadow-xs transition-colors dark:border-slate-700/80 dark:bg-slate-800"
+            >
+              <AlertTriangle
+                className="text-orange mt-0.5 h-5 w-5 shrink-0"
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <h3 className="text-espresso text-sm font-bold dark:text-white">
+                  Missing alt text
+                </h3>
+                <p className="text-espresso/75 mt-1 text-xs dark:text-slate-300">
+                  Review gallery media to ensure EN, አማርኛ, and Afaan Oromoo alt
+                  text is complete.
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              href="/admin/portfolio"
+              className="border-espresso/12 border-l-orange bg-ivory hover:bg-espresso/5 flex items-start gap-3.5 rounded-2xl border border-l-4 p-5 shadow-xs transition-colors dark:border-slate-700/80 dark:bg-slate-800"
+            >
+              <AlertTriangle
+                className="text-orange mt-0.5 h-5 w-5 shrink-0"
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <h3 className="text-espresso text-sm font-bold dark:text-white">
+                  Client permission required
+                </h3>
+                <p className="text-espresso/75 mt-1 text-xs dark:text-slate-300">
+                  {data.projectsAwaitingPermission} projects and{" "}
+                  {data.mediaAwaitingApproval} media items await written client
+                  approval.
+                </p>
+              </div>
+            </Link>
+          </div>
+
+          <section className="border-espresso/12 bg-ivory rounded-2xl border p-6 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+            <h2 className="text-espresso text-lg font-bold tracking-tight dark:text-white">
               Needs attention
             </h2>
-            <ul className="divide-warm-ivory-border mt-4 divide-y text-sm">
+            <ul className="divide-espresso/10 mt-4 divide-y text-sm dark:divide-slate-700/70">
               <AttentionRow
                 text={`${data.projectsAwaitingPermission} portfolio projects wait for client permission`}
                 href="/admin/portfolio"
@@ -375,54 +653,202 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
               label="New inquiries"
               value={data.newInquiries}
               sublabel={`${data.unassignedInquiries} unassigned`}
+              accent="wine"
+              topLine="wine"
+              icon={Inbox}
             />
             <KpiCard
               label="Consultation scheduled"
               value={data.byStatus.CONSULTATION_SCHEDULED ?? 0}
               sublabel="Upcoming consultations"
+              accent="indigo"
+              icon={Users}
             />
             <KpiCard
               label="Proposal sent"
               value={data.byStatus.PROPOSAL_SENT ?? 0}
               sublabel="Awaiting confirmation"
+              accent="amber"
+              icon={FileText}
             />
             <KpiCard
               label="Confirmed events"
               value={data.byStatus.CONFIRMED ?? 0}
               sublabel="Active bookings"
+              accent="emerald"
+              icon={CheckCircle2}
             />
           </div>
-          <section className="border-warm-ivory-border bg-warm-ivory-soft rounded-xl border p-6">
-            <h2 className="text-dark-espresso font-serif text-xl font-medium">
-              Inquiry pipeline
-            </h2>
-            <InquiryPipelineBars byStatus={data.byStatus} />
-          </section>
+
+          <div className="border-espresso/12 border-l-orange bg-ivory flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-l-4 p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+            <div className="flex items-start gap-3">
+              <span className="bg-orange/15 text-espresso mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
+                <Clock className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="text-espresso text-sm font-bold dark:text-white">
+                  Follow-ups due
+                </h2>
+                <p className="text-espresso/75 mt-0.5 text-sm dark:text-slate-300">
+                  {data.followUpsDue ??
+                    data.newInquiries +
+                      (data.byStatus.CONTACTED ?? 0) +
+                      (data.byStatus.PROPOSAL_SENT ?? 0)}{" "}
+                  open inquiries awaiting response or proposal follow-up (
+                  {data.unassignedInquiries} unassigned)
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/admin/inquiries"
+              className="text-wine text-sm font-semibold underline-offset-4 hover:underline"
+            >
+              Review follow-ups →
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <section className="border-espresso/12 bg-ivory rounded-2xl border p-6 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+              <h2 className="text-espresso text-lg font-bold tracking-tight dark:text-white">
+                Inquiry pipeline
+              </h2>
+              <InquiryPipelineBars byStatus={data.byStatus} />
+            </section>
+
+            <section className="border-espresso/12 bg-ivory rounded-2xl border p-6 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-espresso text-lg font-bold tracking-tight dark:text-white">
+                  Upcoming events
+                </h2>
+                <Link
+                  href="/admin/inquiries"
+                  className="text-wine text-xs font-semibold underline-offset-4 hover:underline"
+                >
+                  All inquiries →
+                </Link>
+              </div>
+              {data.upcomingEvents && data.upcomingEvents.length > 0 ? (
+                <ul className="divide-espresso/10 mt-4 divide-y">
+                  {data.upcomingEvents.map((ev) => {
+                    const formattedDate = ev.eventDate
+                      ? new Date(ev.eventDate).toLocaleDateString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                        })
+                      : "TBD";
+                    return (
+                      <li
+                        key={ev.id}
+                        className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                      >
+                        <div className="border-l-gold min-w-0 border-l-2 pl-3">
+                          <p className="text-espresso truncate text-sm font-semibold dark:text-white">
+                            {ev.fullName}
+                          </p>
+                          <p className="text-espresso/70 truncate text-xs dark:text-slate-300">
+                            {ev.eventType || "Orthodox Celebration"} ·{" "}
+                            {ev.status.replace(/_/g, " ")}
+                          </p>
+                        </div>
+                        <span className="bg-gold text-espresso inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums">
+                          <Calendar
+                            className="h-3.5 w-3.5"
+                            aria-hidden="true"
+                          />
+                          {formattedDate}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="text-espresso/70 mt-4 text-sm dark:text-slate-300">
+                  No upcoming dated inquiries scheduled yet.
+                </p>
+              )}
+            </section>
+          </div>
         </>
       )}
     </div>
   );
 }
 
+const KPI_ACCENTS = {
+  wine: {
+    value: "text-espresso",
+    iconBox: "bg-wine/10 text-wine",
+  },
+  emerald: {
+    value: "text-espresso",
+    iconBox: "bg-gold/15 text-espresso",
+  },
+  indigo: {
+    value: "text-espresso",
+    iconBox: "bg-espresso/10 text-espresso",
+  },
+  amber: {
+    value: "text-espresso",
+    iconBox: "bg-orange/15 text-espresso",
+  },
+} as const;
+
 function KpiCard({
   label,
   value,
   sublabel,
+  accent,
+  topLine = "gold",
+  icon: Icon,
 }: {
   label: string;
   value: number;
   sublabel: string;
+  accent: keyof typeof KPI_ACCENTS;
+  topLine?: "gold" | "wine";
+  icon: React.ComponentType<{ className?: string }>;
 }) {
+  const styles = KPI_ACCENTS[accent];
   return (
-    <div className="border-warm-ivory-border bg-warm-ivory-soft rounded-xl border p-6">
-      <p className="text-dark-espresso-muted text-xs font-medium">{label}</p>
-      <p className="text-dark-espresso mt-3 font-serif text-4xl font-medium">
-        {value}
-      </p>
-      <p className="text-dark-espresso-muted mt-2 text-xs">{sublabel}</p>
+    <div
+      className={cn(
+        "border-espresso/12 bg-ivory flex items-start justify-between gap-3 rounded-2xl border border-t-2 p-5 shadow-xs transition-shadow hover:shadow-sm dark:border-slate-700/80 dark:bg-slate-800",
+        topLine === "wine" ? "border-t-wine" : "border-t-gold"
+      )}
+    >
+      <div className="min-w-0">
+        <p className="text-espresso/65 text-[11px] font-semibold tracking-[0.05em] uppercase dark:text-slate-400">
+          {label}
+        </p>
+        <p className="text-espresso mt-2 text-[28px] leading-none font-bold tracking-tight sm:text-[32px] dark:text-white">
+          {value}
+        </p>
+        <p className="text-espresso/65 mt-2.5 truncate text-xs dark:text-slate-400">
+          {sublabel}
+        </p>
+      </div>
+      <span
+        className={cn(
+          "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+          styles.iconBox
+        )}
+      >
+        <Icon className="h-5 w-5" aria-hidden="true" />
+      </span>
     </div>
   );
 }
+
+const PIPELINE_SERIES_COLORS = [
+  "bg-wine",
+  "bg-wine",
+  "bg-wine",
+  "bg-espresso",
+  "bg-espresso",
+  "bg-gold",
+  "bg-orange",
+];
 
 function InquiryPipelineBars({
   byStatus,
@@ -433,29 +859,28 @@ function InquiryPipelineBars({
 
   return (
     <div className="mt-5 space-y-3.5">
-      {PIPELINE_ROWS.map((row) => {
+      {PIPELINE_ROWS.map((row, idx) => {
         const count = byStatus[row.key] ?? 0;
         const pct =
           count === 0 ? 0 : Math.max(6, Math.round((count / maxVal) * 100));
+        const barColor = PIPELINE_SERIES_COLORS[idx] ?? "bg-espresso";
         return (
           <div
             key={row.key}
             className="grid grid-cols-[11rem_1fr_2.5rem] items-center gap-3 text-sm"
           >
-            <span className="text-dark-espresso truncate">{row.label}</span>
-            <div className="bg-warm-ivory-muted h-3 w-full overflow-hidden rounded-full">
+            <span className="text-espresso truncate font-medium dark:text-slate-200">
+              {row.label}
+            </span>
+            <div className="border-espresso/25 bg-ivory h-2.5 w-full overflow-hidden rounded-full border dark:border-slate-600 dark:bg-slate-900">
               {pct > 0 && (
                 <div
-                  className={
-                    row.muted
-                      ? "bg-dark-espresso-muted/60 h-full rounded-full"
-                      : "bg-royal-wine h-full rounded-full"
-                  }
+                  className={cn("h-full rounded-full", barColor)}
                   style={{ width: `${pct}%` }}
                 />
               )}
             </div>
-            <span className="text-dark-espresso text-right font-semibold">
+            <span className="text-espresso text-right font-bold tabular-nums dark:text-white">
               {count}
             </span>
           </div>
@@ -476,10 +901,10 @@ function AttentionRow({
 }) {
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0">
-      <span className="text-dark-espresso">{text}</span>
+      <span className="text-slate-700">{text}</span>
       <Link
         href={href}
-        className="text-royal-wine font-medium underline-offset-4 hover:underline"
+        className="text-royal-wine font-semibold underline-offset-4 hover:underline"
       >
         {linkLabel}
       </Link>

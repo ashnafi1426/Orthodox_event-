@@ -10,6 +10,13 @@ import {
   type AdminAction,
   type AdminResource,
 } from "./permissions";
+import {
+  canPermissionSlug,
+  deriveReadResourcesFromPermissions,
+  deriveUpdateResourcesFromPermissions,
+  formatPermissionSlug,
+  getEffectivePermissions,
+} from "./authorization";
 
 export async function getAdminUser() {
   const session = await auth();
@@ -48,6 +55,14 @@ export async function hasDbPermission(
   const normalizedAction = fromPermissionAction(action);
   const permAction = toPermissionAction(action);
 
+  if (typeof db.rolePermission?.findMany === "function") {
+    const permissions = await getEffectivePermissions(user);
+    return canPermissionSlug(
+      permissions,
+      formatPermissionSlug(module, permAction)
+    );
+  }
+
   if (typeof db.rolePermission?.findFirst === "function") {
     try {
       const rolePerm = await db.rolePermission.findFirst({
@@ -62,6 +77,21 @@ export async function hasDbPermission(
       });
       if (rolePerm) {
         return true;
+      }
+      // If granting any action on a module (e.g. CREATE/UPDATE), allow READ access to open the module
+      if (permAction === "READ") {
+        const anyModulePerm = await db.rolePermission.findFirst({
+          where: {
+            role: user.roleId
+              ? { id: user.roleId }
+              : { key: user.role as never },
+            permission: { module },
+          },
+          select: { id: true },
+        });
+        if (anyModulePerm) {
+          return true;
+        }
       }
       // If RolePermission table has rows for this role, deny by default
       const roleHasAny = await db.rolePermission.findFirst({
@@ -79,6 +109,24 @@ export async function hasDbPermission(
   }
 
   return can(user, normalizedAction, module);
+}
+
+/** Active staff whose role allows the action, for "Assign to" lists. */
+export async function listStaffWhoCan(
+  module: AdminResource,
+  action: AdminAction | PermissionAction
+): Promise<Array<{ id: string; name: string; role: string }>> {
+  const staff = await db.adminUser.findMany({
+    where: { isActive: true },
+    select: { id: true, name: true, role: true, roleId: true, isActive: true },
+    orderBy: { name: "asc" },
+  });
+  const allowed = await Promise.all(
+    staff.map((member) => hasDbPermission(member, module, action))
+  );
+  return staff
+    .filter((_, index) => allowed[index])
+    .map(({ id, name, role }) => ({ id, name, role }));
 }
 
 export async function requireAdminPage(
@@ -162,56 +210,22 @@ export async function requireApiPermission(
   return { ok: true, user };
 }
 
-const ALL_RESOURCES: AdminResource[] = [
-  "dashboard",
-  "pages",
-  "services",
-  "portfolio",
-  "gallery",
-  "invitations",
-  "invitation_templates",
-  "invitation_orders",
-  "blog",
-  "inquiries",
-  "testimonials",
-  "languages",
-  "users",
-  "seo",
-  "settings",
-  "audit",
-];
-
 export async function getAllowedReadResources(user: {
   id: string;
   role: string;
   roleId?: string | null;
   isActive: boolean;
 }): Promise<AdminResource[]> {
-  if (!user.isActive) return [];
+  const permissions = await getEffectivePermissions(user);
+  return deriveReadResourcesFromPermissions(permissions);
+}
 
-  if (typeof db.rolePermission?.findMany === "function") {
-    try {
-      const rows = await db.rolePermission.findMany({
-        where: {
-          role: user.roleId ? { id: user.roleId } : { key: user.role as never },
-        },
-        include: {
-          permission: { select: { module: true, action: true } },
-        },
-      });
-      if (rows.length > 0) {
-        const set = new Set<AdminResource>();
-        for (const row of rows) {
-          if (row.permission.action === "READ") {
-            set.add(row.permission.module as AdminResource);
-          }
-        }
-        return Array.from(set);
-      }
-    } catch {
-      // Fallback to static matrix
-    }
-  }
-
-  return ALL_RESOURCES.filter((res) => can(user, "read", res));
+export async function getAllowedUpdateResources(user: {
+  id: string;
+  role: string;
+  roleId?: string | null;
+  isActive: boolean;
+}): Promise<AdminResource[]> {
+  const permissions = await getEffectivePermissions(user);
+  return deriveUpdateResourcesFromPermissions(permissions);
 }

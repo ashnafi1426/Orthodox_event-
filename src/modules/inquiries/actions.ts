@@ -38,7 +38,7 @@ export async function submitWeddingInquiryAction(
   const ip = await getClientIp();
   const ipHash = hashClientIp(ip);
 
-  if (!checkInquiryRateLimit(ipHash).allowed) {
+  if (!(await checkInquiryRateLimit(ipHash)).allowed) {
     return { ok: false, errorCode: "rateLimited" };
   }
 
@@ -120,12 +120,12 @@ export async function submitWeddingInquiryAction(
 }
 
 export async function submitGeneralInquiryAction(
-  rawInput: GeneralInquiryInput & { services?: string[] }
+  rawInput: GeneralInquiryInput
 ): Promise<InquirySubmitResult> {
   const ip = await getClientIp();
   const ipHash = hashClientIp(ip);
 
-  if (!checkInquiryRateLimit(ipHash).allowed) {
+  if (!(await checkInquiryRateLimit(ipHash)).allowed) {
     return { ok: false, errorCode: "rateLimited" };
   }
 
@@ -175,7 +175,7 @@ export async function submitGeneralInquiryAction(
       eventDate: validEventDate,
       eventLocation: data.eventLocation || null,
       guestCountRange: data.guestCountRange || null,
-      services: Array.isArray(rawInput.services) ? rawInput.services : [],
+      services: data.services,
       budgetRange: data.budgetRange || null,
       message: data.message,
       locale: data.locale,

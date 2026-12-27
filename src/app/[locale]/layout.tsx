@@ -9,6 +9,7 @@ import {
 import { notFound } from "next/navigation";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { CookieConsentAndAnalytics } from "@/components/layout/CookieConsentAndAnalytics";
+import { getPublicSiteSettings } from "@/modules/content/site-settings";
 import {
   getMessages,
   getTranslations,
@@ -19,7 +20,6 @@ import {
   routing,
   type AppLocale,
 } from "@/modules/i18n/routing";
-import { db } from "@/lib/db";
 import { buildLocalizedMetadata } from "@/modules/seo/metadata";
 
 const cormorantGaramond = Cormorant_Garamond({
@@ -49,6 +49,13 @@ const notoSansEthiopic = Noto_Sans_Ethiopic({
   display: "swap",
 });
 
+/**
+ * Every page must be rendered per request: the Content-Security-Policy carries a
+ * fresh nonce each time, and prerendered HTML cannot contain it. A static page
+ * would therefore have all of its scripts blocked in production.
+ */
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({
   params,
 }: {
@@ -64,27 +71,19 @@ export async function generateMetadata({
   });
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-  const seoSetting = await db.siteSetting
-    .findUnique({ where: { key: "seo" } })
-    .catch(() => null);
-  const gscToken = (
-    seoSetting?.value as { googleSiteVerification?: string } | null
-  )?.googleSiteVerification;
+  const settings = await getPublicSiteSettings(resolvedLocale);
+  const gscToken = settings.googleSiteVerification;
 
   return {
     metadataBase: new URL(siteUrl),
     ...buildLocalizedMetadata({
       locale: resolvedLocale,
       pathname: "",
-      title: tSeo("defaultTitle"),
-      description: tSeo("defaultDescription"),
+      title: settings.seoTitle || tSeo("defaultTitle"),
+      description: settings.seoDescription || tSeo("defaultDescription"),
     }),
     ...(gscToken ? { verification: { google: gscToken } } : {}),
   };
-}
-
-export function generateStaticParams() {
-  return routing.locales.map((locale) => ({ locale }));
 }
 
 export default async function LocaleLayout({
@@ -101,7 +100,10 @@ export default async function LocaleLayout({
   }
 
   setRequestLocale(locale);
-  const messages = await getMessages();
+  const [messages, settings] = await Promise.all([
+    getMessages(),
+    getPublicSiteSettings(locale),
+  ]);
   const dir = getLocaleDirection(locale);
 
   return (
@@ -113,10 +115,7 @@ export default async function LocaleLayout({
       <body className="bg-warm-ivory text-dark-espresso flex min-h-full flex-col">
         <NextIntlClientProvider messages={messages}>
           {children}
-          <CookieConsentAndAnalytics
-            ga4Id={process.env.NEXT_PUBLIC_GA4_ID}
-            locale={locale}
-          />
+          <CookieConsentAndAnalytics ga4Id={settings.ga4Id} />
         </NextIntlClientProvider>
       </body>
     </html>

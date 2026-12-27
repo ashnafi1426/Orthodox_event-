@@ -1,8 +1,8 @@
 "use server";
 
 import { headers } from "next/headers";
-import { Resend } from "resend";
 import { db } from "@/lib/db";
+import { sendEmail } from "@/lib/email";
 import {
   checkInquiryRateLimit,
   hashClientIp,
@@ -38,18 +38,12 @@ async function notifyOwnerOfRsvp(input: {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey || !input.ownerEmail) return;
 
-  try {
-    const resend = new Resend(apiKey);
-    const fromEmail =
-      process.env.RESEND_FROM_EMAIL ??
-      "SEPHÉLIA <notifications@sephelia.local>";
-    await resend.emails.send({
-      from: fromEmail,
-      to: input.ownerEmail,
-      subject: `[SEPHÉLIA] New RSVP for ${input.invitationNames}`,
-      text: `${input.guestName} responded "${input.attending}" (party size: ${input.partySize}) for ${input.invitationNames}.`,
-    });
-  } catch {
+  const sent = await sendEmail({
+    to: input.ownerEmail,
+    subject: `[SEPHÉLIA] New RSVP for ${input.invitationNames}`,
+    text: `${input.guestName} responded "${input.attending}" (party size: ${input.partySize}) for ${input.invitationNames}.`,
+  });
+  if (!sent) {
     console.error("Failed to send owner RSVP notification");
   }
 }
@@ -82,7 +76,10 @@ export async function submitRsvpAction(
 
   const clientIp = await getClientIp();
   const ipHash = hashClientIp(clientIp);
-  if (!checkInquiryRateLimit(`rsvp:${data.invitationId}:${ipHash}`).allowed) {
+  if (
+    !(await checkInquiryRateLimit(`rsvp:${data.invitationId}:${ipHash}`))
+      .allowed
+  ) {
     return { ok: false, messageKey: "rateLimited" };
   }
 

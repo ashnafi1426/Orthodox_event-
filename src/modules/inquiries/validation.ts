@@ -24,6 +24,19 @@ export function isValidPhoneNumber(raw: string): boolean {
   return /^\+?[1-9]\d{6,14}$/.test(cleaned);
 }
 
+/**
+ * Allows empty ("not decided") or dates today/future (UTC YYYY-MM-DD).
+ */
+export function isNotPastDate(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return true;
+  const today = new Date().toISOString().slice(0, 10);
+  return trimmed >= today;
+}
+
+const serviceIdsSchema = z.array(z.string().trim().min(1).max(60)).max(20);
+
 export const weddingInquiryFormSchema = z.object({
   fullName: z.string().trim().min(2, "requiredField").max(120),
   email: z.string().trim().email("invalidEmail"),
@@ -31,12 +44,18 @@ export const weddingInquiryFormSchema = z.object({
     .string()
     .trim()
     .refine(isValidPhoneNumber, { message: "invalidPhone" }),
-  weddingDate: z.string().trim().optional().default(""),
+  weddingDate: z
+    .string()
+    .trim()
+    .max(40)
+    .optional()
+    .default("")
+    .refine(isNotPastDate, { message: "pastDateNotAllowed" }),
   preferredVenue: z.string().trim().max(200).optional().default(""),
-  guestCountRange: z.string().trim().optional().default(""),
-  ceremonyType: z.string().trim().optional().default(""),
-  services: z.array(z.string().trim()).min(1, "selectService"),
-  budgetRange: z.string().trim().optional().default(""),
+  guestCountRange: z.string().trim().max(40).optional().default(""),
+  ceremonyType: z.string().trim().max(60).optional().default(""),
+  services: serviceIdsSchema.min(1, "selectService"),
+  budgetRange: z.string().trim().max(120).optional().default(""),
   message: z.string().trim().max(4000).optional().default(""),
   locale: localeCodeSchema.default("en"),
   consentPrivacy: z.literal(true, {
@@ -57,11 +76,18 @@ export const generalInquiryFormSchema = z.object({
     .string()
     .trim()
     .refine(isValidPhoneNumber, { message: "invalidPhone" }),
-  eventType: z.string().trim().optional().default(""),
-  eventDate: z.string().trim().optional().default(""),
+  eventType: z.string().trim().max(120).optional().default(""),
+  eventDate: z
+    .string()
+    .trim()
+    .max(40)
+    .optional()
+    .default("")
+    .refine(isNotPastDate, { message: "pastDateNotAllowed" }),
   eventLocation: z.string().trim().max(200).optional().default(""),
-  guestCountRange: z.string().trim().optional().default(""),
-  budgetRange: z.string().trim().optional().default(""),
+  guestCountRange: z.string().trim().max(40).optional().default(""),
+  services: serviceIdsSchema.optional().default([]),
+  budgetRange: z.string().trim().max(120).optional().default(""),
   message: z.string().trim().min(5, "requiredField").max(4000),
   locale: localeCodeSchema.default("en"),
   consentPrivacy: z.literal(true, {
@@ -72,4 +98,4 @@ export const generalInquiryFormSchema = z.object({
   turnstileToken: z.string().min(1, "captchaRequired"),
 });
 
-export type GeneralInquiryInput = z.infer<typeof generalInquiryFormSchema>;
+export type GeneralInquiryInput = z.input<typeof generalInquiryFormSchema>;

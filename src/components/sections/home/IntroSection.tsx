@@ -32,59 +32,62 @@ export function IntroSection({
     .filter(Boolean);
 
   return (
-    <Section id="introduction" tone="ivory">
+    <Section id="introduction" tone="ivory" className="md:py-28">
       <ScrollReveal>
-        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
-          <div className="space-y-5 lg:col-span-6">
-            <p className="text-royal-wine text-xs font-semibold tracking-[0.18em] uppercase">
+        <div className="grid grid-cols-1 items-center gap-14 md:grid-cols-2 md:gap-12 lg:gap-20">
+          <div className="relative mx-auto w-full max-w-md px-4 pb-12 sm:pr-16">
+            <div className="tilt-frame">
+              <div className="bg-warm-ivory-muted relative aspect-[4/5] w-full overflow-hidden rounded-2xl shadow-xl">
+                <SephImage
+                  src={primaryImageUrl || "/images/home-intro-church.jpg"}
+                  alt={primaryPhotoPlaceholder}
+                  fill
+                  sizes="(max-width: 1024px) 90vw, 32vw"
+                  className="object-cover"
+                />
+              </div>
+            </div>
+            <div className="border-ivory bg-warm-ivory-muted absolute right-2 bottom-0 z-10 aspect-square w-2/5 overflow-hidden rounded-2xl border-4 shadow-xl">
+              <SephImage
+                src={secondaryImageUrl || "/images/home-intro-detail.jpg"}
+                alt={secondaryPhotoPlaceholder}
+                fill
+                sizes="(max-width: 1024px) 40vw, 14vw"
+                className="object-cover"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-5">
+            <p className="text-wine text-xs font-semibold tracking-[0.18em] uppercase">
               {eyebrow}
             </p>
-            <h2 className="font-heading text-dark-espresso text-3xl font-medium sm:text-4xl lg:text-5xl">
+            <h2 className="font-heading text-espresso text-3xl tracking-tight sm:text-4xl lg:text-[44px]">
               {heading}
             </h2>
-            <div className="space-y-4">
-              {paragraphs.map((p, idx) => (
-                <p
-                  key={idx}
-                  className="text-dark-espresso-muted max-w-lg text-base leading-relaxed"
-                >
-                  {p}
-                </p>
-              ))}
-            </div>
+            {paragraphs.map((p, idx) => (
+              <p
+                key={idx}
+                className={
+                  idx > 0
+                    ? "border-wine text-espresso/80 border-l-2 pl-5 text-base leading-relaxed italic"
+                    : "text-espresso/80 text-base leading-relaxed"
+                }
+              >
+                {p}
+              </p>
+            ))}
             <div className="pt-2">
               <Link
                 href="/about"
                 className={buttonClasses({
-                  variant: "secondary",
-                  size: "md",
-                  className: "border-royal-wine/60 gap-2 rounded-md px-5",
+                  variant: "primary",
+                  size: "lg",
                 })}
               >
                 <span>{linkLabel}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 items-start gap-5 lg:col-span-6">
-            <div className="border-antique-gold/40 bg-warm-ivory-soft relative aspect-[3/4] w-full overflow-hidden rounded-xl border shadow-md">
-              <SephImage
-                src={primaryImageUrl || "/images/home-intro-church.jpg"}
-                alt={primaryPhotoPlaceholder}
-                fill
-                sizes="(max-width: 1024px) 50vw, 24vw"
-                className="object-cover"
-              />
-            </div>
-            <div className="border-antique-gold/40 bg-warm-ivory-soft relative mt-8 aspect-[3/4] w-full overflow-hidden rounded-xl border shadow-md sm:mt-14">
-              <SephImage
-                src={secondaryImageUrl || "/images/home-intro-detail.jpg"}
-                alt={secondaryPhotoPlaceholder}
-                fill
-                sizes="(max-width: 1024px) 50vw, 24vw"
-                className="object-cover"
-              />
             </div>
           </div>
         </div>

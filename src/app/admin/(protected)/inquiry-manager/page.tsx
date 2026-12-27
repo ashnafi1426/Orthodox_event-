@@ -1,10 +1,23 @@
 import Link from "next/link";
-import { CalendarHeart, Download, Inbox, MessageCircle } from "lucide-react";
+import {
+  CalendarCheck2,
+  CalendarHeart,
+  CheckCircle2,
+  Download,
+  Inbox,
+  MessageCircle,
+} from "lucide-react";
 import { db } from "@/lib/db";
+import { toWhatsAppNumber } from "@/lib/phone";
 import { requireAdminPage } from "@/modules/auth/guard";
 import { Badge } from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
+import {
+  RoleDashboardHeaderCard,
+  RoleKpiCard,
+  type KpiAccent,
+} from "@/components/admin/DashboardRolePrimitives";
 
 const LOCALE_LABELS: Record<string, string> = {
   en: "English",
@@ -34,17 +47,24 @@ export default async function InquiryManagerDashboardPage() {
     recentInquiries,
     recentOrders,
   ] = await Promise.all([
-    db.inquiry.count({ where: { status: "NEW" } }),
-    db.inquiry.count({ where: { status: "CONSULTATION_SCHEDULED" } }),
-    db.invitationOrder.count({
-      where: { status: { in: ["NEW", "IN_DESIGN", "PROOF_SENT"] } },
+    db.inquiry.count({ where: { status: "NEW", deletedAt: null } }),
+    db.inquiry.count({
+      where: { status: "CONSULTATION_SCHEDULED", deletedAt: null },
     }),
-    db.inquiry.count({ where: { status: "CONFIRMED" } }),
+    db.invitationOrder.count({
+      where: {
+        status: { in: ["NEW", "IN_DESIGN", "PROOF_SENT"] },
+        deletedAt: null,
+      },
+    }),
+    db.inquiry.count({ where: { status: "CONFIRMED", deletedAt: null } }),
     db.inquiry.findMany({
+      where: { deletedAt: null },
       orderBy: { createdAt: "desc" },
       take: 12,
     }),
     db.invitationOrder.findMany({
+      where: { deletedAt: null },
       orderBy: { createdAt: "desc" },
       take: 6,
       include: {
@@ -53,87 +73,79 @@ export default async function InquiryManagerDashboardPage() {
     }),
   ]);
 
-  const kpis = [
+  const kpis: Array<{
+    label: string;
+    value: number;
+    hint: string;
+    href: string;
+    accent: KpiAccent;
+    icon: typeof Inbox;
+  }> = [
     {
       label: "New Consultations",
       value: newCount,
       hint: "Awaiting response",
       href: "/admin/inquiries?status=NEW",
+      accent: "wine",
+      icon: Inbox,
     },
     {
       label: "Scheduled Meetings",
       value: scheduledCount,
       hint: "Consultations booked",
       href: "/admin/inquiries?status=CONSULTATION_SCHEDULED",
+      accent: "indigo",
+      icon: CalendarCheck2,
     },
     {
       label: "Digital Invite Orders",
       value: pendingOrdersCount,
       hint: "In progress",
-      href: "/admin/invitations",
+      href: "/admin/invitations?tab=orders",
+      accent: "amber",
+      icon: CalendarHeart,
     },
     {
       label: "Confirmed Events",
       value: confirmedCount,
       hint: "Confirmed bookings",
       href: "/admin/inquiries?status=CONFIRMED",
+      accent: "emerald",
+      icon: CheckCircle2,
     },
   ];
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-royal-wine text-xs font-semibold tracking-[0.16em] uppercase">
-            Inquiry Manager / Consultation Requests
-          </p>
-          <h1 className="font-heading text-dark-espresso mt-1 text-3xl font-medium sm:text-4xl">
-            Consultation Requests &amp; Client Leads
-          </h1>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <a
-            href="/api/admin/inquiries/export"
-            download
-            className={buttonClasses({
-              variant: "secondary",
-              className: "gap-1.5",
-            })}
-          >
-            <Download className="h-4 w-4" aria-hidden="true" />
-            <span>Export CSV</span>
-          </a>
-          <Link
-            href="/admin/inquiries"
-            className={buttonClasses({
-              variant: "primary",
-              className: "gap-1.5",
-            })}
-          >
-            <Inbox className="h-4 w-4" aria-hidden="true" />
-            <span>All Inquiries</span>
-          </Link>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <RoleDashboardHeaderCard
+        title="Consultation Requests & Client Leads"
+        roleBadge="Inquiry Mgr"
+        subtitle="Track incoming consultations, assign staff, follow up via WhatsApp, and manage invitation orders."
+        actions={
+          <>
+            <a
+              href="/api/admin/inquiries/export"
+              download
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              <span>Export CSV</span>
+            </a>
+            <Link
+              href="/admin/inquiries"
+              className="bg-royal-wine hover:bg-royal-wine-hover inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-xs transition-colors"
+            >
+              <Inbox className="h-4 w-4" aria-hidden="true" />
+              <span>All Inquiries</span>
+            </Link>
+          </>
+        }
+      />
 
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {kpis.map((card) => (
-          <Link
-            key={card.label}
-            href={card.href}
-            className="border-warm-ivory-border bg-warm-ivory-soft hover:border-antique-gold rounded-xl border p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md"
-          >
-            <p className="text-dark-espresso-muted text-xs font-medium">
-              {card.label}
-            </p>
-            <p className="font-heading text-dark-espresso mt-3 text-4xl font-semibold">
-              {card.value}
-            </p>
-            <p className="text-dark-espresso-muted mt-1 text-xs">{card.hint}</p>
-          </Link>
+          <RoleKpiCard key={card.label} {...card} />
         ))}
       </div>
 
@@ -181,7 +193,7 @@ export default async function InquiryManagerDashboardPage() {
                 </tr>
               ) : (
                 recentInquiries.map((inq) => {
-                  const cleanPhone = (inq.phone ?? "").replace(/[^\d]/g, "");
+                  const cleanPhone = toWhatsAppNumber(inq.phone);
                   return (
                     <tr key={inq.id} className="hover:bg-warm-ivory/60">
                       <td className="text-dark-espresso px-6 py-4 font-medium">
@@ -261,7 +273,7 @@ export default async function InquiryManagerDashboardPage() {
             </div>
           </div>
           <Link
-            href="/admin/invitations"
+            href="/admin/invitations?tab=orders"
             className="text-royal-wine text-xs font-medium hover:underline"
           >
             All Invitation Orders →

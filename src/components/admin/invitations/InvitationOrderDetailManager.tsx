@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { InvitationOrderStatus } from "@/generated/prisma/client";
 import {
   addInvitationOrderNoteAction,
+  anonymizeInvitationOrderAction,
   assignInvitationOrderAction,
   createInvitationFromOrderAction,
   updateInvitationOrderStatusAction,
@@ -13,6 +14,7 @@ import { getAllowedNextOrderStatuses } from "@/modules/invitations/workflow";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
+import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
 
 export interface OrderNote {
   id: string;
@@ -28,6 +30,8 @@ export interface OrderDetailManagerProps {
   staffOptions: Array<{ id: string; name: string }>;
   notes: OrderNote[];
   existingInvitationId?: string | null;
+  canUpdate: boolean;
+  canAssign: boolean;
 }
 
 export function InvitationOrderDetailManager({
@@ -37,12 +41,33 @@ export function InvitationOrderDetailManager({
   staffOptions,
   notes,
   existingInvitationId,
+  canUpdate,
+  canAssign,
 }: OrderDetailManagerProps) {
   const router = useRouter();
   const [assignee, setAssignee] = React.useState(assignedToId ?? "");
   const [noteBody, setNoteBody] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [feedback, setFeedback] = React.useState<string | null>(null);
+
+  const [confirmRemove, setConfirmRemove] = React.useState(false);
+
+  const handleRemoveClient = async () => {
+    setBusy(true);
+    try {
+      const res = await anonymizeInvitationOrderAction(orderId);
+      setFeedback(res.message);
+      if (res.ok) {
+        router.push("/admin/invitations?tab=orders");
+        router.refresh();
+      }
+    } catch {
+      setFeedback("The client details were not removed. Try again.");
+    } finally {
+      setBusy(false);
+      setConfirmRemove(false);
+    }
+  };
 
   const nextStatuses = getAllowedNextOrderStatuses(currentStatus);
 
@@ -97,27 +122,27 @@ export function InvitationOrderDetailManager({
   return (
     <div className="space-y-6">
       {feedback && (
-        <div className="border-antique-gold bg-warm-ivory-soft text-dark-espresso rounded-sm border px-4 py-3 text-sm">
+        <div className="border-gold bg-ivory text-espresso rounded-sm border px-4 py-3 text-sm">
           {feedback}
         </div>
       )}
 
       {/* Status Workflow */}
-      <div className="border-warm-ivory-border bg-warm-ivory-soft space-y-4 rounded-sm border p-6">
+      <div className="border-espresso/12 bg-ivory space-y-4 rounded-sm border p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-dark-espresso-muted text-xs font-semibold tracking-wider uppercase">
+            <p className="text-espresso/70 text-xs font-semibold tracking-wider uppercase">
               Current Status
             </p>
-            <p className="text-royal-wine mt-1 text-lg font-semibold">
+            <p className="text-espresso mt-1 text-lg font-semibold">
               {currentStatus.replace("_", " ")}
             </p>
           </div>
 
           <Button
             type="button"
-            variant="gold"
-            disabled={busy}
+            variant="primary"
+            disabled={busy || !canUpdate}
             onClick={handleCreateInvitation}
           >
             {existingInvitationId
@@ -126,8 +151,8 @@ export function InvitationOrderDetailManager({
           </Button>
         </div>
 
-        {nextStatuses.length > 0 && (
-          <div className="border-warm-ivory-border flex flex-wrap gap-2 border-t pt-4">
+        {canUpdate && nextStatuses.length > 0 && (
+          <div className="border-espresso/12 flex flex-wrap gap-2 border-t pt-4">
             {nextStatuses.map((st) => (
               <Button
                 key={st}
@@ -145,13 +170,17 @@ export function InvitationOrderDetailManager({
       </div>
 
       {/* Staff Assignment */}
-      <div className="border-warm-ivory-border bg-warm-ivory-soft rounded-sm border p-6">
-        <label className="text-dark-espresso-muted mb-2 block text-xs font-semibold tracking-wider uppercase">
+      <div className="border-espresso/12 bg-ivory rounded-sm border p-6">
+        <label
+          htmlFor="order-assignee"
+          className="text-espresso/70 mb-2 block text-xs font-semibold tracking-wider uppercase"
+        >
           Assigned Designer / Coordinator
         </label>
         <Select
+          id="order-assignee"
           value={assignee}
-          disabled={busy}
+          disabled={busy || !canAssign}
           onChange={(e) => handleAssign(e.target.value)}
         >
           <option value="">Unassigned</option>
@@ -190,7 +219,11 @@ export function InvitationOrderDetailManager({
           </ul>
         )}
 
-        <form onSubmit={handleAddNote} className="space-y-3 pt-2">
+        <form
+          onSubmit={handleAddNote}
+          className="space-y-3 pt-2"
+          hidden={!canUpdate}
+        >
           <Textarea
             rows={3}
             placeholder="Add an internal design or proof note..."
@@ -202,6 +235,36 @@ export function InvitationOrderDetailManager({
           </Button>
         </form>
       </div>
+
+      {canUpdate && (
+        <div className="border-wine/30 bg-ivory rounded-sm border p-6">
+          <h3 className="text-wine text-sm font-semibold uppercase">
+            Client data protection
+          </h3>
+          <p className="text-espresso/75 mt-2 text-sm">
+            Use this when the client asks you to delete their information.
+          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            className="text-wine mt-3"
+            disabled={busy}
+            onClick={() => setConfirmRemove(true)}
+          >
+            Remove Client Details
+          </Button>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={confirmRemove}
+        onClose={() => setConfirmRemove(false)}
+        onConfirm={handleRemoveClient}
+        busy={busy}
+        title="Remove client details"
+        description="This permanently removes the client's name, email, phone, notes and photos. The invitation link stops working and all guest replies are deleted. It cannot be undone."
+        confirmLabel="Remove details"
+      />
     </div>
   );
 }

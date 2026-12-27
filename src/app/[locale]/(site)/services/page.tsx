@@ -1,3 +1,4 @@
+import { getSiteImages } from "@/modules/content/site-images";
 import type { Metadata } from "next";
 import { hasLocale } from "next-intl";
 import { getTranslations } from "next-intl/server";
@@ -5,11 +6,18 @@ import { ArrowRight } from "lucide-react";
 import { routing, type AppLocale } from "@/modules/i18n/routing";
 import { Link } from "@/modules/i18n/navigation";
 import { getServicesOverview } from "@/modules/services/public-services";
-import { buildLocalizedMetadata } from "@/modules/seo/metadata";
+import {
+  buildCmsPageMetadata,
+  getCmsPage,
+} from "@/modules/content/public-pages";
 import { buildBreadcrumbListJsonLd } from "@/modules/seo/jsonld";
+import { PageHero } from "@/components/sections/PageHero";
+import { CmsCopy } from "@/components/ui/CmsCopy";
 import { Container } from "@/components/ui/Container";
+import { PhotoFallback } from "@/components/ui/PhotoFallback";
 import { SephImage } from "@/components/ui/SephImage";
 import { getServiceCategoryImage } from "@/components/sections/home/ServicesSection";
+import { CtaBandSection } from "@/components/sections/home/CtaBandSection";
 
 export async function generateMetadata({
   params,
@@ -25,10 +33,11 @@ export async function generateMetadata({
     namespace: "services",
   });
 
-  return buildLocalizedMetadata({
+  return buildCmsPageMetadata({
+    key: "services",
     locale: resolvedLocale,
     pathname: "/services",
-    title: `${tServices("title")} | SEPHÉLIA Orthodox Events`,
+    title: `${tServices("eyebrow")} | SEPHÉLIA Orthodox Events`,
     description: tServices("intro"),
   });
 }
@@ -43,11 +52,16 @@ export default async function ServicesOverviewPage({
     ? locale
     : routing.defaultLocale;
 
-  const [tNav, tServices, categories] = await Promise.all([
-    getTranslations({ locale: resolvedLocale, namespace: "nav" }),
-    getTranslations({ locale: resolvedLocale, namespace: "services" }),
-    getServicesOverview(resolvedLocale),
-  ]);
+  const [tNav, tServices, tHome, categories, siteImages, cmsPage] =
+    await Promise.all([
+      getTranslations({ locale: resolvedLocale, namespace: "nav" }),
+      getTranslations({ locale: resolvedLocale, namespace: "services" }),
+      getTranslations({ locale: resolvedLocale, namespace: "home" }),
+      getServicesOverview(resolvedLocale),
+      getSiteImages(),
+      getCmsPage("services", resolvedLocale),
+    ]);
+  const visibleCategories = categories.filter((c) => c.services.length > 0);
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
   const breadcrumbJsonLd = buildBreadcrumbListJsonLd([
@@ -62,108 +76,72 @@ export default async function ServicesOverviewPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
 
-      <section className="bg-warm-ivory pt-10 pb-16 md:pt-12 md:pb-20">
-        <Container>
-          <header className="max-w-2xl">
-            <p className="text-royal-wine text-xs font-semibold tracking-[0.18em] uppercase">
-              {tServices("eyebrow")}
-            </p>
-            <h1 className="text-dark-espresso mt-2 font-serif text-4xl leading-[1.12] font-medium sm:text-5xl">
-              {tServices("title")}
-            </h1>
-            {tServices("intro") && (
-              <p className="text-dark-espresso-muted mt-3 text-base leading-relaxed sm:text-lg">
-                {tServices("intro")}
-              </p>
-            )}
-          </header>
+      <PageHero
+        compact
+        eyebrow={tServices("eyebrow")}
+        title={tServices("title")}
+        intro={tServices("intro")}
+        imageSrc={cmsPage?.heroImage || siteImages.aboutMission}
+      />
 
-          {/* 2 + 3 Editorial Service Category Cards */}
-          <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-6">
-            {categories.map((cat, idx) => {
-              const isTopRow = idx < 2;
+      <section className="bg-warm-ivory-soft py-14 md:py-20">
+        <Container>
+          {/* 5 Service Cards: 3 on top + 2 centered below on desktop, 2 cols on tablet, 1 on mobile */}
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-6">
+            {visibleCategories.map((cat, idx) => {
               const imgSrc = getServiceCategoryImage(cat.slug, cat.image);
+              const isSecondRowCenteredStart =
+                visibleCategories.length === 5 && idx === 3;
               return (
                 <article
                   key={cat.id}
                   id={cat.slug}
-                  className={`group border-warm-ivory-border bg-warm-ivory-soft flex flex-col overflow-hidden rounded-xl border shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
-                    isTopRow ? "md:col-span-3" : "md:col-span-2"
+                  className={`group lift-card flex scroll-mt-28 flex-col overflow-hidden lg:col-span-2 ${
+                    isSecondRowCenteredStart ? "lg:col-start-2" : ""
                   }`}
                 >
-                  <Link
-                    href={`/services/${cat.slug}`}
-                    className="bg-warm-ivory-muted relative block aspect-[16/10] w-full overflow-hidden"
-                  >
+                  <div className="bg-espresso/5 relative aspect-[4/3] w-full overflow-hidden">
                     {imgSrc ? (
                       <SephImage
                         src={imgSrc}
                         alt={cat.title}
                         fill
                         className="object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
-                        sizes={
-                          isTopRow
-                            ? "(max-width: 768px) 100vw, 50vw"
-                            : "(max-width: 768px) 100vw, 33vw"
-                        }
+                        sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
                       />
                     ) : (
-                      <div className="bg-dark-espresso text-warm-ivory-muted flex h-full flex-col justify-between p-6">
-                        <span className="text-antique-gold text-[11px] tracking-[0.16em] uppercase">
-                          0{idx + 1} / {tServices("photoBriefPrefix")}
-                        </span>
-                        <p className="text-xs">
-                          [PLACEHOLDER – {cat.title} photography, approved by
-                          client]
-                        </p>
-                      </div>
+                      <PhotoFallback />
                     )}
-                  </Link>
+                  </div>
 
                   <div className="flex flex-1 flex-col justify-between gap-4 p-6">
                     <div>
-                      <h2 className="text-dark-espresso group-hover:text-royal-wine font-serif text-xl font-medium transition-colors sm:text-2xl">
-                        <Link href={`/services/${cat.slug}`}>{cat.title}</Link>
+                      <h2 className="text-espresso group-hover:text-wine font-serif text-xl font-medium transition-colors sm:text-2xl">
+                        {cat.title}
                       </h2>
                       {cat.description && (
-                        <p className="text-dark-espresso-muted mt-2 text-sm leading-relaxed">
+                        <p className="text-espresso/80 mt-2 line-clamp-3 text-sm leading-relaxed">
                           {cat.description}
                         </p>
                       )}
-
                       {cat.services.length > 0 && (
-                        <ul className="border-warm-ivory-border/70 mt-4 space-y-1 border-t pt-3">
+                        <ul className="border-espresso/12 mt-4 border-t pt-2">
                           {cat.services.map((svc) => (
                             <li key={svc.id}>
                               <Link
                                 href={`/services/${cat.slug}/${svc.slug}`}
-                                className="text-dark-espresso-muted hover:text-royal-wine inline-flex min-h-9 items-center gap-1.5 text-xs font-medium transition-colors"
+                                className="text-espresso hover:text-wine flex min-h-11 items-center justify-between gap-3 py-1.5 text-sm font-medium"
                               >
-                                <span
-                                  aria-hidden="true"
-                                  className="text-antique-gold"
-                                >
-                                  •
-                                </span>
                                 <span>{svc.title}</span>
+                                <ArrowRight
+                                  aria-hidden="true"
+                                  className="text-wine h-4 w-4 shrink-0"
+                                />
                               </Link>
                             </li>
                           ))}
                         </ul>
                       )}
-                    </div>
-
-                    <div className="pt-1">
-                      <Link
-                        href={`/services/${cat.slug}`}
-                        className="text-royal-wine inline-flex items-center gap-1.5 text-sm font-medium hover:underline"
-                      >
-                        <span>View service</span>
-                        <ArrowRight
-                          aria-hidden="true"
-                          className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:translate-x-1"
-                        />
-                      </Link>
                     </div>
                   </div>
                 </article>
@@ -172,6 +150,14 @@ export default async function ServicesOverviewPage({
           </div>
         </Container>
       </section>
+
+      <CmsCopy html={cmsPage?.html} />
+
+      <CtaBandSection
+        heading={tHome("ctaBandHeading")}
+        body={tHome("ctaBandBody")}
+        buttonLabel={tHome("ctaBandButton")}
+      />
     </>
   );
 }

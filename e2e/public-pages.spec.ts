@@ -27,7 +27,10 @@ test.describe("About, Services, and Orthodox Celebrations", () => {
   }) => {
     await page.goto("/en/services");
     await expect(
-      page.getByRole("heading", { level: 1, name: "Our Services" })
+      page.getByRole("heading", {
+        level: 1,
+        name: "Planned with Faith and Care",
+      })
     ).toBeVisible();
 
     await page

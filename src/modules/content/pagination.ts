@@ -10,7 +10,8 @@ export interface ListQuery {
 export function parseListQuery(
   params: Record<string, string | string[] | undefined>,
   allowedSortFields: string[],
-  defaultSort: string = "updatedAt"
+  defaultSort: string = "updatedAt",
+  defaultDir: "asc" | "desc" = "desc"
 ): ListQuery {
   const first = (val: string | string[] | undefined) =>
     Array.isArray(val) ? val[0] : val;
@@ -28,7 +29,8 @@ export function parseListQuery(
     : defaultSort;
 
   const rawDir = first(params.dir);
-  const dir: "asc" | "desc" = rawDir === "asc" ? "asc" : "desc";
+  const dir: "asc" | "desc" =
+    rawDir === "asc" || rawDir === "desc" ? rawDir : defaultDir;
 
   return { q, status, page, pageSize, sort, dir };
 }

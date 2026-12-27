@@ -1,8 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { Resend } from "resend";
 import { db } from "@/lib/db";
+import { sendEmail } from "@/lib/email";
 import { auth, signOut } from "./auth";
 import { writeAuditLog } from "./audit";
 import {
@@ -134,13 +134,12 @@ export async function requestPasswordResetAction(
   const resendKey = process.env.RESEND_API_KEY;
 
   if (resendKey && !resendKey.startsWith("re_dev_")) {
-    const resend = new Resend(resendKey);
-    await resend.emails.send({
-      from: process.env.CONTACT_EMAIL_TO || "noreply@sephelia.com",
+    const sent = await sendEmail({
       to: user.email,
       subject: "SEPHÉLIA Admin — Password Reset",
       text: `Use this single-use link (valid for 1 hour) to reset your password:\n\n${resetUrl}`,
     });
+    if (!sent) console.error("Failed to send a password reset email");
   }
 
   return genericResponse;

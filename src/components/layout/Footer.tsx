@@ -1,39 +1,20 @@
 import * as React from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/modules/i18n/navigation";
+import type { PublicSiteSettings } from "@/modules/content/site-settings";
 import { Container } from "@/components/ui/Container";
 import { BrandLogo } from "./BrandLogo";
+import { CookieSettingsButton } from "./CookieConsentAndAnalytics";
 
-export interface FooterSettingsProps {
-  address?: string;
-  phone?: string;
-  email?: string;
-  instagram?: string;
-  facebook?: string;
-  tiktok?: string;
-  footerDescription?: string;
-}
+export type FooterSettingsProps = Partial<PublicSiteSettings>;
 
-function pickSetting(value: string | undefined, fallback: string): string {
-  if (!value || !value.trim() || value.includes("[PLACEHOLDER")) {
-    return fallback;
-  }
-  return value.trim();
-}
+const LINK_CLASS =
+  "text-espresso/80 hover:text-wine inline-flex min-h-11 items-center transition-colors";
 
-export function Footer({ settings }: { settings?: FooterSettingsProps }) {
+export function Footer({ settings = {} }: { settings?: FooterSettingsProps }) {
   const tNav = useTranslations("nav");
   const tFooter = useTranslations("footer");
   const year = new Date().getFullYear();
-
-  const descriptionText = pickSetting(
-    settings?.footerDescription,
-    tFooter("description")
-  );
-  const addressText = pickSetting(settings?.address, tFooter("address"));
-  const phoneText = pickSetting(settings?.phone, tFooter("phone"));
-  const emailText = pickSetting(settings?.email, tFooter("email"));
-  const instagramText = pickSetting(settings?.instagram, tFooter("instagram"));
 
   const navLinks = [
     { href: "/", label: tNav("home") },
@@ -50,92 +31,125 @@ export function Footer({ settings }: { settings?: FooterSettingsProps }) {
     { href: "/invitations", label: tNav("invitations") },
   ];
 
+  const socialLinks = [
+    { label: "Instagram", href: settings.instagram },
+    { label: "Facebook", href: settings.facebook },
+    { label: "TikTok", href: settings.tiktok },
+  ].filter((s): s is { label: string; href: string } => Boolean(s.href));
+
+  const hasDirectContact = Boolean(
+    settings.address || settings.phone || settings.email
+  );
+
+  const renderLinks = (links: typeof navLinks) => (
+    <ul className="text-sm lg:space-y-1">
+      {links.map((link) => (
+        <li key={link.href}>
+          <Link href={link.href} className={LINK_CLASS}>
+            {link.label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
-    <footer className="border-warm-ivory-border bg-dark-espresso text-warm-ivory border-t">
-      <Container size="wide" className="py-16 md:py-20">
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-4">
-            <BrandLogo tone="light" />
-            <p className="text-warm-ivory-muted text-sm leading-relaxed">
-              {descriptionText}
+    <footer className="bg-warm-ivory-soft border-espresso/10 text-espresso border-t">
+      <Container className="py-12 md:py-16 lg:py-20">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-3 lg:grid-cols-[1.6fr_1fr_1.2fr_1.2fr] lg:gap-12">
+          <div className="col-span-full max-w-md space-y-4 lg:col-span-1">
+            <BrandLogo tone="dark" />
+            <p className="text-espresso/80 text-sm leading-relaxed">
+              {settings.footerDescription || tFooter("description")}
             </p>
           </div>
 
           <div>
-            <h2 className="text-antique-gold mb-4 text-sm font-semibold tracking-[0.14em] uppercase">
+            <h2 className="text-espresso mb-4 text-lg font-semibold">
               {tFooter("navigationHeading")}
             </h2>
-            <ul className="space-y-2 text-sm">
-              {navLinks.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className="text-warm-ivory-muted hover:text-warm-ivory inline-flex min-h-11 items-center transition-colors"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            {renderLinks(navLinks)}
           </div>
 
           <div>
-            <h2 className="text-antique-gold mb-4 text-sm font-semibold tracking-[0.14em] uppercase">
+            <h2 className="text-espresso mb-4 text-lg font-semibold">
               {tFooter("servicesHeading")}
             </h2>
-            <ul className="space-y-2 text-sm">
-              {serviceLinks.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className="text-warm-ivory-muted hover:text-warm-ivory inline-flex min-h-11 items-center transition-colors"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            {renderLinks(serviceLinks)}
           </div>
 
-          <div className="text-warm-ivory-muted space-y-3 text-sm">
-            <h2 className="text-antique-gold mb-4 text-sm font-semibold tracking-[0.14em] uppercase">
+          <div className="text-espresso/80 col-span-full text-sm break-words md:col-span-1">
+            <h2 className="text-espresso mb-4 text-lg font-semibold">
               {tFooter("contactHeading")}
             </h2>
-            <p>{addressText}</p>
-            <p>{phoneText}</p>
-            <p>{emailText}</p>
-            <div className="pt-2">
-              <p className="text-antique-gold mb-1 text-xs font-semibold tracking-wider uppercase">
-                {tFooter("socialHeading")}
-              </p>
-              <p>{instagramText}</p>
-              {settings?.facebook &&
-                !settings.facebook.includes("[PLACEHOLDER") && (
-                  <p>{settings.facebook}</p>
-                )}
-              {settings?.tiktok &&
-                !settings.tiktok.includes("[PLACEHOLDER") && (
-                  <p>{settings.tiktok}</p>
-                )}
-            </div>
+            {settings.address && (
+              <p className="mb-2 leading-relaxed">{settings.address}</p>
+            )}
+            <ul className="space-y-2">
+              {settings.phone && (
+                <li>
+                  <a
+                    href={`tel:${settings.phone.replace(/[^\d+]/g, "")}`}
+                    className={LINK_CLASS}
+                  >
+                    {settings.phone}
+                  </a>
+                </li>
+              )}
+              {settings.email && (
+                <li>
+                  <a href={`mailto:${settings.email}`} className={LINK_CLASS}>
+                    {settings.email}
+                  </a>
+                </li>
+              )}
+              {!hasDirectContact && (
+                <li>
+                  <Link href="/contact" className={LINK_CLASS}>
+                    {tNav("contact")}
+                  </Link>
+                </li>
+              )}
+            </ul>
+            {socialLinks.length > 0 && (
+              <div className="pt-4">
+                <p className="text-espresso mb-1 text-xs font-semibold tracking-wider uppercase">
+                  {tFooter("socialHeading")}
+                </p>
+                <ul className="flex flex-wrap gap-x-5">
+                  {socialLinks.map((social) => (
+                    <li key={social.label}>
+                      <a
+                        href={social.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={LINK_CLASS}
+                      >
+                        {social.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="border-warm-ivory/15 text-warm-ivory-muted mt-12 flex flex-col items-start justify-between gap-4 border-t pt-8 text-xs sm:flex-row sm:items-center">
+        <div className="border-espresso/15 text-espresso/80 mt-12 flex flex-col items-start justify-between gap-4 border-t pt-8 text-xs sm:flex-row sm:items-center">
           <p>{tFooter("copyright", { year })}</p>
-          <div className="flex flex-wrap gap-6">
-            <Link
-              href="/privacy"
-              className="hover:text-warm-ivory inline-flex min-h-11 items-center"
-            >
+          <div className="flex flex-wrap gap-x-6">
+            <Link href="/privacy" className={LINK_CLASS}>
               {tFooter("privacy")}
             </Link>
-            <Link
-              href="/terms"
-              className="hover:text-warm-ivory inline-flex min-h-11 items-center"
-            >
+            <Link href="/terms" className={LINK_CLASS}>
               {tFooter("terms")}
             </Link>
+            {settings.ga4Id && (
+              <CookieSettingsButton
+                label={tFooter("cookieSettings")}
+                className={`${LINK_CLASS} cursor-pointer`}
+              />
+            )}
           </div>
         </div>
       </Container>

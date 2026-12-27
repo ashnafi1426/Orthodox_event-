@@ -13,6 +13,8 @@
 - [SephImage.tsx](file:///c:/Users/Ashu/Desktop/event_project/Orthodox_event-/src/components/ui/SephImage.tsx): wraps `next/image` with AVIF/WebP (`next.config.ts`), Cloudinary `f_auto,q_auto`, responsive `sizes`, `loading="lazy"` on non-LCP images, and Warm Ivory blur placeholders.
 - [SephVideo.tsx](file:///c:/Users/Ashu/Desktop/event_project/Orthodox_event-/src/components/ui/SephVideo.tsx): user-controlled player uses `preload="none"`; hero video falls back to a still `<SephImage>` when `prefers-reduced-motion: reduce`, `navigator.connection.saveData === true`, or `effectiveType` is `2g` / `slow-2g`.
 
+> **Update 2026-12-25**: public pages are rendered for each request. The strict Content Security Policy needs a new nonce each time; pre-built pages had their scripts blocked in production. The cache tags below remain for later use.
+
 ### Fonts & ISR / Caching
 
 - Self-hosted via `next/font/google` (`Cormorant Garamond`, `Inter`, `Noto Serif Ethiopic`, `Noto Sans Ethiopic`) with `display: "swap"` and Latin/Ethiopic subsetting in `src/app/[locale]/layout.tsx`.

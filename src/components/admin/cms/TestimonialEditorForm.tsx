@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
+import { INQUIRY_EVENT_TYPES } from "@/modules/inquiries/event-types";
 import { Textarea } from "@/components/ui/Textarea";
 import { useToast } from "@/components/admin/ToastContext";
 import { LocaleTabs } from "./LocaleTabs";
@@ -51,6 +53,12 @@ export function TestimonialEditorForm({
         router.push("/admin/testimonials");
         router.refresh();
       }
+    } catch {
+      addToast({
+        title:
+          "The testimonial was not saved. Check your connection and try again.",
+        tone: "error",
+      });
     } finally {
       setSaving(false);
     }
@@ -71,11 +79,26 @@ export function TestimonialEditorForm({
 
         <FormField id="testi-event" label="Event Type" required>
           {(props) => (
-            <Input
+            <Select
               {...props}
+              required
               value={values.eventType}
               onChange={(e) => form.setValue("eventType", e.target.value)}
-            />
+            >
+              <option value="">Choose the event</option>
+              {INQUIRY_EVENT_TYPES.map((type) => (
+                <option key={type.value} value={type.value}>
+                  {type.value}
+                </option>
+              ))}
+              {/* Keep a type that was typed by hand before this list existed. */}
+              {initial.eventType &&
+                !INQUIRY_EVENT_TYPES.some(
+                  (type) => type.value === initial.eventType
+                ) && (
+                  <option value={initial.eventType}>{initial.eventType}</option>
+                )}
+            </Select>
           )}
         </FormField>
 
@@ -94,11 +117,15 @@ export function TestimonialEditorForm({
           <Checkbox
             label="Client consent granted for public display"
             checked={values.consentGiven}
-            onChange={(e) => form.setValue("consentGiven", e.target.checked)}
+            onChange={(e) => {
+              form.setValue("consentGiven", e.target.checked);
+              if (!e.target.checked) form.setValue("approved", false);
+            }}
           />
           <Checkbox
             label="Approved for public website"
             checked={values.approved}
+            disabled={!values.consentGiven}
             onChange={(e) => form.setValue("approved", e.target.checked)}
           />
         </div>

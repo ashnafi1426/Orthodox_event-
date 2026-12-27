@@ -1,8 +1,8 @@
 "use server";
 
 import { headers } from "next/headers";
-import { Resend } from "resend";
 import { db } from "@/lib/db";
+import { sendEmail } from "@/lib/email";
 import {
   checkInquiryRateLimit,
   hashClientIp,
@@ -36,18 +36,12 @@ async function notifyStaffOfOrder(order: {
   const adminTo = process.env.CONTACT_EMAIL_TO;
   if (!apiKey || !adminTo) return;
 
-  try {
-    const resend = new Resend(apiKey);
-    const fromEmail =
-      process.env.RESEND_FROM_EMAIL ??
-      "SEPHÉLIA <notifications@sephelia.local>";
-    await resend.emails.send({
-      from: fromEmail,
-      to: adminTo,
-      subject: `[SEPHÉLIA] New Invitation Order — ${order.templateTitle}`,
-      text: `A new digital invitation order (${order.id}) was submitted for template "${order.templateTitle}" (languages: ${order.preferredLocales.join(", ")}).\n\nReview it in /admin/invitations.`,
-    });
-  } catch {
+  const sent = await sendEmail({
+    to: adminTo,
+    subject: `[SEPHÉLIA] New Invitation Order — ${order.templateTitle}`,
+    text: `A new digital invitation order (${order.id}) was submitted for template "${order.templateTitle}" (languages: ${order.preferredLocales.join(", ")}).\n\nReview it in /admin/invitations.`,
+  });
+  if (!sent) {
     // Log without PII so order is never lost
     console.error(
       `Failed to send staff email for invitation order ${order.id}`
@@ -83,7 +77,7 @@ export async function createInvitationOrderAction(
 
   const clientIp = await getClientIp();
   const ipHash = hashClientIp(clientIp);
-  if (!checkInquiryRateLimit(`inv-order:${ipHash}`).allowed) {
+  if (!(await checkInquiryRateLimit(`inv-order:${ipHash}`)).allowed) {
     return { ok: false, messageKey: "rateLimited" };
   }
 

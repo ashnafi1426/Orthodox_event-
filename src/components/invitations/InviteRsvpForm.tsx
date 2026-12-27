@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { AlertCircle, Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { AppLocale } from "@/modules/i18n/routing";
 import { trackEvent } from "@/lib/analytics";
@@ -91,12 +92,15 @@ export function InviteRsvpForm({
     return (
       <div
         role="status"
-        className="border-antique-gold bg-warm-ivory-soft rounded-sm border p-8 text-center"
+        className="border-espresso bg-ivory rounded-sm border p-8 text-center"
       >
-        <h3 className="text-royal-wine text-2xl font-medium">
+        <div className="bg-espresso text-ivory mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full">
+          <Check className="h-5 w-5" aria-hidden="true" />
+        </div>
+        <h3 className="text-espresso text-2xl font-medium">
           {t("rsvpSuccessTitle")}
         </h3>
-        <p className="text-dark-espresso-muted mx-auto mt-2 max-w-md text-sm">
+        <p className="text-espresso/80 mx-auto mt-2 max-w-md text-sm">
           {t("rsvpSuccessBody")}
         </p>
       </div>
@@ -107,23 +111,20 @@ export function InviteRsvpForm({
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="border-antique-gold/60 bg-warm-ivory-soft space-y-5 rounded-sm border p-6 sm:p-8"
+      className="border-espresso/12 bg-ivory space-y-5 rounded-sm border p-6 sm:p-8"
     >
       <div className="text-center">
-        <h2 className="text-royal-wine text-2xl font-medium">
-          {t("rsvpHeading")}
-        </h2>
-        <p className="text-dark-espresso-muted mt-1 text-sm">
-          {t("rsvpSubheading")}
-        </p>
+        <h2 className="text-wine text-2xl font-medium">{t("rsvpHeading")}</h2>
+        <p className="text-espresso/80 mt-1 text-sm">{t("rsvpSubheading")}</p>
       </div>
 
       {errorMsg && (
         <div
           role="alert"
-          className="border-royal-wine bg-royal-wine-tint text-royal-wine rounded-sm border p-4 text-sm"
+          className="border-wine bg-ivory text-wine flex items-start gap-2.5 rounded-sm border p-4 text-sm"
         >
-          {errorMsg}
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{errorMsg}</span>
         </div>
       )}
 
@@ -158,8 +159,8 @@ export function InviteRsvpForm({
       </FormField>
 
       <div>
-        <p className="text-dark-espresso mb-2 text-sm font-medium">
-          {t("attendingLabel")} <span className="text-royal-wine">*</span>
+        <p className="text-espresso mb-2 text-sm font-medium">
+          {t("attendingLabel")} <span className="text-wine">*</span>
         </p>
         <div className="grid grid-cols-3 gap-2">
           {(
@@ -177,10 +178,18 @@ export function InviteRsvpForm({
                 onClick={() => setAttending(val)}
                 aria-pressed={active}
                 className={cn(
-                  "min-h-11 rounded-sm border px-3 py-2 text-xs font-medium transition-colors",
-                  active
-                    ? "border-royal-wine bg-royal-wine text-warm-ivory"
-                    : "border-warm-ivory-border bg-warm-ivory text-dark-espresso hover:border-royal-wine"
+                  "focus-visible:ring-wine min-h-11 cursor-pointer rounded-sm border px-1 py-2 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none sm:px-4",
+                  val === "YES"
+                    ? active
+                      ? "border-wine bg-wine text-ivory ring-wine/40 ring-2 ring-offset-1"
+                      : "border-wine bg-wine text-ivory hover:bg-wine/90"
+                    : val === "NO"
+                      ? active
+                        ? "border-espresso bg-espresso/10 text-espresso font-semibold"
+                        : "border-espresso bg-ivory text-espresso hover:bg-espresso/5"
+                      : active
+                        ? "border-espresso bg-espresso/10 text-espresso font-semibold"
+                        : "border-espresso/55 bg-ivory text-espresso hover:border-espresso"
                 )}
               >
                 {label}

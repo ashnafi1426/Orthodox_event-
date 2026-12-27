@@ -41,6 +41,10 @@ export async function GET(
     url,
   });
 
+  if (!ics) {
+    return NextResponse.json({ error: "No calendar date" }, { status: 404 });
+  }
+
   return new NextResponse(ics, {
     status: 200,
     headers: {

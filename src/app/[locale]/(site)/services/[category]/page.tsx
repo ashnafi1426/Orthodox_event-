@@ -2,7 +2,10 @@ import { notFound } from "next/navigation";
 import { hasLocale } from "next-intl";
 import { routing, type AppLocale } from "@/modules/i18n/routing";
 import { redirect } from "@/modules/i18n/navigation";
-import { getServicesOverview } from "@/modules/services/public-services";
+import {
+  getServicesOverview,
+  LEGACY_CATEGORY_SLUGS,
+} from "@/modules/services/public-services";
 
 export default async function ServiceCategoryRedirectPage({
   params,
@@ -15,17 +18,10 @@ export default async function ServiceCategoryRedirectPage({
     : routing.defaultLocale;
 
   const categories = await getServicesOverview(resolvedLocale);
-  const match = categories.find((c) => c.slug === category);
+  const slug = LEGACY_CATEGORY_SLUGS[category] ?? category;
+  const match = categories.find((c) => c.slug === slug);
   if (!match) {
     notFound();
-  }
-
-  const firstService = match.services[0];
-  if (firstService) {
-    redirect({
-      href: `/services/${match.slug}/${firstService.slug}`,
-      locale: resolvedLocale,
-    });
   }
 
   redirect({

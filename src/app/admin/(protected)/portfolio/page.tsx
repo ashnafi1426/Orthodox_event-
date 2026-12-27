@@ -1,11 +1,21 @@
-import Link from "next/link";
+import { CheckCircle2, FolderKanban, ShieldCheck } from "lucide-react";
 import { db } from "@/lib/db";
-import { requireAdminPage } from "@/modules/auth/guard";
+import { hasDbPermission, requireAdminPage } from "@/modules/auth/guard";
 import { parseListQuery } from "@/modules/content/pagination";
 import { deletePortfolioProjectAction } from "@/modules/portfolio/actions";
-import { buttonClasses } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
+import {
+  PROJECT_SORT_OPTIONS,
+  parseProjectListFilters,
+} from "@/modules/portfolio/admin-list";
+import {
+  PORTFOLIO_CATEGORIES,
+  PORTFOLIO_CATEGORY_LABELS,
+} from "@/modules/portfolio/categories";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
+import {
+  RoleDashboardHeaderCard,
+  RoleKpiCard,
+} from "@/components/admin/DashboardRolePrimitives";
 import { AdminDataTable } from "@/components/admin/cms/AdminDataTable";
 
 export default async function AdminPortfolioPage({
@@ -13,16 +23,19 @@ export default async function AdminPortfolioPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { authorized } = await requireAdminPage("read", "portfolio");
+  const { authorized, user } = await requireAdminPage("read", "portfolio");
   if (!authorized) return <ForbiddenView />;
 
-  const query = parseListQuery(await searchParams, [
-    "slug",
-    "status",
-    "updatedAt",
+  const params = await searchParams;
+  const query = parseListQuery(params, []);
+  const list = parseProjectListFilters(params);
+  const [canCreate, canDelete] = await Promise.all([
+    hasDbPermission(user, "portfolio", "create"),
+    hasDbPermission(user, "portfolio", "delete"),
   ]);
   const where = {
     deletedAt: null,
+    ...list.where,
     ...(query.status !== "ALL" &&
     (query.status === "DRAFT" || query.status === "PUBLISHED")
       ? { status: query.status as "DRAFT" | "PUBLISHED" }
@@ -43,22 +56,45 @@ export default async function AdminPortfolioPage({
       : {}),
   };
 
-  const [total, items] = await Promise.all([
-    db.portfolioProject.count({ where }),
-    db.portfolioProject.findMany({
-      where,
-      orderBy: { [query.sort]: query.dir },
-      skip: (query.page - 1) * query.pageSize,
-      take: query.pageSize,
-      include: { translations: true },
-    }),
-  ]);
+  const [total, items, publishedCount, pendingPermCount, totalProjects] =
+    await Promise.all([
+      db.portfolioProject.count({ where }),
+      db.portfolioProject.findMany({
+        where,
+        orderBy: list.orderBy,
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+        include: {
+          translations: true,
+          _count: {
+            select: { media: { where: { media: { deletedAt: null } } } },
+          },
+        },
+      }),
+      db.portfolioProject.count({
+        where: { deletedAt: null, status: "PUBLISHED" },
+      }),
+      db.portfolioProject.count({
+        where: { deletedAt: null, clientPermissionGranted: false },
+      }),
+      db.portfolioProject.count({ where: { deletedAt: null } }),
+    ]);
 
   const rows = items.map((p) => ({
     id: p.id,
     cells: {
       title: p.translations.find((t) => t.locale === "en")?.title ?? p.slug,
-      category: p.category,
+      category: PORTFOLIO_CATEGORY_LABELS[p.category],
+      date: p.eventDate
+        ? p.eventDate.toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            timeZone: "UTC",
+          })
+        : "—",
+      location: p.location || "—",
+      media: String(p._count.media),
       permission: {
         badge: p.clientPermissionGranted ? "Granted" : "Missing",
         variant: p.clientPermissionGranted
@@ -72,34 +108,53 @@ export default async function AdminPortfolioPage({
       },
     },
     editHref: `/admin/portfolio/${p.id}`,
-    previewHref: `/en/portfolio/${p.slug}`,
+    // Drafts have no public page yet.
+    previewHref:
+      p.status === "PUBLISHED" && p.clientPermissionGranted
+        ? `/en/portfolio/${p.slug}`
+        : null,
+    canDelete,
   }));
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-dark-espresso font-serif text-3xl font-medium sm:text-4xl">
-            Portfolio
-          </h1>
-          <p className="text-dark-espresso-muted mt-1 text-sm">
-            Manage portfolio projects. Publishing requires verified client
-            permission.
-          </p>
-        </div>
-        <Link
-          href="/admin/portfolio/new"
-          className={buttonClasses({
-            variant: "primary",
-            className: "rounded-lg",
-          })}
-        >
-          New Project
-        </Link>
+      <RoleDashboardHeaderCard
+        title="Portfolio Management"
+        roleBadge="Portfolio Mgr"
+        subtitle="Manage portfolio projects and verify written client permission before publishing."
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <RoleKpiCard
+          label="Total Projects"
+          value={totalProjects}
+          hint="All portfolio items"
+          href="/admin/portfolio"
+          accent="indigo"
+          icon={FolderKanban}
+        />
+        <RoleKpiCard
+          label="Published"
+          value={publishedCount}
+          hint="Live on public site"
+          href="/admin/portfolio?status=PUBLISHED"
+          accent="emerald"
+          icon={CheckCircle2}
+        />
+        <RoleKpiCard
+          label="Pending Permission"
+          value={pendingPermCount}
+          hint="Awaiting client release"
+          href="/admin/portfolio?permission=pending"
+          accent="wine"
+          icon={ShieldCheck}
+        />
       </div>
 
       <AdminDataTable
         basePath="/admin/portfolio"
+        createHref="/admin/portfolio/new"
+        createLabel={canCreate ? "New Project" : undefined}
         rows={rows}
         total={total}
         page={query.page}
@@ -111,9 +166,42 @@ export default async function AdminPortfolioPage({
           { value: "DRAFT", label: "Draft" },
           { value: "PUBLISHED", label: "Published" },
         ]}
+        filters={[
+          {
+            key: "category",
+            label: "Category",
+            value: list.category,
+            options: [
+              { value: "ALL", label: "All Categories" },
+              ...PORTFOLIO_CATEGORIES.map((value) => ({
+                value,
+                label: PORTFOLIO_CATEGORY_LABELS[value],
+              })),
+            ],
+          },
+          {
+            key: "permission",
+            label: "Client Permission",
+            value: list.permission,
+            options: [
+              { value: "ALL", label: "All" },
+              { value: "granted", label: "Granted" },
+              { value: "pending", label: "Pending" },
+            ],
+          },
+          {
+            key: "sort",
+            label: "Sort by",
+            value: list.sort,
+            options: PROJECT_SORT_OPTIONS,
+          },
+        ]}
         columns={[
           { key: "title", label: "Project" },
           { key: "category", label: "Category" },
+          { key: "date", label: "Event Date" },
+          { key: "location", label: "Location" },
+          { key: "media", label: "Files" },
           { key: "permission", label: "Permission" },
           { key: "status", label: "Status" },
         ]}
@@ -121,8 +209,16 @@ export default async function AdminPortfolioPage({
           "use server";
           await deletePortfolioProjectAction(id);
         }}
-        emptyTitle="No portfolio projects yet"
-        emptyDescription="Create a project and link gallery images."
+        emptyTitle={
+          totalProjects > 0
+            ? "No projects match these filters"
+            : "No portfolio projects yet"
+        }
+        emptyDescription={
+          totalProjects > 0
+            ? "Change or reset the filters above."
+            : "Create a project and add its photos and videos."
+        }
       />
     </div>
   );

@@ -7,6 +7,7 @@ import {
 } from "../src/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
+import { syncWebsiteContent } from "./content/sync";
 import {
   ROLE_DEFINITIONS,
   ROLE_MATRIX,
@@ -21,114 +22,6 @@ function loadEnvFiles() {
     process.loadEnvFile(".env");
   }
 }
-
-const SERVICE_CATEGORIES: Array<{
-  slug: string;
-  order: number;
-  translations: Record<LocaleCode, { title: string; description: string }>;
-}> = [
-  {
-    slug: "orthodox-weddings",
-    order: 1,
-    translations: {
-      en: {
-        title: "Orthodox Weddings",
-        description:
-          "Full-service planning for Teklil ceremonies, Melsi gatherings, and wedding receptions.",
-      },
-      am: {
-        title: "የኦርቶዶክስ ሠርጎች",
-        description: "ለተክሊል ሥርዓት፣ ለመልስ እና ለሠርግ ግብዣ የተሟላ የዝግጅት አገልግሎት።",
-      },
-      om: {
-        title: "Cidha Ortodoksii",
-        description:
-          "Qophii guutuu sirna Tekliil, Melsii fi affeerraa cidhaatiif.",
-      },
-    },
-  },
-  {
-    slug: "baptism-christening",
-    order: 2,
-    translations: {
-      en: {
-        title: "Baptism & Christening Celebrations",
-        description:
-          "Thoughtful coordination for 40-day and 80-day christenings and family hospitality.",
-      },
-      am: {
-        title: "ጥምቀት እና የልጅ ክርስትና በዓላት",
-        description: "ለ40 እና ለ80 ቀን የክርስትና በዓላት እና የቤተሰብ እንግዳ ተቀባይነት አስተባባሪነት።",
-      },
-      om: {
-        title: "Cuuphaa fi Ayyaana Kiristinnaa",
-        description:
-          "Qindeessaa ayyaana kiristinnaa guyyaa 40 fi 80 fi keessummeessa maatii.",
-      },
-    },
-  },
-  {
-    slug: "religious-family-celebrations",
-    order: 3,
-    translations: {
-      en: {
-        title: "Religious & Family Celebrations",
-        description:
-          "Dignified planning for Mahiber, Senbete, milestone anniversaries, and memorial Tezkar gatherings.",
-      },
-      am: {
-        title: "ሃይማኖታዊ እና የቤተሰብ በዓላት",
-        description: "ለማኅበር፣ ሰንበቴ፣ የቤተሰብ በዓላት እና የመታሰቢያ ተዝካር ዝግጅቶች።",
-      },
-      om: {
-        title: "Ayyaanota Amantii fi Maatii",
-        description:
-          "Qophii kabajamaa Mahiber, Senbete, ayyaanota maatii fi Tezkaaraatiif.",
-      },
-    },
-  },
-  {
-    slug: "church-community-events",
-    order: 4,
-    translations: {
-      en: {
-        title: "Church & Community Events",
-        description:
-          "Structured logistics and protocol support for parish feasts, fellowships, and community gatherings.",
-      },
-      am: {
-        title: "የቤተክርስቲያን እና የማኅበረሰብ ዝግጅቶች",
-        description:
-          "ለአጥቢያ በዓላት እና ለማኅበረሰብ ስብሰባዎች የተደራጀ የሎጂስቲክስ እና የፕሮቶኮል ድጋፍ።",
-      },
-      om: {
-        title: "Qophiiwwan Mana Kiristaanaa fi Hawaasaa",
-        description:
-          "Deeggarsa qindoominaa ayyaanota mana kiristaanaa fi walga'ii hawaasaatiif.",
-      },
-    },
-  },
-  {
-    slug: "diaspora-destination-coordination",
-    order: 5,
-    translations: {
-      en: {
-        title: "Diaspora & Destination Coordination",
-        description:
-          "Seamless cross-border planning for Ethiopian Orthodox families celebrating in Ethiopia or abroad.",
-      },
-      am: {
-        title: "የዲያስፖራ እና የመድረሻ ዝግጅት አስተባባሪነት",
-        description: "በኢትዮጵያ ወይም በውጭ ለሚያከብሩ ቤተሰቦች የተቀናጀ የርቀት እቅድ እና አስተባባሪነት።",
-      },
-      om: {
-        title: "Qindeessaa Qophii Diyaaspooraa",
-        description:
-          "Maatiiwwan Itoophiyaa keessaa fi biyya alaatti kabajaniif qophii qindaa'aa.",
-      },
-    },
-  },
-];
 
 const INVITATION_CATEGORIES: Array<{
   slug: string;
@@ -319,8 +212,8 @@ const DEFAULT_SITE_SETTINGS: Array<{ key: string; value: object }> = [
 ];
 
 /**
- * Idempotently seeds the database with initial SUPER_ADMIN, 5 service categories,
- * 8 invitation categories, and default SiteSetting placeholders.
+ * Idempotently seeds the first admin users, roles, website content and settings.
+ * Texts that staff have edited are never overwritten.
  */
 export async function seedDatabase(prisma: PrismaClient) {
   const adminEmail =
@@ -444,37 +337,10 @@ export async function seedDatabase(prisma: PrismaClient) {
     });
   }
 
-  for (const cat of SERVICE_CATEGORIES) {
-    const category = await prisma.serviceCategory.upsert({
-      where: { slug: cat.slug },
-      update: { order: cat.order },
-      create: { slug: cat.slug, order: cat.order },
-    });
-
-    for (const locale of ["en", "am", "om"] as const) {
-      const t = cat.translations[locale];
-      await prisma.serviceCategoryTranslation.upsert({
-        where: {
-          categoryId_locale: {
-            categoryId: category.id,
-            locale,
-          },
-        },
-        update: { title: t.title, description: t.description },
-        create: {
-          categoryId: category.id,
-          locale,
-          title: t.title,
-          description: t.description,
-        },
-      });
-    }
-  }
-
   for (const cat of INVITATION_CATEGORIES) {
     const category = await prisma.invitationCategory.upsert({
       where: { slug: cat.slug },
-      update: { order: cat.order },
+      update: {},
       create: { slug: cat.slug, order: cat.order },
     });
 
@@ -487,7 +353,7 @@ export async function seedDatabase(prisma: PrismaClient) {
             locale,
           },
         },
-        update: { title: t.title, description: t.description },
+        update: {},
         create: {
           categoryId: category.id,
           locale,
@@ -684,13 +550,7 @@ export async function seedDatabase(prisma: PrismaClient) {
 
     const template = await prisma.invitationTemplate.upsert({
       where: { slug: tpl.slug },
-      update: {
-        categoryId: cat.id,
-        order: tpl.order,
-        styleTags: tpl.styleTags,
-        layoutConfig: tpl.layoutConfig,
-        supportedLocales: ["en", "am", "om"],
-      },
+      update: {},
       create: {
         categoryId: cat.id,
         slug: tpl.slug,
@@ -711,7 +571,7 @@ export async function seedDatabase(prisma: PrismaClient) {
             locale: loc,
           },
         },
-        update: { title: tr.title, description: tr.description },
+        update: {},
         create: {
           templateId: template.id,
           locale: loc,
@@ -763,315 +623,8 @@ export async function seedDatabase(prisma: PrismaClient) {
     });
   }
 
-  // Seed default Service detail records for the 5 categories
-  const serviceDetails: Array<{
-    categorySlug: string;
-    slug: string;
-    order: number;
-    title: string;
-    summary: string;
-    inclusions: string[];
-  }> = [
-    {
-      categorySlug: "orthodox-weddings",
-      slug: "full-orthodox-wedding-planning",
-      order: 1,
-      title: "Full Orthodox Wedding Planning (Teklil & Melsi)",
-      summary:
-        "End-to-end coordination of church liturgy timing, bridal procession, Melsi hospitality, and reception design.",
-      inclusions: [
-        "Church ceremony & priest coordination",
-        "Teklil & Melsi timeline management",
-        "Vendor curation & contract oversight",
-        "Guest hospitality & seating direction",
-      ],
-    },
-    {
-      categorySlug: "baptism-christening",
-      slug: "baptism-christening-coordination",
-      order: 2,
-      title: "Baptism & Christening Celebration Coordination",
-      summary:
-        "Thoughtful planning for 40-day and 80-day christenings honoring Orthodox traditions and family warmth.",
-      inclusions: [
-        "Parish scheduling & godparent briefing",
-        "Post-liturgy family reception setup",
-        "Traditional catering & table styling",
-      ],
-    },
-    {
-      categorySlug: "religious-family-celebrations",
-      slug: "religious-family-celebrations-planning",
-      order: 3,
-      title: "Religious & Family Celebration Planning",
-      summary:
-        "Respectful, calm execution for Mahiber, Senbete, milestone anniversaries, and memorial Tezkar gatherings.",
-      inclusions: [
-        "Liturgical & hospitality protocol",
-        "Venue & catering coordination",
-        "On-site family support",
-      ],
-    },
-    {
-      categorySlug: "church-community-events",
-      slug: "church-community-event-management",
-      order: 4,
-      title: "Church & Community Event Management",
-      summary:
-        "Structured logistics for parish feasts, fellowships, and community gatherings.",
-      inclusions: [
-        "Guest flow & volunteer coordination",
-        "Audio, seating & hospitality logistics",
-        "Schedule & protocol management",
-      ],
-    },
-    {
-      categorySlug: "diaspora-destination-coordination",
-      slug: "diaspora-destination-event-coordination",
-      order: 5,
-      title: "Diaspora & Destination Coordination",
-      summary:
-        "Remote-friendly planning for families abroad hosting celebrations in Ethiopia or internationally.",
-      inclusions: [
-        "Virtual planning milestones across time zones",
-        "Trusted local vendor management",
-        "Travel & guest arrival coordination",
-      ],
-    },
-  ];
-
-  for (const svc of serviceDetails) {
-    const cat = await prisma.serviceCategory.findUnique({
-      where: { slug: svc.categorySlug },
-    });
-    if (!cat) continue;
-
-    const service = await prisma.service.upsert({
-      where: { slug: svc.slug },
-      update: { categoryId: cat.id, order: svc.order, isFeatured: true },
-      create: {
-        categoryId: cat.id,
-        slug: svc.slug,
-        order: svc.order,
-        isFeatured: true,
-        status: "PUBLISHED",
-      },
-    });
-
-    await prisma.serviceTranslation.upsert({
-      where: { serviceId_locale: { serviceId: service.id, locale: "en" } },
-      update: {},
-      create: {
-        serviceId: service.id,
-        locale: "en",
-        title: svc.title,
-        summary: svc.summary,
-        description: `<p>${svc.summary}</p>`,
-        inclusions: svc.inclusions,
-        processSteps: [
-          {
-            title: "Initial Consultation",
-            description:
-              "Align on celebration dates, parish traditions, and scope.",
-          },
-          {
-            title: "Design & Vendor Alignment",
-            description: "Confirm venues, vendors, and family schedule.",
-          },
-          {
-            title: "Celebration Execution",
-            description: "Calm on-site coordination from liturgy to reception.",
-          },
-        ],
-        faqs: [
-          {
-            question: "How early should we reach out?",
-            answer:
-              "We recommend inquiring as soon as your preferred celebration dates are under consideration.",
-          },
-        ],
-        inquiryLabel: "Request a Consultation",
-      },
-    });
-  }
-
-  // Seed default Pages
-  const defaultPages = [
-    { key: "home", slug: "home", title: "Home" },
-    { key: "about", slug: "about", title: "About Us" },
-    { key: "weddings", slug: "weddings", title: "Weddings" },
-    {
-      key: "orthodox-celebrations",
-      slug: "orthodox-celebrations",
-      title: "Orthodox Celebrations",
-    },
-    { key: "resources", slug: "resources", title: "Resources" },
-    { key: "contact", slug: "contact", title: "Contact Us" },
-    { key: "privacy", slug: "privacy", title: "Privacy Policy" },
-    { key: "terms", slug: "terms", title: "Terms of Service" },
-  ];
-
-  for (const p of defaultPages) {
-    const page = await prisma.page.upsert({
-      where: { key: p.key },
-      update: {},
-      create: { key: p.key, slug: p.slug, status: "PUBLISHED" },
-    });
-    await prisma.pageTranslation.upsert({
-      where: { pageId_locale: { pageId: page.id, locale: "en" } },
-      update: {},
-      create: {
-        pageId: page.id,
-        locale: "en",
-        title: p.title,
-        body: { html: `<p>[PLACEHOLDER – replace ${p.title} content]</p>` },
-      },
-    });
-  }
-
-  // Seed default Blog Categories
-  const blogCategories = [
-    { slug: "planning-guides", order: 1, title: "Planning Guides" },
-    { slug: "orthodox-traditions", order: 2, title: "Orthodox Traditions" },
-  ];
-
-  for (const bc of blogCategories) {
-    const cat = await prisma.blogCategory.upsert({
-      where: { slug: bc.slug },
-      update: { order: bc.order },
-      create: { slug: bc.slug, order: bc.order },
-    });
-    await prisma.blogCategoryTranslation.upsert({
-      where: { categoryId_locale: { categoryId: cat.id, locale: "en" } },
-      update: {},
-      create: { categoryId: cat.id, locale: "en", title: bc.title },
-    });
-  }
-
-  // Seed the 8 Resources items (draft/placeholder bodies)
-  const planningCat = await prisma.blogCategory.findUnique({
-    where: { slug: "planning-guides" },
-  });
-  const traditionsCat = await prisma.blogCategory.findUnique({
-    where: { slug: "orthodox-traditions" },
-  });
-
-  if (planningCat && traditionsCat) {
-    const resources: Array<{
-      slug: string;
-      kind: "ARTICLE" | "GUIDE" | "CHECKLIST" | "FAQ";
-      categoryId: string;
-      title: string;
-      excerpt: string;
-      bodyHtml: string;
-    }> = [
-      {
-        slug: "orthodox-wedding-planning-guide",
-        kind: "GUIDE",
-        categoryId: planningCat.id,
-        title: "Orthodox Wedding Planning Guide",
-        excerpt:
-          "[PLACEHOLDER – replace with Orthodox wedding planning guide summary]",
-        bodyHtml:
-          "<h2>Overview</h2><p>[PLACEHOLDER – replace with step-by-step Orthodox wedding planning guidance.]</p><h2>Church Coordination</h2><p>[PLACEHOLDER – replace with clergy and parish scheduling notes.]</p>",
-      },
-      {
-        slug: "wedding-preparation-checklist",
-        kind: "CHECKLIST",
-        categoryId: planningCat.id,
-        title: "Wedding Preparation Checklist",
-        excerpt:
-          "[PLACEHOLDER – replace with printable wedding preparation checklist summary]",
-        bodyHtml:
-          "<h2>12–6 Months Before</h2><ul><li>[PLACEHOLDER – Parish date & clergy consultation]</li><li>[PLACEHOLDER – Reception venue & catering]</li></ul><h2>3–1 Months Before</h2><ul><li>[PLACEHOLDER – Guest list & digital invitations]</li><li>[PLACEHOLDER – Rehearsal & ceremony programme]</li></ul>",
-      },
-      {
-        slug: "ethiopian-orthodox-wedding-traditions",
-        kind: "ARTICLE",
-        categoryId: traditionsCat.id,
-        title: "Ethiopian Orthodox Wedding Traditions",
-        excerpt:
-          "[PLACEHOLDER – Client and clergy review required: introduction to Ethiopian Orthodox wedding traditions]",
-        bodyHtml:
-          "<h2>Sacred Heritage</h2><p>[PLACEHOLDER – Client and clergy review required before launch.]</p>",
-      },
-      {
-        slug: "wedding-programme-and-timeline",
-        kind: "GUIDE",
-        categoryId: planningCat.id,
-        title: "Wedding Programme and Timeline",
-        excerpt:
-          "[PLACEHOLDER – replace with Teklil & Melsi timeline overview]",
-        bodyHtml:
-          "<h2>Morning & Church Liturgy</h2><p>[PLACEHOLDER – replace with ceremony timing structure.]</p><h2>Reception & Melsi</h2><p>[PLACEHOLDER – replace with reception flow.]</p>",
-      },
-      {
-        slug: "baptism-planning-guide",
-        kind: "GUIDE",
-        categoryId: planningCat.id,
-        title: "Baptism Planning Guide",
-        excerpt:
-          "[PLACEHOLDER – replace with 40-day and 80-day baptism planning summary]",
-        bodyHtml:
-          "<h2>Preparation</h2><p>[PLACEHOLDER – replace with baptism and christening planning notes.]</p>",
-      },
-      {
-        slug: "event-planning-tips",
-        kind: "ARTICLE",
-        categoryId: planningCat.id,
-        title: "Event Planning Tips",
-        excerpt:
-          "[PLACEHOLDER – replace with practical event planning tips for families]",
-        bodyHtml:
-          "<h2>Guest Hospitality</h2><p>[PLACEHOLDER – replace with hospitality and logistics tips.]</p>",
-      },
-      {
-        slug: "frequently-asked-questions",
-        kind: "FAQ",
-        categoryId: planningCat.id,
-        title: "Frequently Asked Questions",
-        excerpt:
-          "[PLACEHOLDER – replace with common questions about SEPHÉLIA planning services]",
-        bodyHtml:
-          "<h2>How far in advance should we book?</h2><p>[PLACEHOLDER – replace with official booking timeline guidance.]</p><h2>Do you work with diaspora families?</h2><p>[PLACEHOLDER – replace with diaspora coordination details.]</p>",
-      },
-      {
-        slug: "cultural-and-religious-event-information",
-        kind: "ARTICLE",
-        categoryId: traditionsCat.id,
-        title: "Cultural and Religious Event Information",
-        excerpt:
-          "[PLACEHOLDER – Client and clergy review required: cultural and religious gathering guidance]",
-        bodyHtml:
-          "<h2>Faith-Centered Gatherings</h2><p>[PLACEHOLDER – Client and clergy review required before launch.]</p>",
-      },
-    ];
-
-    for (const r of resources) {
-      const post = await prisma.blogPost.upsert({
-        where: { slug: r.slug },
-        update: { kind: r.kind, categoryId: r.categoryId },
-        create: {
-          slug: r.slug,
-          kind: r.kind,
-          categoryId: r.categoryId,
-          status: "PUBLISHED",
-          publishedAt: new Date(),
-        },
-      });
-      await prisma.blogPostTranslation.upsert({
-        where: { postId_locale: { postId: post.id, locale: "en" } },
-        update: {},
-        create: {
-          postId: post.id,
-          locale: "en",
-          title: r.title,
-          excerpt: r.excerpt,
-          body: { html: r.bodyHtml },
-        },
-      });
-    }
-  }
+  // Services, pages, resources and the remaining invitation designs
+  await syncWebsiteContent(prisma);
 }
 
 async function main() {

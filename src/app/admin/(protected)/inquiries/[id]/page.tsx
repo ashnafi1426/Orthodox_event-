@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { requireAdminPage } from "@/modules/auth/guard";
+import { isEmailConfigured } from "@/lib/email";
+import {
+  hasDbPermission,
+  listStaffWhoCan,
+  requireAdminPage,
+} from "@/modules/auth/guard";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
 import { InquiryDetailManager } from "@/components/admin/InquiryDetailManager";
 
@@ -10,15 +15,16 @@ export default async function AdminInquiryDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { authorized } = await requireAdminPage("read", "inquiries");
+  const { authorized, user } = await requireAdminPage("read", "inquiries");
   if (!authorized) return <ForbiddenView />;
 
   const { id } = await params;
 
-  const [inquiry, staff] = await Promise.all([
+  const [inquiry, staff, canUpdate, canAssign] = await Promise.all([
     db.inquiry.findUnique({
       where: { id },
       include: {
+        assignedTo: { select: { name: true } },
         notes: {
           orderBy: { createdAt: "desc" },
           include: { author: { select: { name: true } } },
@@ -29,11 +35,9 @@ export default async function AdminInquiryDetailPage({
         },
       },
     }),
-    db.adminUser.findMany({
-      where: { isActive: true },
-      select: { id: true, name: true, role: true },
-      orderBy: { name: "asc" },
-    }),
+    listStaffWhoCan("inquiries", "read"),
+    hasDbPermission(user, "inquiries", "update"),
+    hasDbPermission(user, "inquiries", "assign"),
   ]);
 
   if (!inquiry || inquiry.deletedAt) {
@@ -43,12 +47,10 @@ export default async function AdminInquiryDetailPage({
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-dark-espresso text-3xl font-medium">
-          Inquiry Details
-        </h1>
+        <h1 className="text-espresso text-3xl font-medium">Inquiry Details</h1>
         <Link
           href="/admin/inquiries"
-          className="text-royal-wine text-sm font-medium hover:underline"
+          className="text-wine text-sm font-medium hover:underline"
         >
           ← Back to Inquiries
         </Link>
@@ -56,6 +58,9 @@ export default async function AdminInquiryDetailPage({
 
       <InquiryDetailManager
         staff={staff}
+        canUpdate={canUpdate}
+        canAssign={canAssign}
+        emailReady={isEmailConfigured()}
         inquiry={{
           id: inquiry.id,
           type: inquiry.type,
@@ -76,6 +81,7 @@ export default async function AdminInquiryDetailPage({
           message: inquiry.message,
           locale: inquiry.locale,
           assignedToId: inquiry.assignedToId,
+          assignedToName: inquiry.assignedTo?.name ?? null,
           createdAt: inquiry.createdAt.toISOString(),
           notes: inquiry.notes.map((n) => ({
             id: n.id,

@@ -7,11 +7,16 @@ import { routing, type AppLocale } from "@/modules/i18n/routing";
 import { Link } from "@/modules/i18n/navigation";
 import { getPublicResourcesList } from "@/modules/content/public-resources";
 import { getSiteImages } from "@/modules/content/site-images";
-import { buildLocalizedMetadata } from "@/modules/seo/metadata";
+import {
+  buildCmsPageMetadata,
+  getCmsPage,
+} from "@/modules/content/public-pages";
 import { buildBreadcrumbListJsonLd } from "@/modules/seo/jsonld";
+import { PageHero } from "@/components/sections/PageHero";
 import { Accordion } from "@/components/ui/Accordion";
 import { Badge } from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
+import { CmsCopy } from "@/components/ui/CmsCopy";
 import { Container } from "@/components/ui/Container";
 import { SephImage } from "@/components/ui/SephImage";
 import { cn } from "@/lib/cn";
@@ -32,7 +37,8 @@ export async function generateMetadata({
     namespace: "resources",
   });
 
-  return buildLocalizedMetadata({
+  return buildCmsPageMetadata({
+    key: "resources",
     locale: resolvedLocale,
     pathname: "/resources",
     title: `${t("title")} | SEPHÉLIA Orthodox Events`,
@@ -57,13 +63,16 @@ export default async function ResourcesHubPage({
   const activeKind =
     requestedKind && KINDS.includes(requestedKind) ? requestedKind : null;
 
-  const [tCommon, tNav, tRes, items, siteImages] = await Promise.all([
-    getTranslations({ locale: resolvedLocale, namespace: "common" }),
-    getTranslations({ locale: resolvedLocale, namespace: "nav" }),
-    getTranslations({ locale: resolvedLocale, namespace: "resources" }),
-    getPublicResourcesList(resolvedLocale, activeKind),
-    getSiteImages(),
-  ]);
+  const [tCommon, tNav, tRes, tInv, items, siteImages, cmsPage] =
+    await Promise.all([
+      getTranslations({ locale: resolvedLocale, namespace: "common" }),
+      getTranslations({ locale: resolvedLocale, namespace: "nav" }),
+      getTranslations({ locale: resolvedLocale, namespace: "resources" }),
+      getTranslations({ locale: resolvedLocale, namespace: "invitations" }),
+      getPublicResourcesList(resolvedLocale, activeKind),
+      getSiteImages(),
+      getCmsPage("resources", resolvedLocale),
+    ]);
 
   const fallbackCoverImages = [
     siteImages.homeIntroDetail,
@@ -87,97 +96,89 @@ export default async function ResourcesHubPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
 
-      {/* 1. Dark Espresso Hero + Invitation Preview */}
-      <section className="bg-dark-espresso text-warm-ivory py-14 lg:py-20">
-        <Container>
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
-            <div className="space-y-5 lg:col-span-6">
-              <p className="text-antique-gold text-xs font-semibold tracking-[0.22em] uppercase">
-                {tRes("eyebrow")}
-              </p>
-              <h1 className="text-warm-ivory font-serif text-4xl leading-[1.12] font-medium tracking-tight sm:text-5xl">
-                {tRes("title")}
-              </h1>
-              <p className="text-warm-ivory-muted max-w-xl text-base leading-relaxed sm:text-lg">
-                {tRes("intro")}
-              </p>
-              <div className="flex flex-wrap gap-3 pt-2">
-                <Link
-                  href="/invitations"
-                  className={buttonClasses({ variant: "primary", size: "lg" })}
-                >
-                  {tNav("invitations")}
-                </Link>
-                <a
-                  href="#guides"
-                  className="border-warm-ivory/45 text-warm-ivory hover:bg-warm-ivory/10 inline-flex min-h-11 items-center justify-center rounded-md border px-6 py-3 text-sm font-medium transition-colors"
-                >
-                  {tNav("resources")}
-                </a>
-              </div>
-            </div>
-
-            <div className="lg:col-span-6">
-              <div className="border-warm-ivory-border/20 bg-warm-ivory-muted/95 rounded-2xl border p-6 sm:p-8">
-                <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-3">
-                  <div className="border-antique-gold/40 bg-warm-ivory flex aspect-[3/4] flex-col justify-between rounded-xl border p-4 text-center shadow-sm sm:-rotate-2">
-                    <span className="text-royal-wine text-[10px] font-semibold tracking-[0.16em] uppercase">
-                      Guide
-                    </span>
-                    <div className="space-y-1">
-                      <p className="text-dark-espresso font-serif text-base font-medium">
-                        Wedding Checklist
-                      </p>
-                      <p className="text-dark-espresso-muted text-[11px]">
-                        Teklil &amp; Melse
-                      </p>
-                    </div>
-                    <span className="bg-antique-gold/60 mx-auto h-px w-8" />
-                  </div>
-
-                  <div className="border-dark-espresso bg-warm-ivory mx-auto w-full max-w-[210px] rounded-[22px] border-4 p-4 text-center shadow-lg">
-                    <div className="bg-dark-espresso/20 mx-auto mb-2.5 h-1 w-10 rounded-full" />
-                    <p className="text-royal-wine text-[9px] font-semibold tracking-[0.18em] uppercase">
-                      SEPHÉLIA
-                    </p>
-                    <p className="text-dark-espresso mt-2 font-serif text-lg leading-tight font-medium">
-                      [Couple Names]
-                    </p>
-                    <p className="text-dark-espresso-muted mt-1.5 text-[11px]">
-                      EN · አማርኛ · Oromoo
-                    </p>
-                    <div className="bg-royal-wine text-warm-ivory mt-3 inline-block rounded-md px-4 py-1.5 text-[11px] font-medium">
-                      RSVP Now
-                    </div>
-                  </div>
-
-                  <div className="border-antique-gold/30 bg-royal-wine text-warm-ivory flex aspect-[3/4] flex-col justify-between rounded-xl border p-4 text-center shadow-sm sm:rotate-2">
-                    <span className="text-warm-ivory/90 text-[10px] font-semibold tracking-[0.16em] uppercase">
-                      Invitation
-                    </span>
-                    <div className="space-y-1">
-                      <p className="text-warm-ivory font-serif text-base font-medium">
-                        የሰርግ ጥሪ
-                      </p>
-                      <p className="text-warm-ivory/85 text-[11px]">
-                        Ge&apos;ez Ready
-                      </p>
-                    </div>
-                    <span className="bg-antique-gold/60 mx-auto h-px w-8" />
-                  </div>
+      {/* 1. Photo banner */}
+      <PageHero
+        eyebrow={tRes("eyebrow")}
+        title={tRes("title")}
+        intro={tRes("intro")}
+        imageSrc={cmsPage?.heroImage || siteImages.homeIntroDetail}
+        imageAlt={""}
+        media={
+          <div className="glass-panel p-6 sm:p-8">
+            <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-3">
+              <div className="border-antique-gold/40 bg-warm-ivory hidden aspect-[3/4] flex-col justify-between rounded-xl border p-4 text-center shadow-sm sm:flex sm:-rotate-2">
+                <span className="text-royal-wine text-xs font-semibold tracking-[0.16em] uppercase">
+                  {tRes("cardGuide")}
+                </span>
+                <div className="space-y-1">
+                  <p className="text-dark-espresso font-serif text-base font-medium">
+                    {tRes("cardChecklist")}
+                  </p>
+                  <p className="text-dark-espresso-muted text-xs">
+                    {tRes("cardChecklistNote")}
+                  </p>
                 </div>
+                <span className="bg-antique-gold/60 mx-auto h-px w-8" />
+              </div>
+
+              <div className="border-dark-espresso bg-warm-ivory mx-auto w-full max-w-[210px] rounded-[22px] border-4 p-4 text-center shadow-lg">
+                <div className="bg-dark-espresso/20 mx-auto mb-2.5 h-1 w-10 rounded-full" />
+                <p className="text-royal-wine text-xs font-semibold tracking-[0.18em] uppercase">
+                  SEPHÉLIA
+                </p>
+                <p className="text-dark-espresso mt-2 font-serif text-lg leading-tight font-medium">
+                  {tInv("sampleNames")}
+                </p>
+                <p className="text-dark-espresso-muted mt-1.5 text-xs">
+                  EN · አማርኛ · Oromoo
+                </p>
+                <div className="bg-royal-wine text-warm-ivory mt-3 inline-block rounded-md px-4 py-1.5 text-xs font-medium">
+                  {tInv("sampleRsvp")}
+                </div>
+              </div>
+
+              <div className="border-antique-gold/30 bg-royal-wine text-warm-ivory hidden aspect-[3/4] flex-col justify-between rounded-xl border p-4 text-center shadow-sm sm:flex sm:rotate-2">
+                <span className="text-warm-ivory/90 text-xs font-semibold tracking-[0.16em] uppercase">
+                  {tRes("cardInvitation")}
+                </span>
+                <div className="space-y-1">
+                  <p className="text-warm-ivory font-serif text-base font-medium">
+                    {tRes("cardInvitationTitle")}
+                  </p>
+                  <p className="text-warm-ivory/85 text-xs">
+                    {tRes("cardLanguages")}
+                  </p>
+                </div>
+                <span className="bg-antique-gold/60 mx-auto h-px w-8" />
               </div>
             </div>
           </div>
-        </Container>
-      </section>
+        }
+      >
+        <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:flex-wrap">
+          <Link
+            href="/invitations"
+            className={buttonClasses({ variant: "primary", size: "lg" })}
+          >
+            {tNav("invitations")}
+          </Link>
+          <a
+            href="#guides"
+            className="border-warm-ivory/60 text-warm-ivory hover:bg-warm-ivory hover:text-dark-espresso inline-flex min-h-12 items-center justify-center rounded-sm border px-7 py-3.5 text-base font-semibold transition-colors"
+          >
+            {tNav("resources")}
+          </a>
+        </div>
+      </PageHero>
+
+      <CmsCopy html={cmsPage?.html} />
 
       {/* 2. Guides & Planning Resources */}
-      <section id="guides" className="bg-warm-ivory py-16 md:py-20">
+      <section id="guides" className="bg-warm-ivory-soft py-16 md:py-24">
         <Container>
           <nav
-            aria-label="Resource categories"
-            className="border-warm-ivory-border mb-10 flex flex-wrap gap-2.5 border-b pb-6"
+            aria-label={tRes("filterLabel")}
+            className="filter-row mb-10 md:mb-12"
           >
             <Link
               href="/resources"
@@ -206,6 +207,12 @@ export default async function ResourcesHubPage({
             ))}
           </nav>
 
+          {items.length === 0 && (
+            <p className="border-warm-ivory-border bg-warm-ivory-soft text-dark-espresso-muted rounded-xl border p-8 text-center text-sm">
+              {tRes("empty")}
+            </p>
+          )}
+
           <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
             {items.map((item, idx) => {
               const imgSrc =
@@ -215,7 +222,7 @@ export default async function ResourcesHubPage({
                 <Link
                   key={item.id}
                   href={`/resources/${item.slug}`}
-                  className="group border-warm-ivory-border bg-warm-ivory-soft flex flex-col overflow-hidden rounded-xl border shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                  className="group lift-card flex flex-col overflow-hidden"
                 >
                   <div className="bg-warm-ivory-muted relative aspect-[16/10] w-full overflow-hidden">
                     <SephImage
@@ -262,48 +269,23 @@ export default async function ResourcesHubPage({
       </section>
 
       {/* 3. Frequently Asked Questions */}
-      <section className="bg-warm-ivory-soft py-16 md:py-20">
+      <section className="bg-warm-ivory py-16 md:py-24">
         <Container size="narrow">
           <div className="mb-10 text-center">
             <p className="text-royal-wine text-xs font-semibold tracking-[0.18em] uppercase">
               {tRes("kindFAQ")}
             </p>
-            <h2 className="text-dark-espresso mt-2 font-serif text-3xl font-medium sm:text-4xl">
-              Common questions about Orthodox planning
+            <h2 className="text-dark-espresso mt-3 text-3xl tracking-tight sm:text-4xl lg:text-[44px]">
+              {tRes("faqHeading")}
             </h2>
           </div>
 
           <Accordion
-            items={[
-              {
-                id: "faq-clergy",
-                question:
-                  "How do you coordinate with our home parish and clergy?",
-                answer:
-                  "We work directly alongside your family and parish priests to align ceremony dates, fasting calendars, and liturgical preparations.",
-              },
-              {
-                id: "faq-languages",
-                question:
-                  "Can our digital invitations support Amharic, Oromo, and English?",
-                answer:
-                  "Yes. Every SEPHÉLIA digital invitation supports English, አማርኛ (Ge'ez script), and Afaan Oromoo with RSVP tracking and map links.",
-              },
-              {
-                id: "faq-fasting",
-                question:
-                  "Do you provide planning during Tsom (fasting) seasons?",
-                answer:
-                  "Yes. We coordinate timelines and traditional menus with your caterers to honor Orthodox fasting seasons and feast days.",
-              },
-              {
-                id: "faq-scope",
-                question:
-                  "What services are included in full wedding coordination?",
-                answer:
-                  "From church ceremony preparation and vendor logistics to reception design and day-of execution, tailored to your celebration.",
-              },
-            ]}
+            items={([1, 2, 3, 4] as const).map((n) => ({
+              id: `faq-${n}`,
+              question: tRes(`faq${n}Q`),
+              answer: tRes(`faq${n}A`),
+            }))}
           />
 
           <div className="mt-10 flex justify-center">
@@ -312,7 +294,6 @@ export default async function ResourcesHubPage({
               className={buttonClasses({
                 variant: "primary",
                 size: "lg",
-                className: "gap-2 rounded-md",
               })}
             >
               <span>{tCommon("requestConsultation")}</span>

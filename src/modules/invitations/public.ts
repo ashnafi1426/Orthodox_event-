@@ -63,13 +63,21 @@ export async function getPublicInvitationCategories(
 export async function getPublicInvitationTemplates(options: {
   locale: AppLocale;
   categorySlug?: string;
+  lang?: AppLocale | "all";
+  style?: string;
 }): Promise<PublicInvitationTemplate[]> {
-  const { locale, categorySlug } = options;
+  const { locale, categorySlug, lang, style } = options;
 
   const templates = await db.invitationTemplate.findMany({
     where: {
       isActive: true,
       deletedAt: null,
+      ...(lang && lang !== "all"
+        ? { supportedLocales: { has: lang } }
+        : {}),
+      ...(style && style !== "all"
+        ? { styleTags: { has: style } }
+        : {}),
       category: {
         deletedAt: null,
         ...(categorySlug && categorySlug !== "all"

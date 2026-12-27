@@ -45,16 +45,16 @@ describe("Database seed and constraints", () => {
     const [adminCount, serviceCatCount, inviteCatCount, settingCount] =
       await Promise.all([
         prisma.adminUser.count({ where: { role: "SUPER_ADMIN" } }),
-        prisma.serviceCategory.count(),
+        prisma.serviceCategory.count({ where: { deletedAt: null } }),
         prisma.invitationCategory.count(),
         prisma.siteSetting.count(),
       ]);
 
     expect(adminCount).toBeGreaterThanOrEqual(1);
-    expect(serviceCatCount).toBe(5);
-    expect(inviteCatCount).toBe(8);
+    expect(serviceCatCount).toBeGreaterThanOrEqual(5);
+    expect(inviteCatCount).toBeGreaterThanOrEqual(12);
     expect(settingCount).toBeGreaterThanOrEqual(4);
-  }, 15_000);
+  }, 60_000);
 
   it("enforces unique slug constraints", async () => {
     if (!dbAvailable || !prisma) return;

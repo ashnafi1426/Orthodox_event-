@@ -96,7 +96,136 @@ export interface InvitationRenderData {
   notifyOwnerOnRsvp?: boolean;
 }
 
+/** Example names and message for each kind of event: [names, message]. */
+const SAMPLE_TEXT: Record<string, Record<AppLocale, [string, string]>> = {
+  "melsi-post-wedding": {
+    en: [
+      "Dawit & Sara [Sample]",
+      "Please join our families at the table for our Melsi.",
+    ],
+    am: ["ዳዊት እና ሳራ [ናሙና]", "በመልሳችን ላይ ከቤተሰቦቻችን ጋር እንዲገኙ በአክብሮት እንጋብዝዎታለን።"],
+    om: [
+      "Daawit fi Saaraa [Fakkeenya]",
+      "Melsii keenya irratti maatii keenya waliin akka argamtan kabajaan isin affeerra.",
+    ],
+  },
+  "mahiber-tsige": {
+    en: [
+      "Mahiber Gathering [Sample]",
+      "We invite our members to gather for prayer and fellowship.",
+    ],
+    am: ["የማኅበር ስብሰባ [ናሙና]", "አባሎቻችን ለጸሎት እና ለኅብረት እንዲገኙ እንጋብዛለን።"],
+    om: [
+      "Walga'ii Mahiber [Fakkeenya]",
+      "Miseensonni keenya kadhannaa fi tokkummaaf akka argaman ni affeerra.",
+    ],
+  },
+  "memorial-tezkar": {
+    en: [
+      "In Memory of Abebe [Sample]",
+      "We ask you to join our family in prayer and remembrance.",
+    ],
+    am: [
+      "የአበበ መታሰቢያ [ናሙና]",
+      "በጸሎት እና በመታሰቢያው ከቤተሰባችን ጋር እንዲገኙ በአክብሮት እንጠይቃለን።",
+    ],
+    om: [
+      "Yaadannoo Ababaa [Fakkeenya]",
+      "Kadhannaa fi yaadannoo irratti maatii keenya waliin akka argamtan kabajaan isin gaafanna.",
+    ],
+  },
+  "engagement-shimglena": {
+    en: [
+      "Dawit & Sara [Sample]",
+      "Our families invite you to share in the blessing of our engagement.",
+    ],
+    am: ["ዳዊት እና ሳራ [ናሙና]", "በእጮኝነታችን ምርቃት ላይ እንዲገኙ ቤተሰቦቻችን በአክብሮት ይጋብዝዎታል።"],
+    om: [
+      "Daawit fi Saaraa [Fakkeenya]",
+      "Eebba kaadhimummaa keenyaa irratti akka argamtan maatiin keenya kabajaan isin affeeru.",
+    ],
+  },
+  "family-anniversary": {
+    en: [
+      "Abebe & Hirut [Sample]",
+      "Please celebrate our wedding anniversary with us and our family.",
+    ],
+    am: [
+      "አበበ እና ሂሩት [ናሙና]",
+      "የጋብቻችንን ዓመታዊ በዓል ከእኛ እና ከቤተሰባችን ጋር እንዲያከብሩ እንጋብዝዎታለን።",
+    ],
+    om: [
+      "Ababaa fi Hiruut [Fakkeenya]",
+      "Ayyaana waggaa gaa'ela keenyaa nu fi maatii keenya waliin akka kabajjan isin affeerra.",
+    ],
+  },
+  "church-fundraiser-feast": {
+    en: [
+      "Parish Feast Day [Sample]",
+      "Our parish invites you to celebrate and share a meal together.",
+    ],
+    am: ["የአጥቢያ በዓል [ናሙና]", "አጥቢያችን በዓሉን አብረው እንዲያከብሩ እና ማዕድ እንዲካፈሉ ይጋብዝዎታል።"],
+    om: [
+      "Ayyaana Mana Kiristaanaa [Fakkeenya]",
+      "Manni kiristaanaa keenya akka waliin kabajjanii fi nyaata qooddattan isin affeera.",
+    ],
+  },
+  birthday: {
+    en: [
+      "Meron's Birthday [Sample]",
+      "Come and celebrate a joyful day with our family.",
+    ],
+    am: ["የሜሮን ልደት [ናሙና]", "ይህን አስደሳች ቀን ከቤተሰባችን ጋር እንዲያከብሩ እንጋብዝዎታለን።"],
+    om: [
+      "Guyyaa Dhaloota Meeroon [Fakkeenya]",
+      "Guyyaa gammachuu kana maatii keenya waliin akka kabajjan isin affeerra.",
+    ],
+  },
+  graduation: {
+    en: [
+      "Meron's Graduation [Sample]",
+      "With thankful hearts, we invite you to celebrate this achievement.",
+    ],
+    am: ["የሜሮን ምረቃ [ናሙና]", "በምስጋና ይህን ስኬት አብረውን እንዲያከብሩ እንጋብዝዎታለን።"],
+    om: [
+      "Eebba Meeroon [Fakkeenya]",
+      "Galata guddaadhaan milkaa'ina kana nu waliin akka kabajjan isin affeerra.",
+    ],
+  },
+  "religious-celebration": {
+    en: [
+      "Saint's Day Celebration [Sample]",
+      "We invite you to join us in prayer and celebration.",
+    ],
+    am: ["የቅዱሳን ቀን በዓል [ናሙና]", "በጸሎት እና በበዓሉ ከእኛ ጋር እንዲገኙ በአክብሮት እንጋብዝዎታለን።"],
+    om: [
+      "Ayyaana Guyyaa Qulqullootaa [Fakkeenya]",
+      "Kadhannaa fi ayyaana irratti nu waliin akka argamtan kabajaan isin affeerra.",
+    ],
+  },
+  "corporate-event": {
+    en: [
+      "Annual Gathering [Sample]",
+      "We are pleased to invite you to our official event.",
+    ],
+    am: ["ዓመታዊ ዝግጅት [ናሙና]", "በይፋዊ ዝግጅታችን ላይ እንዲገኙ በአክብሮት እንጋብዝዎታለን።"],
+    om: [
+      "Qophii Waggaa [Fakkeenya]",
+      "Qophii idilee keenya irratti akka argamtan kabajaan isin affeerra.",
+    ],
+  },
+};
+
 export function getSampleInvitationData(
+  locale: AppLocale,
+  categorySlug?: string
+): InvitationRenderData {
+  const base = getBaseSampleData(locale, categorySlug);
+  const own = categorySlug ? SAMPLE_TEXT[categorySlug]?.[locale] : undefined;
+  return own ? { ...base, names: own[0], message: own[1] } : base;
+}
+
+function getBaseSampleData(
   locale: AppLocale,
   categorySlug?: string
 ): InvitationRenderData {

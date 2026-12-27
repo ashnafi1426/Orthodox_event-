@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { requireAdminPage } from "@/modules/auth/guard";
+import { hasDbPermission, requireAdminPage } from "@/modules/auth/guard";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
 import {
   PortfolioEditorForm,
@@ -12,20 +12,37 @@ export default async function AdminPortfolioEditPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { authorized } = await requireAdminPage("read", "portfolio");
+  const { authorized, user } = await requireAdminPage("read", "portfolio");
   if (!authorized) return <ForbiddenView />;
 
   const { id } = await params;
 
-  const mediaAssets = await db.mediaAsset.findMany({
-    where: { deletedAt: null },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-  });
+  const [recent, linked, save, publish, approveClient, upload, approveMedia] =
+    await Promise.all([
+      db.mediaAsset.findMany({
+        where: { deletedAt: null },
+        orderBy: { createdAt: "desc" },
+        take: 200,
+      }),
+      // This project's own files must show even when they are older than that.
+      db.mediaAsset.findMany({
+        where: { deletedAt: null, projectMedia: { some: { projectId: id } } },
+      }),
+      hasDbPermission(user, "portfolio", id === "new" ? "create" : "update"),
+      hasDbPermission(user, "portfolio", "publish"),
+      hasDbPermission(user, "portfolio", "approve_client"),
+      hasDbPermission(user, "gallery", "create"),
+      hasDbPermission(user, "gallery", "approve_client"),
+    ]);
+  const mediaAssets = [
+    ...new Map([...linked, ...recent].map((m) => [m.id, m])).values(),
+  ];
 
   const mediaItems = mediaAssets.map((m) => ({
     id: m.id,
     url: m.url,
+    type: m.type,
+    clientApproved: m.clientApproved,
     caption: m.caption,
     altText: (m.altText as { en?: string; am?: string; om?: string }) ?? {},
   }));
@@ -67,7 +84,10 @@ export default async function AdminPortfolioEditPage({
       where: { id },
       include: {
         translations: true,
-        media: { orderBy: { order: "asc" } },
+        media: {
+          where: { media: { deletedAt: null } },
+          orderBy: { order: "asc" },
+        },
       },
     });
     if (!project || project.deletedAt) notFound();
@@ -108,9 +128,13 @@ export default async function AdminPortfolioEditPage({
       <h1 className="text-dark-espresso text-3xl font-medium">
         {id === "new"
           ? "New Portfolio Project"
-          : `Edit Project: ${initial.slug}`}
+          : `Edit Project: ${initial.translations.en.title || initial.slug}`}
       </h1>
-      <PortfolioEditorForm initial={initial} mediaItems={mediaItems} />
+      <PortfolioEditorForm
+        initial={initial}
+        mediaItems={mediaItems}
+        can={{ save, publish, approveClient, upload, approveMedia }}
+      />
     </div>
   );
 }

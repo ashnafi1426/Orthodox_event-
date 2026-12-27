@@ -1,19 +1,29 @@
 import { db } from "@/lib/db";
 import { requireAdminPage } from "@/modules/auth/guard";
 import { mergeSiteImages } from "@/modules/content/site-images";
+import { realTextOrEmpty } from "@/modules/content/placeholder";
+import { parseBudgetRanges } from "@/modules/content/site-settings";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
-import { GeneralSettingsForm } from "@/components/admin/cms/SettingsEditorForm";
-import { SiteImagesForm } from "@/components/admin/cms/SiteImagesForm";
+import { SettingsWorkbench } from "@/components/admin/cms/SettingsWorkbench";
 
 export default async function AdminSettingsPage() {
-  const { authorized, user } = await requireAdminPage("read", "settings");
-  if (!authorized || user.role !== "SUPER_ADMIN") return <ForbiddenView />;
+  const { authorized } = await requireAdminPage("read", "settings");
+  if (!authorized) return <ForbiddenView />;
 
   const [rows, mediaRaw] = await Promise.all([
     db.siteSetting.findMany({
       where: {
         key: {
-          in: ["contact", "social", "analytics", "footer", "site_images"],
+          in: [
+            "contact",
+            "social",
+            "analytics",
+            "footer",
+            "site_images",
+            "brand_avatar",
+            "language_settings",
+            "budget_ranges",
+          ],
         },
       },
     }),
@@ -31,7 +41,12 @@ export default async function AdminSettingsPage() {
   const social = (byKey.get("social") ?? {}) as Record<string, string>;
   const analytics = (byKey.get("analytics") ?? {}) as Record<string, string>;
   const footer = (byKey.get("footer") ?? {}) as Record<string, string>;
+  const languageSettings = (byKey.get("language_settings") ?? {}) as Record<
+    string,
+    string
+  >;
   const siteImages = mergeSiteImages(byKey.get("site_images"));
+  const brandAvatar = (byKey.get("brand_avatar") ?? {}) as { url?: string };
 
   const mediaItems = mediaRaw.map((m) => ({
     id: m.id,
@@ -41,30 +56,23 @@ export default async function AdminSettingsPage() {
   }));
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-dark-espresso font-serif text-3xl font-medium sm:text-4xl">
-          Site Settings
-        </h1>
-        <p className="text-dark-espresso-muted mt-1 text-sm">
-          Contact details, social links, WhatsApp, analytics, footer text, and
-          dynamic page images.
-        </p>
-      </div>
-      <GeneralSettingsForm
-        initial={{
-          address: contact.address ?? "",
-          phone: contact.phone ?? "",
-          email: contact.email ?? "",
-          whatsapp: contact.whatsapp ?? "",
-          instagram: social.instagram ?? "",
-          facebook: social.facebook ?? "",
-          tiktok: social.tiktok ?? "",
-          ga4Id: analytics.ga4Id ?? "",
-          footerDescription: footer.description ?? "",
-        }}
-      />
-      <SiteImagesForm initial={siteImages} mediaItems={mediaItems} />
-    </div>
+    <SettingsWorkbench
+      generalInitial={{
+        address: realTextOrEmpty(contact.address),
+        phone: realTextOrEmpty(contact.phone),
+        email: realTextOrEmpty(contact.email),
+        whatsapp: realTextOrEmpty(contact.whatsapp),
+        instagram: realTextOrEmpty(social.instagram),
+        facebook: realTextOrEmpty(social.facebook),
+        tiktok: realTextOrEmpty(social.tiktok),
+        ga4Id: realTextOrEmpty(analytics.ga4Id),
+        footerDescription: realTextOrEmpty(footer.description),
+        budgetRanges: parseBudgetRanges(byKey.get("budget_ranges")).join("\n"),
+      }}
+      defaultLocale={languageSettings.defaultLocale ?? "en"}
+      siteImages={siteImages}
+      mediaItems={mediaItems}
+      initialAvatarUrl={brandAvatar.url ?? ""}
+    />
   );
 }

@@ -33,6 +33,11 @@ vi.mock("@/modules/auth/guard", async () => {
   const { can } = await import("@/modules/auth/permissions");
   return {
     getAdminUser: () => mockGetAdminUser(),
+    hasDbPermission: async (
+      user: { id?: string; role?: string; isActive?: boolean },
+      mod: string,
+      act: string
+    ) => can(user, act as never, mod as never),
     requireApiPermission: async (mod: string, act: string) => {
       const user = await mockGetAdminUser();
       if (!user) {

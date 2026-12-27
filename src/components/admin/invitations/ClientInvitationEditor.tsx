@@ -2,7 +2,14 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Download, ExternalLink, RefreshCw } from "lucide-react";
+import {
+  Copy,
+  Download,
+  ExternalLink,
+  RefreshCw,
+  Upload,
+  X,
+} from "lucide-react";
 import type { InvitationStatus } from "@/generated/prisma/client";
 import type { AppLocale } from "@/modules/i18n/routing";
 import type {
@@ -40,6 +47,8 @@ export interface ClientInvitationEditorProps {
   }>;
   mediaOptions: Array<{ id: string; url: string; label: string }>;
   siteUrl: string;
+  previewToken?: string;
+  canSeeClientData: boolean;
 }
 
 const LOCALES: Array<{ code: AppLocale; label: string }> = [
@@ -53,6 +62,8 @@ export function ClientInvitationEditor({
   templates,
   mediaOptions,
   siteUrl,
+  previewToken,
+  canSeeClientData,
 }: ClientInvitationEditorProps) {
   const router = useRouter();
   const [slug, setSlug] = React.useState(invitation.slug);
@@ -95,12 +106,18 @@ export function ClientInvitationEditor({
   );
 
   const [saving, setSaving] = React.useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = React.useState(false);
+  const photoInputRef = React.useRef<HTMLInputElement | null>(null);
   const [copied, setCopied] = React.useState(false);
+  const [copiedPreview, setCopiedPreview] = React.useState(false);
   const [feedback, setFeedback] = React.useState<string | null>(null);
 
   const activeTemplate =
     templates.find((t) => t.id === templateId) ?? templates[0];
   const directUrl = `${siteUrl.replace(/\/$/, "")}/${locale}/invite/${slug}`;
+  const previewUrl = previewToken
+    ? `${directUrl}?preview=${previewToken}`
+    : directUrl;
 
   const toggleEnabledLocale = (loc: AppLocale) => {
     setEnabledLocales((prev) =>
@@ -175,6 +192,47 @@ export function ClientInvitationEditor({
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleCopyPreview = async () => {
+    await navigator.clipboard.writeText(previewUrl);
+    setCopiedPreview(true);
+    setTimeout(() => setCopiedPreview(false), 2000);
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadingPhoto(true);
+    setFeedback(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("folder", "sephelia/invitations");
+      const res = await fetch("/api/admin/media/upload", {
+        method: "POST",
+        body: fd,
+      });
+      const json = (await res.json()) as {
+        asset?: { url: string };
+        media?: { url: string };
+        error?: string;
+      };
+      const uploadedUrl = json.asset?.url ?? json.media?.url;
+      if (res.ok && uploadedUrl) {
+        setPhotos((prev) =>
+          prev.includes(uploadedUrl) ? prev : [...prev, uploadedUrl].slice(0, 3)
+        );
+        setFeedback("Couple photo uploaded.");
+      } else {
+        setFeedback(json.error ?? "Photo upload failed.");
+      }
+    } catch {
+      setFeedback("Photo upload failed.");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
   return (
     <div className="grid grid-cols-1 gap-8 xl:grid-cols-12">
       <div className="space-y-6 xl:col-span-7">
@@ -205,6 +263,17 @@ export function ClientInvitationEditor({
                 <Copy className="mr-1.5 h-4 w-4" />
                 {copied ? "Copied" : "Copy Link"}
               </Button>
+              {status === "DRAFT" && previewToken && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  onClick={handleCopyPreview}
+                >
+                  <Copy className="mr-1.5 h-4 w-4" />
+                  {copiedPreview ? "Preview Copied" : "Copy Preview Link"}
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="secondary"
@@ -216,13 +285,17 @@ export function ClientInvitationEditor({
                 Regenerate Slug
               </Button>
               <a
-                href={`/${locale}/invite/${slug}`}
+                href={
+                  status === "DRAFT" && previewToken
+                    ? `/${locale}/invite/${slug}?preview=${previewToken}`
+                    : `/${locale}/invite/${slug}`
+                }
                 target="_blank"
                 rel="noopener noreferrer"
                 className="border-warm-ivory-border bg-warm-ivory text-dark-espresso hover:border-royal-wine inline-flex min-h-11 items-center gap-1.5 rounded-sm border px-3 text-xs font-medium"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
-                Open
+                {status === "DRAFT" ? "Preview" : "Open"}
               </a>
             </div>
           </div>
@@ -455,12 +528,59 @@ export function ClientInvitationEditor({
             </div>
           </div>
 
-          {/* Media Library Photos */}
-          {mediaOptions.length > 0 && (
-            <div>
-              <p className="mb-2 text-xs font-semibold uppercase">
-                Photos from Media Library (up to 3)
+          {/* Couple Photos (Upload + Media Library) */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase">
+                Couple Photos (up to 3)
               </p>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                disabled={uploadingPhoto}
+                onChange={handlePhotoUpload}
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                disabled={uploadingPhoto || photos.length >= 3}
+                onClick={() => photoInputRef.current?.click()}
+              >
+                <Upload className="mr-1.5 h-3.5 w-3.5" />
+                {uploadingPhoto ? "Uploading..." : "Upload Photo"}
+              </Button>
+            </div>
+
+            {photos.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {photos.map((url) => (
+                  <div
+                    key={url}
+                    className="border-royal-wine relative h-16 w-16 overflow-hidden rounded-sm border-2"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={url}
+                      alt="Selected couple photo"
+                      className="h-full w-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => togglePhoto(url)}
+                      aria-label="Remove photo"
+                      className="bg-dark-espresso/80 text-warm-ivory absolute top-0.5 right-0.5 rounded-full p-0.5"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {mediaOptions.length > 0 && (
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
                 {mediaOptions.map((m) => {
                   const selected = photos.includes(m.url);
@@ -486,8 +606,8 @@ export function ClientInvitationEditor({
                   );
                 })}
               </div>
-            </div>
-          )}
+            )}
+          </div>
 
           {/* RSVP & Expiry */}
           <div className="border-warm-ivory-border grid grid-cols-1 gap-4 border-t pt-4 sm:grid-cols-2">
@@ -528,6 +648,10 @@ export function ClientInvitationEditor({
               </label>
               <Input
                 type="email"
+                disabled={!canSeeClientData}
+                placeholder={
+                  canSeeClientData ? undefined : "Hidden for your role"
+                }
                 value={ownerEmail}
                 onChange={(e) => setOwnerEmail(e.target.value)}
               />

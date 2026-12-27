@@ -1,45 +1,31 @@
 import type * as React from "react";
-import { db } from "@/lib/db";
+import { hasLocale } from "next-intl";
 import { Header } from "@/components/layout/Header";
-import { Footer, type FooterSettingsProps } from "@/components/layout/Footer";
+import { Footer } from "@/components/layout/Footer";
 import { WhatsAppButton } from "@/components/layout/WhatsAppButton";
+import { getPublicSiteSettings } from "@/modules/content/site-settings";
+import { routing } from "@/modules/i18n/routing";
 
 export default async function SiteLayout({
   children,
+  params,
 }: {
   children: React.ReactNode;
+  params: Promise<{ locale: string }>;
 }) {
-  const settingsRows = await db.siteSetting
-    .findMany({
-      where: { key: { in: ["contact", "social", "footer"] } },
-    })
-    .catch(() => []);
-
-  const byKey = new Map(
-    settingsRows.map((r) => [r.key, (r.value as Record<string, string>) ?? {}])
+  const { locale } = await params;
+  const settings = await getPublicSiteSettings(
+    hasLocale(routing.locales, locale) ? locale : routing.defaultLocale
   );
-  const contact = byKey.get("contact") ?? {};
-  const social = byKey.get("social") ?? {};
-  const footer = byKey.get("footer") ?? {};
-
-  const footerSettings: FooterSettingsProps = {
-    address: contact.address,
-    phone: contact.phone,
-    email: contact.email,
-    instagram: social.instagram,
-    facebook: social.facebook,
-    tiktok: social.tiktok,
-    footerDescription: footer.description,
-  };
 
   return (
     <>
       <Header />
-      <main id="main-content" className="flex-1">
+      <main id="main-content" data-site-main="true" className="flex-1">
         {children}
       </main>
-      <Footer settings={footerSettings} />
-      <WhatsAppButton phoneNumber={contact.whatsapp} />
+      <Footer settings={settings} />
+      <WhatsAppButton phoneNumber={settings.whatsapp} />
     </>
   );
 }

@@ -2,10 +2,14 @@
 
 import * as React from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Check, MessageCircle } from "lucide-react";
+import { AlertCircle, Check, MessageCircle } from "lucide-react";
 import { Link } from "@/modules/i18n/navigation";
 import type { AppLocale } from "@/modules/i18n/routing";
 import { submitGeneralInquiryAction } from "@/modules/inquiries/actions";
+import {
+  INQUIRY_EVENT_TYPES,
+  OTHER_EVENT_TYPE,
+} from "@/modules/inquiries/event-types";
 import { generalInquiryFormSchema } from "@/modules/inquiries/validation";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
@@ -14,22 +18,28 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { TurnstileWidget } from "./TurnstileWidget";
+import { TrackedAnchor } from "@/components/layout/TrackedLink";
+import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
 
 export interface ContactInquiryFormProps {
   turnstileSiteKey: string;
   whatsappNumber?: string;
+  /** Ranges managed in Admin → Settings. Empty = free text field. */
+  budgetRanges?: string[];
   prefilledSubject?: string;
 }
 
 export function ContactInquiryForm({
   turnstileSiteKey,
   whatsappNumber = "",
+  budgetRanges = [],
   prefilledSubject = "",
 }: ContactInquiryFormProps) {
   const locale = useLocale() as AppLocale;
   const tForms = useTranslations("forms");
   const tErrors = useTranslations("errors");
+  const tEvents = useTranslations("portfolio");
 
   const [formLoadedAt] = React.useState(() => Date.now());
   const [fullName, setFullName] = React.useState("");
@@ -40,9 +50,11 @@ export function ContactInquiryForm({
   const [eventLocation, setEventLocation] = React.useState("");
   const [guestCountRange, setGuestCountRange] = React.useState("");
   const [services, setServices] = React.useState<string[]>([]);
-  const [budgetRange, setBudgetRange] = React.useState("prefer-to-discuss");
+  const [budgetRange, setBudgetRange] = React.useState("");
   const [message, setMessage] = React.useState(
-    prefilledSubject ? `Regarding: ${prefilledSubject}\n` : ""
+    prefilledSubject
+      ? `${tForms("regarding", { subject: prefilledSubject })}\n`
+      : ""
   );
   const [consentPrivacy, setConsentPrivacy] = React.useState(false);
   const [honeypot, setHoneypot] = React.useState("");
@@ -97,6 +109,7 @@ export function ContactInquiryForm({
       eventDate,
       eventLocation,
       guestCountRange,
+      services,
       budgetRange,
       message,
       locale,
@@ -120,10 +133,7 @@ export function ContactInquiryForm({
 
     setSubmitting(true);
     try {
-      const res = await submitGeneralInquiryAction({
-        ...clientCheck.data,
-        services,
-      });
+      const res = await submitGeneralInquiryAction(clientCheck.data);
       if (!res.ok) {
         if (res.fieldErrors) setFieldErrors(res.fieldErrors);
         setBannerError(
@@ -133,6 +143,7 @@ export function ContactInquiryForm({
         );
         return;
       }
+      trackEvent("inquiry_submitted", { form: "contact" });
       setSubmitted(true);
     } catch {
       setBannerError(tErrors("generic"));
@@ -146,25 +157,30 @@ export function ContactInquiryForm({
     return (
       <div
         role="status"
-        className="border-antique-gold bg-warm-ivory-soft rounded-sm border p-8 text-center"
+        className="border-espresso bg-ivory rounded-sm border p-8 text-center"
       >
-        <h2 className="text-royal-wine text-2xl font-medium">
+        <div className="bg-espresso text-ivory mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-full">
+          <Check className="h-5 w-5" aria-hidden="true" />
+        </div>
+        <h2 className="text-espresso text-2xl font-medium">
           {tForms("successTitle")}
         </h2>
-        <p className="text-dark-espresso-muted mx-auto mt-3 max-w-lg text-sm">
+        <p className="text-espresso/80 mx-auto mt-3 max-w-lg text-sm">
           {tForms("successBody")}
         </p>
         {cleanWa && (
           <div className="mt-6">
-            <a
+            <TrackedAnchor
+              event="whatsapp_click"
+              placement="contact_form_success"
               href={`https://wa.me/${cleanWa}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="bg-royal-wine text-warm-ivory hover:bg-royal-wine-hover inline-flex min-h-11 items-center gap-2 rounded-sm px-5 py-2.5 text-sm font-medium"
+              className="bg-wine text-ivory hover:bg-wine/90 inline-flex min-h-11 items-center gap-2 rounded-sm px-5 py-2.5 text-sm font-medium"
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               <span>{tForms("whatsappFollowup")}</span>
-            </a>
+            </TrackedAnchor>
           </div>
         )}
       </div>
@@ -172,18 +188,17 @@ export function ContactInquiryForm({
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      noValidate
-      className="border-antique-gold/50 bg-warm-ivory-soft space-y-6 rounded-sm border p-6 sm:p-8"
-    >
+    <form onSubmit={handleSubmit} noValidate className="space-y-6">
       {bannerError && (
         <div
           role="alert"
-          className="border-royal-wine bg-royal-wine-tint text-royal-wine rounded-sm border p-4 text-sm"
+          className="border-wine bg-ivory text-wine flex items-start gap-3 rounded-sm border p-4 text-sm"
         >
-          <p className="font-semibold">{tForms("errorSummaryTitle")}</p>
-          <p className="mt-1">{bannerError}</p>
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <div>
+            <p className="font-semibold">{tForms("errorSummaryTitle")}</p>
+            <p className="mt-1">{bannerError}</p>
+          </div>
         </div>
       )}
 
@@ -251,12 +266,21 @@ export function ContactInquiryForm({
 
         <FormField id="c-event-type" label={tForms("eventType")}>
           {(props) => (
-            <Input
+            <Select
               {...props}
-              lang={locale}
               value={eventType}
               onChange={(e) => setEventType(e.target.value)}
-            />
+            >
+              <option value="">—</option>
+              {INQUIRY_EVENT_TYPES.map(({ value, labelKey }) => (
+                <option key={value} value={value}>
+                  {tEvents(labelKey)}
+                </option>
+              ))}
+              <option value={OTHER_EVENT_TYPE}>
+                {tForms("eventTypeOther")}
+              </option>
+            </Select>
           )}
         </FormField>
 
@@ -299,23 +323,30 @@ export function ContactInquiryForm({
         </FormField>
 
         <FormField id="c-budget" label={tForms("budgetRange")}>
-          {(props) => (
-            <Select
-              {...props}
-              value={budgetRange}
-              onChange={(e) => setBudgetRange(e.target.value)}
-            >
-              <option value="prefer-to-discuss">
-                {tForms("budgetPreferDiscuss")}
-              </option>
-              <option value="placeholder-tier-1">
-                [PLACEHOLDER – replace budget tier 1]
-              </option>
-              <option value="placeholder-tier-2">
-                [PLACEHOLDER – replace budget tier 2]
-              </option>
-            </Select>
-          )}
+          {(props) =>
+            budgetRanges.length > 0 ? (
+              <Select
+                {...props}
+                value={budgetRange}
+                onChange={(e) => setBudgetRange(e.target.value)}
+              >
+                <option value="">{tForms("budgetPreferDiscuss")}</option>
+                {budgetRanges.map((range) => (
+                  <option key={range} value={range}>
+                    {range}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <Input
+                {...props}
+                maxLength={120}
+                placeholder={tForms("budgetPlaceholder")}
+                value={budgetRange}
+                onChange={(e) => setBudgetRange(e.target.value)}
+              />
+            )
+          }
         </FormField>
       </div>
 
@@ -369,7 +400,7 @@ export function ContactInquiryForm({
         onVerify={setTurnstileToken}
       />
 
-      <div className="border-warm-ivory-border space-y-2 border-t pt-4">
+      <div className="border-espresso/12 space-y-2 border-t pt-4">
         <div className="flex flex-wrap items-center gap-2">
           <Checkbox
             id="c-consent"
@@ -379,14 +410,18 @@ export function ContactInquiryForm({
           />
           <Link
             href="/privacy"
-            className="text-royal-wine text-xs font-medium underline underline-offset-4"
+            className="text-wine inline-flex min-h-11 items-center text-xs font-medium underline underline-offset-4"
           >
             ({tForms("privacyPolicyLink")})
           </Link>
         </div>
         {fieldErrors.consentPrivacy && (
-          <p role="alert" className="text-royal-wine text-xs font-medium">
-            {translateError(fieldErrors.consentPrivacy)}
+          <p
+            role="alert"
+            className="text-wine flex items-center gap-1.5 text-xs font-medium"
+          >
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{translateError(fieldErrors.consentPrivacy)}</span>
           </p>
         )}
       </div>

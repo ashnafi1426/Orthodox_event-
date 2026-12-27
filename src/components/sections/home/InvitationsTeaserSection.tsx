@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { Link } from "@/modules/i18n/navigation";
 import { buttonClasses } from "@/components/ui/Button";
 import { Section } from "@/components/ui/Section";
@@ -13,19 +13,32 @@ export interface TemplatePreviewItem {
   previewImage: string | null;
 }
 
+export type InvitationSampleKey =
+  | "sampleFamily"
+  | "sampleDay"
+  | "sampleNames"
+  | "sampleDateVenue"
+  | "sampleDateChurchVenue"
+  | "sampleRsvp";
+
 export interface InvitationsTeaserSectionProps {
+  /** Localized text for the decorative example cards. */
+  sample: (key: InvitationSampleKey) => string;
   eyebrow: string;
   heading: string;
   body: string;
+  featuresLabel?: string;
   ctaLabel: string;
   placeholderLabel: string;
   templates: TemplatePreviewItem[];
 }
 
 export function InvitationsTeaserSection({
+  sample,
   eyebrow,
   heading,
   body,
+  featuresLabel = "Custom names & details · Church & venue map link · RSVP · WhatsApp sharing",
   ctaLabel,
   placeholderLabel,
   templates,
@@ -37,27 +50,32 @@ export function InvitationsTeaserSection({
       <ScrollReveal>
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
           <div className="space-y-5 lg:col-span-5">
-            <p className="text-royal-wine text-xs font-semibold tracking-[0.18em] uppercase">
+            <p className="text-wine text-xs font-semibold tracking-[0.18em] uppercase">
               {eyebrow}
             </p>
-            <h2 className="text-dark-espresso font-serif text-3xl leading-[1.15] font-medium sm:text-4xl lg:text-5xl">
+            <h2 className="text-espresso text-3xl tracking-tight sm:text-4xl lg:text-[44px]">
               {heading}
             </h2>
-            <div className="bg-antique-gold h-px w-10" aria-hidden="true" />
-            <p className="text-dark-espresso-muted text-base leading-relaxed sm:text-lg">
+            <p className="text-espresso/85 text-base leading-relaxed sm:text-lg">
               {body}
             </p>
-            <p className="text-dark-espresso-muted text-xs tracking-wide">
-              Custom names &amp; details · Church &amp; venue map link · RSVP ·
-              WhatsApp sharing
-            </p>
+            <ul className="text-espresso/80 space-y-3 text-sm">
+              {featuresLabel.split(" · ").map((feature) => (
+                <li key={feature} className="flex items-start gap-3">
+                  <Check
+                    className="text-wine mt-0.5 h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{feature}</span>
+                </li>
+              ))}
+            </ul>
             <div className="pt-1">
               <Link
                 href="/invitations"
                 className={buttonClasses({
                   variant: "primary",
                   size: "lg",
-                  className: "gap-2 rounded-md",
                 })}
               >
                 <span>{ctaLabel}</span>
@@ -67,20 +85,20 @@ export function InvitationsTeaserSection({
           </div>
 
           <div className="lg:col-span-7">
-            <div className="border-warm-ivory-border bg-warm-ivory-muted/70 rounded-2xl border p-6 sm:p-10">
+            <div className="sm:bg-warm-ivory-muted brand-pattern-light sm:rounded-3xl sm:p-8 lg:p-10">
               {showPlaceholders ? (
                 <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-3">
                   {/* Left Ivory Card */}
-                  <div className="border-antique-gold/40 bg-warm-ivory flex aspect-[3/4] flex-col justify-between rounded-xl border p-5 text-center shadow-sm sm:-rotate-3">
-                    <span className="text-royal-wine text-[10px] font-semibold tracking-[0.16em] uppercase">
+                  <div className="border-antique-gold/40 bg-warm-ivory hidden aspect-[3/4] flex-col justify-between rounded-xl border p-4 text-center shadow-sm sm:flex sm:-rotate-3 lg:p-5">
+                    <span className="text-royal-wine text-xs font-semibold tracking-[0.16em] uppercase">
                       {placeholderLabel}
                     </span>
                     <div className="space-y-1.5">
                       <p className="text-dark-espresso font-serif text-lg font-medium">
-                        A Family Gathering
+                        {sample("sampleFamily")}
                       </p>
-                      <p className="text-dark-espresso-muted text-[11px]">
-                        [Date] · [Venue]
+                      <p className="text-dark-espresso-muted text-xs">
+                        {sample("sampleDateVenue")}
                       </p>
                     </div>
                     <span className="bg-antique-gold/60 mx-auto h-px w-8" />
@@ -89,43 +107,43 @@ export function InvitationsTeaserSection({
                   {/* Center Elevated Phone Mockup Card */}
                   <div className="border-dark-espresso bg-warm-ivory mx-auto w-full max-w-[230px] rounded-[24px] border-4 p-4 text-center shadow-lg">
                     <div className="bg-dark-espresso/20 mx-auto mb-3 h-1 w-10 rounded-full" />
-                    <p className="text-royal-wine text-[9px] font-semibold tracking-[0.18em] uppercase">
+                    <p className="text-royal-wine text-xs font-semibold tracking-[0.18em] uppercase">
                       SEPHÉLIA
                     </p>
                     <p className="text-dark-espresso mt-3 font-serif text-xl leading-tight font-medium">
-                      [Couple Names]
+                      {sample("sampleNames")}
                     </p>
-                    <p className="text-dark-espresso-muted mt-2 text-[11px]">
-                      [Date] · [Church &amp; Venue]
+                    <p className="text-dark-espresso-muted mt-2 text-xs">
+                      {sample("sampleDateChurchVenue")}
                     </p>
-                    <div className="bg-royal-wine text-warm-ivory mt-4 inline-block rounded-md px-4 py-1.5 text-[11px] font-medium">
-                      RSVP Now
+                    <div className="bg-royal-wine text-warm-ivory mt-4 inline-block rounded-md px-4 py-1.5 text-xs font-medium">
+                      {sample("sampleRsvp")}
                     </div>
                   </div>
 
                   {/* Right Royal Wine Card */}
-                  <div className="border-antique-gold/30 bg-royal-wine text-warm-ivory flex aspect-[3/4] flex-col justify-between rounded-xl border p-5 text-center shadow-sm sm:rotate-3">
-                    <span className="text-warm-ivory/90 text-[10px] font-semibold tracking-[0.16em] uppercase">
+                  <div className="border-antique-gold/30 bg-royal-wine text-warm-ivory hidden aspect-[3/4] flex-col justify-between rounded-xl border p-4 text-center shadow-sm sm:flex sm:rotate-3 lg:p-5">
+                    <span className="text-warm-ivory/90 text-xs font-semibold tracking-[0.16em] uppercase">
                       {placeholderLabel}
                     </span>
                     <div className="space-y-1.5">
                       <p className="text-warm-ivory font-serif text-lg font-medium">
-                        A Day of Celebration
+                        {sample("sampleDay")}
                       </p>
-                      <p className="text-warm-ivory/95 text-[11px]">
-                        [Date] · [Venue]
+                      <p className="text-warm-ivory/95 text-xs">
+                        {sample("sampleDateVenue")}
                       </p>
                     </div>
                     <span className="bg-antique-gold/60 mx-auto h-px w-8" />
                   </div>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-3">
+                <div className="swipe-row grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
                   {templates.map((tpl, idx) => (
                     <Link
                       key={tpl.id}
-                      href={`/invitations/templates/${tpl.slug}`}
-                      className={`group border-warm-ivory-border bg-warm-ivory flex flex-col overflow-hidden rounded-xl border shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+                      href={`/invitations/${tpl.slug}`}
+                      className={`group lift-card flex flex-col overflow-hidden ${
                         idx === 1 ? "sm:scale-[1.04]" : ""
                       }`}
                     >
@@ -139,13 +157,27 @@ export function InvitationsTeaserSection({
                             sizes="(max-width: 640px) 100vw, 20vw"
                           />
                         ) : (
-                          <div className="text-dark-espresso-muted flex h-full items-center justify-center p-3 text-center text-xs">
-                            {tpl.title}
+                          <div
+                            aria-hidden="true"
+                            className={`flex h-full flex-col items-center justify-center gap-4 p-4 text-center ${
+                              idx === 1
+                                ? "bg-royal-wine text-warm-ivory"
+                                : "bg-warm-ivory text-royal-wine"
+                            }`}
+                          >
+                            <span className="bg-antique-gold h-px w-8" />
+                            <span className="font-serif text-lg leading-snug font-medium">
+                              {sample("sampleNames")}
+                            </span>
+                            <span className="text-xs">
+                              {sample("sampleDateChurchVenue")}
+                            </span>
+                            <span className="bg-antique-gold h-px w-8" />
                           </div>
                         )}
                       </div>
                       <div className="p-3 text-center">
-                        <p className="text-dark-espresso group-hover:text-royal-wine truncate text-sm font-medium">
+                        <p className="text-dark-espresso group-hover:text-royal-wine text-sm font-medium">
                           {tpl.title}
                         </p>
                       </div>

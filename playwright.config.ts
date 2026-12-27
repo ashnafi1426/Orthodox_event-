@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const baseURL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+
 export default defineConfig({
   testDir: "./e2e",
   timeout: 60_000,
@@ -9,7 +11,7 @@ export default defineConfig({
   workers: process.env.CI ? 1 : 2,
   reporter: "html",
   use: {
-    baseURL: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
+    baseURL,
     trace: "on-first-retry",
   },
   projects: [
@@ -41,8 +43,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "pnpm dev",
-    url: "http://localhost:3000",
+    command: "npm run dev",
+    url: `${baseURL}/robots.txt`,
     reuseExistingServer: !process.env.CI,
   },
 });

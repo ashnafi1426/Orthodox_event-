@@ -12,6 +12,7 @@ export interface InvitationRendererProps {
   data: InvitationRenderData;
   labels?: {
     eyebrow?: string;
+    eyebrowGeneral?: string;
     churchLabel?: string;
     venueLabel?: string;
     mapButton?: string;
@@ -25,6 +26,8 @@ const DEFAULT_LABELS: Record<
   AppLocale,
   {
     eyebrow: string;
+    /** Used when the design has no church part, for example a birthday. */
+    eyebrowGeneral: string;
     churchLabel: string;
     venueLabel: string;
     mapButton: string;
@@ -34,6 +37,7 @@ const DEFAULT_LABELS: Record<
 > = {
   en: {
     eyebrow: "Sacred Invitation",
+    eyebrowGeneral: "You Are Invited",
     churchLabel: "Church Ceremony",
     venueLabel: "Reception Venue",
     mapButton: "View Location Map",
@@ -42,6 +46,7 @@ const DEFAULT_LABELS: Record<
   },
   am: {
     eyebrow: "የክብር ጥሪ",
+    eyebrowGeneral: "የጥሪ ካርድ",
     churchLabel: "የቤተ ክርስቲያን ሥርዓት",
     venueLabel: "የግብዣ አዳራሽ",
     mapButton: "አቅጣጫ በካርታ ይመልከቱ",
@@ -50,6 +55,7 @@ const DEFAULT_LABELS: Record<
   },
   om: {
     eyebrow: "Waamicha Kabajamaa",
+    eyebrowGeneral: "Isin Affeerraa",
     churchLabel: "Sirna Mana Kiristaanaa",
     venueLabel: "Bakka Affeerraa",
     mapButton: "Kaartaa Iddoo Ilaali",
@@ -113,7 +119,8 @@ export function InvitationRenderer({
                 : "text-royal-wine"
           )}
         >
-          {layoutConfig.headerEyebrow || l.eyebrow}
+          {layoutConfig.headerEyebrow ||
+            (slots.showChurch ? l.eyebrow : l.eyebrowGeneral)}
         </p>
 
         {slots.showNames && (
@@ -325,7 +332,7 @@ export function InvitationRenderer({
       {/* Subtle Footer */}
       <footer
         className={cn(
-          "border-t px-6 py-3 text-center text-[11px] tracking-[0.16em] uppercase",
+          "border-t px-6 py-3 text-center text-xs tracking-[0.16em] uppercase",
           isEspresso
             ? "border-antique-gold/25 text-warm-ivory/65"
             : "border-warm-ivory-border text-dark-espresso-muted"

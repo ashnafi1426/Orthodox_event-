@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireAdminPage } from "@/modules/auth/guard";
+import { isBuiltInPageKey } from "@/modules/content/page-keys";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
 import {
   PageEditorForm,
@@ -96,9 +97,15 @@ export default async function AdminPageEditPage({
   return (
     <div className="space-y-6">
       <h1 className="text-dark-espresso text-3xl font-medium">
-        {id === "new" ? "New Page" : `Edit Page: ${initial.key}`}
+        {id === "new"
+          ? "New Page"
+          : `Edit Page: ${initial.translations.en.title || initial.key}`}
       </h1>
-      <PageEditorForm initial={initial} mediaItems={mediaItems} />
+      <PageEditorForm
+        initial={initial}
+        mediaItems={mediaItems}
+        isBuiltIn={id !== "new" && isBuiltInPageKey(initial.key)}
+      />
     </div>
   );
 }

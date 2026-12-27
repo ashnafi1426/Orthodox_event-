@@ -2,13 +2,14 @@ import { ArrowRight } from "lucide-react";
 import { Link } from "@/modules/i18n/navigation";
 import { buttonClasses } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
+import { PhotoFallback } from "@/components/ui/PhotoFallback";
 import { SephImage } from "@/components/ui/SephImage";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
 
 export interface PortfolioProjectCard {
   id: string;
   slug: string;
-  category: string;
+  categoryLabel: string;
   title: string;
   concept: string;
   imageUrl: string | null;
@@ -23,27 +24,14 @@ export interface PortfolioSectionProps {
   placeholderTitle: string;
   placeholderDesc: string;
   projects: PortfolioProjectCard[];
-  fallbackPreviews?: Array<{ image: string; category: string }>;
+  sampleImageLabel?: string;
+  fallbackPreviews?: Array<{
+    image: string;
+    category: string;
+    title?: string;
+    description?: string;
+  }>;
 }
-
-const PORTFOLIO_PLACEHOLDER_PREVIEWS = [
-  {
-    image: "/images/wedding-featured-1.jpg",
-    category: "Orthodox Weddings",
-  },
-  {
-    image: "/images/service-religious-celebrations.jpg",
-    category: "Religious Celebrations",
-  },
-  {
-    image: "/images/service-family-events.jpg",
-    category: "Family & Private Events",
-  },
-  {
-    image: "/images/service-event-production.jpg",
-    category: "Event Production",
-  },
-];
 
 export function PortfolioSection({
   eyebrow,
@@ -53,73 +41,73 @@ export function PortfolioSection({
   placeholderTitle,
   placeholderDesc,
   projects,
+  sampleImageLabel = "Sample image",
   fallbackPreviews,
 }: PortfolioSectionProps) {
   const showPlaceholders = projects.length === 0;
-  const previewItems =
-    fallbackPreviews && fallbackPreviews.length > 0
-      ? fallbackPreviews
-      : PORTFOLIO_PLACEHOLDER_PREVIEWS;
+  const previewItems = fallbackPreviews ?? [];
 
   return (
-    <section className="bg-warm-ivory-soft py-16 md:py-24 lg:py-28">
+    <section className="bg-warm-ivory-soft overflow-hidden py-16 md:py-24">
       <Container>
         <ScrollReveal>
-          <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="text-royal-wine mb-2 text-xs font-semibold tracking-[0.18em] uppercase">
-                {eyebrow}
-              </p>
-              <h2 className="text-dark-espresso font-serif text-3xl font-medium sm:text-4xl lg:text-5xl">
-                {heading}
-              </h2>
-            </div>
-            <Link
-              href="/portfolio"
-              className={buttonClasses({
-                variant: "primary",
-                className: "gap-2 rounded-md",
-              })}
-            >
-              <span>{viewAllLabel}</span>
-              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-            </Link>
+          <div className="mx-auto mb-12 max-w-2xl text-center md:mb-14">
+            <p className="text-wine mb-3 text-xs font-semibold tracking-[0.18em] uppercase">
+              {eyebrow}
+            </p>
+            <h2 className="text-espresso text-3xl tracking-tight sm:text-4xl lg:text-[44px]">
+              {heading}
+            </h2>
           </div>
 
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div
+            className="swipe-row grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
+            {...(showPlaceholders && {
+              role: "group",
+              tabIndex: 0,
+              "aria-label": heading,
+            })}
+          >
             {showPlaceholders
-              ? previewItems.map((preview, idx) => (
-                  <article
-                    key={preview.image}
-                    className="group border-warm-ivory-border bg-warm-ivory flex flex-col overflow-hidden rounded-xl border shadow-xs"
-                  >
-                    <div className="bg-warm-ivory-muted relative aspect-[4/3] overflow-hidden">
-                      <SephImage
-                        src={preview.image}
-                        alt={`${placeholderTitle} ${idx + 1}`}
-                        fill
-                        className="object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
-                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                      />
-                    </div>
-                    <div className="flex flex-1 flex-col space-y-2.5 p-5">
-                      <span className="bg-warm-ivory-muted text-dark-espresso-muted inline-block w-fit rounded-full px-3 py-1 text-[11px] font-medium">
-                        {preview.category || placeholderCategory}
-                      </span>
-                      <h3 className="text-dark-espresso font-serif text-xl font-medium">
-                        {placeholderTitle}
-                      </h3>
-                      <p className="text-dark-espresso-muted text-sm leading-relaxed">
-                        {placeholderDesc}
-                      </p>
-                    </div>
-                  </article>
-                ))
+              ? previewItems.map((preview, idx) => {
+                  const cardTitle = preview.title ?? placeholderTitle;
+                  const cardDesc = preview.description ?? placeholderDesc;
+                  return (
+                    <article
+                      key={preview.image}
+                      className="group lift-card flex flex-col overflow-hidden"
+                    >
+                      <div className="bg-espresso/5 relative aspect-[4/3] overflow-hidden">
+                        <SephImage
+                          src={preview.image}
+                          alt={`${preview.category || placeholderCategory} ${sampleImageLabel} ${idx + 1}`}
+                          fill
+                          className="object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
+                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                        />
+                        <span className="bg-espresso/85 text-ivory absolute bottom-2.5 left-2.5 rounded-sm px-2.5 py-1 text-xs font-medium">
+                          {sampleImageLabel}
+                        </span>
+                      </div>
+                      <div className="flex flex-1 flex-col space-y-2.5 p-5">
+                        <span className="text-wine inline-block w-fit text-xs font-semibold tracking-wider uppercase">
+                          {preview.category || placeholderCategory}
+                        </span>
+                        <h3 className="text-espresso font-serif text-xl font-medium">
+                          {cardTitle}
+                        </h3>
+                        <p className="text-espresso/80 text-sm leading-relaxed">
+                          {cardDesc}
+                        </p>
+                      </div>
+                    </article>
+                  );
+                })
               : projects.map((project) => (
                   <Link
                     key={project.id}
                     href={`/portfolio/${project.slug}`}
-                    className="group border-warm-ivory-border bg-warm-ivory flex flex-col overflow-hidden rounded-xl border shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                    className="group lift-card flex flex-col overflow-hidden"
                   >
                     <div className="bg-warm-ivory-muted relative aspect-[4/3] overflow-hidden">
                       {project.imageUrl ? (
@@ -131,14 +119,12 @@ export function PortfolioSection({
                           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                         />
                       ) : (
-                        <div className="text-dark-espresso-muted flex h-full items-end p-4 text-xs">
-                          [PLACEHOLDER – photo]
-                        </div>
+                        <PhotoFallback />
                       )}
                     </div>
                     <div className="flex flex-1 flex-col space-y-2.5 p-5">
-                      <span className="bg-warm-ivory-muted text-dark-espresso-muted inline-block w-fit rounded-full px-3 py-1 text-[11px] font-medium">
-                        {project.category.replace(/_/g, " ")}
+                      <span className="text-wine inline-block w-fit text-xs font-semibold tracking-wider uppercase">
+                        {project.categoryLabel}
                       </span>
                       <h3 className="text-dark-espresso group-hover:text-royal-wine font-serif text-xl font-medium transition-colors">
                         {project.title}
@@ -151,6 +137,16 @@ export function PortfolioSection({
                     </div>
                   </Link>
                 ))}
+          </div>
+
+          <div className="mt-12 flex justify-center">
+            <Link
+              href="/portfolio"
+              className={buttonClasses({ variant: "primary", size: "lg" })}
+            >
+              <span>{viewAllLabel}</span>
+              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </Link>
           </div>
         </ScrollReveal>
       </Container>

@@ -12,9 +12,12 @@ export function buildCspHeader(nonce: string, isDev: boolean = false): string {
     "default-src 'self'",
     `script-src ${scriptSrc}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://res.cloudinary.com https://www.google-analytics.com",
+    "img-src 'self' data: blob: https://res.cloudinary.com https://*.google-analytics.com https://*.googletagmanager.com",
+    // Portfolio videos are played from Cloudinary.
+    "media-src 'self' blob: https://res.cloudinary.com",
     "font-src 'self' data:",
-    "connect-src 'self' https://challenges.cloudflare.com https://www.google-analytics.com https://analytics.google.com https://res.cloudinary.com",
+    // GA4 sends data to regional hosts such as region1.google-analytics.com.
+    "connect-src 'self' https://challenges.cloudflare.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://res.cloudinary.com",
     "frame-src https://challenges.cloudflare.com",
     "frame-ancestors 'none'",
     "object-src 'none'",

@@ -51,6 +51,11 @@ export function sanitizeRichTextHtml(dirtyHtml: string): string {
   });
 }
 
+/** The rich text editor stores an empty field as "<p></p>". */
+export function isEmptyRichText(html: string): boolean {
+  return !/<img\b/i.test(html) && !html.replace(/<[^>]*>|&nbsp;/g, "").trim();
+}
+
 /**
  * Generates a clean URL-safe slug from a title.
  */

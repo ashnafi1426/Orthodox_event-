@@ -30,10 +30,13 @@ vi.mock("@/lib/db", () => ({
       findUnique: vi.fn(async () => mockAuthState.user),
     },
     page: {
+      findUnique: vi.fn(async (): Promise<unknown> => null),
+      findFirst: vi.fn(async (): Promise<unknown> => null),
       create: vi.fn(async ({ data }) => ({ id: "page-1", ...data })),
       update: vi.fn(async ({ data }) => ({ id: "page-1", ...data })),
     },
     pageTranslation: {
+      deleteMany: vi.fn(async () => ({ count: 0 })),
       upsert: vi.fn(async () => ({})),
     },
     portfolioProject: {
@@ -41,6 +44,7 @@ vi.mock("@/lib/db", () => ({
       update: vi.fn(async ({ data }) => ({ id: "proj-1", ...data })),
     },
     projectTranslation: {
+      deleteMany: vi.fn(async () => ({ count: 0 })),
       upsert: vi.fn(async () => ({})),
     },
     projectMedia: {
@@ -51,9 +55,11 @@ vi.mock("@/lib/db", () => ({
       create: vi.fn(async ({ data }) => ({ id: "testi-1", ...data })),
     },
     testimonialTranslation: {
+      deleteMany: vi.fn(async () => ({ count: 0 })),
       upsert: vi.fn(async () => ({})),
     },
     siteSetting: {
+      findUnique: vi.fn(async (): Promise<unknown> => null),
       upsert: vi.fn(async () => ({})),
     },
     auditLog: {
@@ -62,7 +68,9 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
+import { db } from "@/lib/db";
 import {
+  saveInterfaceTextAction,
   savePageAction,
   saveTestimonialAction,
   saveSiteSettingAction,
@@ -223,5 +231,90 @@ describe("CMS actions RBAC & validation", () => {
 
     expect(res.ok).toBe(false);
     expect(res.message).toMatch(/consent/i);
+  });
+});
+
+describe("Pages, settings and website texts edited by staff", () => {
+  const page = (over: object) => ({
+    key: "our-choir",
+    slug: "our-choir",
+    status: "PUBLISHED" as const,
+    sections: {},
+    translations: {
+      en: {
+        title: "Our Choir",
+        bodyHtml: "<p>Hello</p>",
+        seoTitle: "",
+        seoDescription: "",
+        ogImage: "",
+      },
+      am: {
+        title: "",
+        bodyHtml: "",
+        seoTitle: "",
+        seoDescription: "",
+        ogImage: "",
+      },
+      om: {
+        title: "",
+        bodyHtml: "",
+        seoTitle: "",
+        seoDescription: "",
+        ogImage: "",
+      },
+    },
+    ...over,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockAuthState.user.role = "CONTENT_ADMIN";
+  });
+
+  it("does not let a new page take the address of a built-in page", async () => {
+    const res = await savePageAction(
+      page({ slug: "weddings" }) as Parameters<typeof savePageAction>[0]
+    );
+    expect(res.ok).toBe(false);
+    expect(db.page.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects setting keys that do not belong to the module", async () => {
+    mockAuthState.user.role = "SUPER_ADMIN";
+    await expect(
+      saveSiteSettingAction("seo", "contact", { email: "a@b.co" })
+    ).rejects.toThrow("FORBIDDEN");
+    expect(db.siteSetting.upsert).not.toHaveBeenCalled();
+  });
+
+  it("saves a changed website text for one language only", async () => {
+    mockAuthState.user.role = "SUPER_ADMIN";
+    const res = await saveInterfaceTextAction({
+      key: "common.learnMore",
+      values: { en: "Read more", am: "", om: "" },
+    });
+    expect(res.ok).toBe(true);
+    expect(db.siteSetting.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: {
+          key: "i18n_overrides",
+          value: { en: { "common.learnMore": "Read more" }, am: {}, om: {} },
+        },
+      })
+    );
+  });
+
+  it("rejects unknown texts and broken placeholders", async () => {
+    mockAuthState.user.role = "SUPER_ADMIN";
+    const unknown = await saveInterfaceTextAction({
+      key: "common.nope",
+      values: { en: "x", am: "", om: "" },
+    });
+    const broken = await saveInterfaceTextAction({
+      key: "footer.copyright",
+      values: { en: "All rights reserved", am: "", om: "" },
+    });
+    expect([unknown.ok, broken.ok]).toEqual([false, false]);
+    expect(db.siteSetting.upsert).not.toHaveBeenCalled();
   });
 });

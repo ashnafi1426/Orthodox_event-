@@ -24,30 +24,18 @@ export default async function AdminPermissionsPage() {
   ]);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-dark-espresso font-serif text-3xl font-medium sm:text-4xl">
-          Role Permission Matrix
-        </h1>
-        <p className="text-dark-espresso-muted mt-1 text-sm">
-          SUPER_ADMIN permissions are locked read-only. Changes to other roles
-          require confirmation and are written to the audit log.
-        </p>
-      </div>
-
-      <PermissionsMatrixEditor
-        roles={roles.map((r) => ({
-          id: r.id,
-          key: r.key,
-          name: r.name,
-          permissionIds: r.permissions.map((p) => p.permissionId),
-        }))}
-        permissions={permissions.map((p) => ({
-          id: p.id,
-          module: p.module,
-          action: p.action,
-        }))}
-      />
-    </div>
+    <PermissionsMatrixEditor
+      roles={roles.map((r) => ({
+        id: r.id,
+        key: r.key,
+        name: r.name,
+        permissionIds: r.permissions.map((p) => p.permissionId),
+      }))}
+      permissions={permissions.map((p) => ({
+        id: p.id,
+        module: p.module,
+        action: p.action,
+      }))}
+    />
   );
 }

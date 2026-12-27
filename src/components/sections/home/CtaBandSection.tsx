@@ -1,4 +1,8 @@
-import { Link } from "@/modules/i18n/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { use } from "react";
+import { TrackedAnchor, TrackedLink } from "@/components/layout/TrackedLink";
+import { getPublicSiteSettings } from "@/modules/content/site-settings";
+import type { AppLocale } from "@/modules/i18n/routing";
 import { Container } from "@/components/ui/Container";
 
 export interface CtaBandSectionProps {
@@ -12,34 +16,39 @@ export function CtaBandSection({
   body,
   buttonLabel,
 }: CtaBandSectionProps) {
-  const whatsappRaw = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "";
-  const whatsappDigits = whatsappRaw.replace(/[^\d]/g, "");
+  const t = useTranslations("common");
+  const settings = use(getPublicSiteSettings(useLocale() as AppLocale));
+  const whatsappDigits = settings.whatsapp.replace(/[^\d]/g, "");
 
   return (
-    <section className="bg-royal-wine text-warm-ivory py-16 md:py-24">
+    <section className="bg-royal-wine brand-pattern text-warm-ivory py-16 md:py-20">
       <Container size="narrow" className="text-center">
-        <h2 className="text-warm-ivory font-serif text-3xl font-medium sm:text-4xl lg:text-5xl">
+        <h2 className="text-warm-ivory text-3xl tracking-tight sm:text-4xl lg:text-[44px]">
           {heading}
         </h2>
-        <p className="text-warm-ivory/85 mx-auto mt-4 max-w-xl text-base sm:text-lg">
+        <p className="text-warm-ivory/95 mx-auto mt-4 max-w-xl text-base sm:text-lg">
           {body}
         </p>
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-          <Link
+        <div className="border-warm-ivory/20 bg-warm-ivory/12 mt-9 flex flex-wrap items-center justify-center gap-4 rounded-lg border p-5">
+          <TrackedLink
+            event="cta_click"
+            placement="cta_band"
             href="/contact#consultation"
-            className="bg-warm-ivory text-royal-wine hover:bg-warm-ivory-muted inline-flex min-h-11 items-center justify-center rounded-md px-6 py-3 text-sm font-medium transition-colors"
+            className="bg-warm-ivory text-royal-wine hover:bg-dark-espresso hover:text-warm-ivory inline-flex min-h-12 items-center justify-center rounded-sm px-8 py-3.5 text-base font-semibold transition-colors"
           >
             {buttonLabel}
-          </Link>
+          </TrackedLink>
           {whatsappDigits && (
-            <a
+            <TrackedAnchor
+              event="whatsapp_click"
+              placement="cta_band"
               href={`https://wa.me/${whatsappDigits}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="border-warm-ivory/60 text-warm-ivory hover:bg-warm-ivory/10 inline-flex min-h-11 items-center justify-center rounded-md border px-6 py-3 text-sm font-medium transition-colors"
+              className="border-warm-ivory/60 text-warm-ivory hover:bg-warm-ivory/10 inline-flex min-h-12 items-center justify-center rounded-sm border px-8 py-3.5 text-base font-semibold transition-colors"
             >
-              Chat on WhatsApp
-            </a>
+              {t("whatsappLabel")}
+            </TrackedAnchor>
           )}
         </div>
       </Container>

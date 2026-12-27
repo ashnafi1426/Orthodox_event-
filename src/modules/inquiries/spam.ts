@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { getRateLimiter } from "@/lib/rate-limiter";
 
 export const MIN_SUBMIT_DURATION_MS = 2000;
 export const INQUIRY_RATE_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
@@ -11,9 +12,26 @@ export function hashClientIp(ip: string): string {
   return crypto.createHash("sha256").update(`${salt}:${ip}`).digest("hex");
 }
 
-export function checkInquiryRateLimit(
+/**
+ * Limits submissions per visitor. The counter in this process always applies; a
+ * shared Redis counter is added when several servers run the website.
+ */
+export async function checkInquiryRateLimit(
+  ipHash: string
+): Promise<{ allowed: boolean }> {
+  const local = checkLocalRateLimit(ipHash, Date.now());
+  if (!local.allowed || !process.env.UPSTASH_REDIS_REST_URL) return local;
+  const shared = await getRateLimiter().check(
+    `inquiry:${ipHash}`,
+    INQUIRY_RATE_MAX,
+    INQUIRY_RATE_WINDOW_MS
+  );
+  return { allowed: shared.allowed };
+}
+
+function checkLocalRateLimit(
   ipHash: string,
-  now: number = Date.now()
+  now: number
 ): { allowed: boolean } {
   const entry = inquiryBuckets.get(ipHash);
   if (!entry || entry.resetAt <= now) {

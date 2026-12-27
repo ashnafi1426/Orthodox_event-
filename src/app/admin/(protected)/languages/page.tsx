@@ -1,130 +1,179 @@
 import { db } from "@/lib/db";
-import { requireAdminPage } from "@/modules/auth/guard";
+import { hasDbPermission, requireAdminPage } from "@/modules/auth/guard";
+import { flattenMessages, isSafeOverride } from "@/modules/i18n/overrides";
+import { locales, type AppLocale } from "@/modules/i18n/routing";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
 import {
   LanguagesDashboard,
+  type InterfaceTextRow,
   type TranslationGapRow,
 } from "@/components/admin/cms/LanguagesDashboard";
 
-function missingFrom(localesPresent: string[]): Array<"en" | "am" | "om"> {
-  const expected: Array<"en" | "am" | "om"> = ["en", "am", "om"];
-  return expected.filter((l) => !localesPresent.includes(l));
+export const dynamic = "force-dynamic";
+
+/** Internal reference texts that visitors never read. */
+const HIDDEN_SECTIONS = ["designSystem."];
+
+type Translated = { translations: Array<{ locale: AppLocale }> };
+
+function gapRow(
+  entity: string,
+  item: Translated & { id: string },
+  label: string,
+  editHref: string
+): TranslationGapRow | null {
+  const present = item.translations.map((t) => t.locale);
+  const missingLocales = locales.filter((l) => !present.includes(l));
+  return missingLocales.length > 0
+    ? { entity, id: item.id, label, missingLocales, editHref }
+    : null;
+}
+
+async function loadInterfaceTexts(
+  stored: unknown
+): Promise<InterfaceTextRow[]> {
+  const [en, am, om] = await Promise.all(
+    locales.map(async (l) =>
+      flattenMessages(
+        (await import(`../../../../../messages/${l}.json`)).default
+      )
+    )
+  );
+  const overrides = (stored ?? {}) as Partial<Record<AppLocale, unknown>>;
+  const flat: Record<AppLocale, Record<string, string>> = {
+    en: flattenMessages(overrides.en),
+    am: flattenMessages(overrides.am),
+    om: flattenMessages(overrides.om),
+  };
+
+  return Object.keys(en ?? {})
+    .filter((key) => !HIDDEN_SECTIONS.some((s) => key.startsWith(s)))
+    .map((key) => {
+      const original = {
+        en: en?.[key] ?? "",
+        am: am?.[key] ?? "",
+        om: om?.[key] ?? "",
+      };
+      const edited: InterfaceTextRow["edited"] = {};
+      for (const locale of locales) {
+        const value = flat[locale][key];
+        if (isSafeOverride(original[locale], value)) edited[locale] = value;
+      }
+      return { key, original, edited };
+    });
 }
 
 export default async function AdminLanguagesPage() {
-  const { authorized } = await requireAdminPage("read", "languages");
+  const { authorized, user } = await requireAdminPage("read", "languages");
   if (!authorized) return <ForbiddenView />;
 
-  const [pages, services, projects, testimonials, posts, overridesSetting] =
-    await Promise.all([
-      db.page.findMany({
-        where: { deletedAt: null },
-        include: { translations: { select: { locale: true, title: true } } },
-      }),
-      db.service.findMany({
-        where: { deletedAt: null },
-        include: { translations: { select: { locale: true, title: true } } },
-      }),
-      db.portfolioProject.findMany({
-        where: { deletedAt: null },
-        include: { translations: { select: { locale: true, title: true } } },
-      }),
-      db.testimonial.findMany({
-        where: { deletedAt: null },
-        include: { translations: { select: { locale: true } } },
-      }),
-      db.blogPost.findMany({
-        where: { deletedAt: null },
-        include: { translations: { select: { locale: true, title: true } } },
-      }),
-      db.siteSetting.findUnique({ where: { key: "i18n_overrides" } }),
-    ]);
+  const translations = { select: { locale: true, title: true } } as const;
+  const where = { deletedAt: null };
+  const [
+    pages,
+    services,
+    projects,
+    testimonials,
+    posts,
+    team,
+    serviceCategories,
+    templates,
+    invitationCategories,
+    overrides,
+    canEdit,
+    canSeeProjects,
+  ] = await Promise.all([
+    db.page.findMany({ where, include: { translations } }),
+    db.service.findMany({ where, include: { translations } }),
+    db.portfolioProject.findMany({ where, include: { translations } }),
+    db.testimonial.findMany({
+      where,
+      include: { translations: { select: { locale: true } } },
+    }),
+    db.blogPost.findMany({ where, include: { translations } }),
+    db.teamMember.findMany({
+      where,
+      include: { translations: { select: { locale: true, name: true } } },
+    }),
+    db.serviceCategory.findMany({ where, include: { translations } }),
+    db.invitationTemplate.findMany({ where, include: { translations } }),
+    db.invitationCategory.findMany({ where, include: { translations } }),
+    db.siteSetting.findUnique({ where: { key: "i18n_overrides" } }),
+    hasDbPermission(user, "languages", "update"),
+    hasDbPermission(user, "portfolio", "read"),
+  ]);
 
-  const gaps: TranslationGapRow[] = [];
+  const title = (
+    item: { translations: Array<{ locale: AppLocale; title: string }> },
+    fallback: string
+  ) => item.translations.find((t) => t.locale === "en")?.title ?? fallback;
 
-  for (const p of pages) {
-    const missing = missingFrom(p.translations.map((t) => t.locale));
-    if (missing.length > 0) {
-      gaps.push({
-        entity: "Page",
-        id: p.id,
-        label: p.translations.find((t) => t.locale === "en")?.title ?? p.key,
-        missingLocales: missing,
-        editHref: `/admin/pages/${p.id}`,
-      });
-    }
-  }
-
-  for (const s of services) {
-    const missing = missingFrom(s.translations.map((t) => t.locale));
-    if (missing.length > 0) {
-      gaps.push({
-        entity: "Service",
-        id: s.id,
-        label: s.translations.find((t) => t.locale === "en")?.title ?? s.slug,
-        missingLocales: missing,
-        editHref: `/admin/services/${s.id}`,
-      });
-    }
-  }
-
-  for (const pr of projects) {
-    const missing = missingFrom(pr.translations.map((t) => t.locale));
-    if (missing.length > 0) {
-      gaps.push({
-        entity: "Portfolio",
-        id: pr.id,
-        label: pr.translations.find((t) => t.locale === "en")?.title ?? pr.slug,
-        missingLocales: missing,
-        editHref: `/admin/portfolio/${pr.id}`,
-      });
-    }
-  }
-
-  for (const tm of testimonials) {
-    const missing = missingFrom(tm.translations.map((t) => t.locale));
-    if (missing.length > 0) {
-      gaps.push({
-        entity: "Testimonial",
-        id: tm.id,
-        label: tm.authorName,
-        missingLocales: missing,
-        editHref: `/admin/testimonials/${tm.id}`,
-      });
-    }
-  }
-
-  for (const bp of posts) {
-    const missing = missingFrom(bp.translations.map((t) => t.locale));
-    if (missing.length > 0) {
-      gaps.push({
-        entity: "BlogPost",
-        id: bp.id,
-        label: bp.translations.find((t) => t.locale === "en")?.title ?? bp.slug,
-        missingLocales: missing,
-        editHref: `/admin/blog/${bp.id}`,
-      });
-    }
-  }
-
-  const initialOverrides = JSON.stringify(
-    overridesSetting?.value ?? { en: {}, am: {}, om: {} },
-    null,
-    2
-  );
+  const gaps = [
+    ...pages.map((p) =>
+      gapRow("Page", p, title(p, p.key), `/admin/pages/${p.id}`)
+    ),
+    ...services.map((s) =>
+      gapRow("Service", s, title(s, s.slug), `/admin/services/${s.id}`)
+    ),
+    ...serviceCategories.map((c) =>
+      gapRow(
+        "Service category",
+        c,
+        title(c, c.slug),
+        "/admin/services#categories"
+      )
+    ),
+    ...templates.map((t) =>
+      gapRow(
+        "Invitation template",
+        t,
+        title(t, t.slug),
+        `/admin/invitations/templates/${t.id}`
+      )
+    ),
+    ...invitationCategories.map((c) =>
+      gapRow(
+        "Invitation category",
+        c,
+        title(c, c.slug),
+        "/admin/invitations?tab=categories"
+      )
+    ),
+    ...(canSeeProjects ? projects : []).map((p) =>
+      gapRow("Portfolio", p, title(p, p.slug), `/admin/portfolio/${p.id}`)
+    ),
+    ...testimonials.map((t) =>
+      gapRow("Testimonial", t, t.authorName, `/admin/testimonials/${t.id}`)
+    ),
+    ...posts.map((p) =>
+      gapRow("Resource", p, title(p, p.slug), `/admin/blog/${p.id}`)
+    ),
+    ...team.map((m) =>
+      gapRow(
+        "Team member",
+        m,
+        m.translations.find((t) => t.locale === "en")?.name ?? m.id,
+        `/admin/team/${m.id}`
+      )
+    ),
+  ].filter((row): row is TranslationGapRow => row !== null);
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-dark-espresso text-3xl font-medium">
-          Languages & Translations
+        <h1 className="text-dark-espresso font-serif text-3xl font-medium sm:text-4xl dark:text-white">
+          Languages &amp; Translations
         </h1>
-        <p className="text-dark-espresso-muted mt-1 text-sm">
-          Track missing translations across content entities and manage UI
-          string overrides.
+        <p className="text-dark-espresso-muted mt-1 text-sm dark:text-slate-300">
+          Edit the website texts in English, Amharic and Afaan Oromoo, and see
+          what still needs a translation.
         </p>
       </div>
-      <LanguagesDashboard gaps={gaps} initialOverrides={initialOverrides} />
+      <LanguagesDashboard
+        gaps={gaps}
+        texts={await loadInterfaceTexts(overrides?.value)}
+        canEdit={canEdit}
+      />
     </div>
   );
 }

@@ -65,7 +65,14 @@ export async function saveTeamMemberAction(
 
   for (const locale of ["en", "am", "om"] as AppLocale[]) {
     const tr = data.translations[locale];
-    if (!tr.name && !tr.role) continue;
+    if (!tr.name && !tr.role) {
+      if (data.id && locale !== "en") {
+        await db.teamMemberTranslation.deleteMany({
+          where: { memberId: member.id, locale },
+        });
+      }
+      continue;
+    }
     await db.teamMemberTranslation.upsert({
       where: { memberId_locale: { memberId: member.id, locale } },
       update: {

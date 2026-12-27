@@ -165,7 +165,7 @@ export function InvitationOrderForm({
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="border-antique-gold/50 bg-warm-ivory-soft space-y-5 rounded-sm border p-6 sm:p-8"
+      className="float-card space-y-5 p-6 sm:p-8"
     >
       {bannerError && (
         <div

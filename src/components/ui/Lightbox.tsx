@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, Film, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 export interface LightboxImage {
@@ -90,8 +90,21 @@ export function Lightbox({
             className="group border-warm-ivory-border bg-warm-ivory-muted relative aspect-[4/3] w-full cursor-pointer overflow-hidden rounded-sm border text-left"
           >
             {image.type === "VIDEO" ? (
-              <div className="bg-dark-espresso text-warm-ivory flex h-full w-full items-center justify-center">
-                <Film className="h-8 w-8" aria-hidden="true" />
+              <div className="bg-dark-espresso text-warm-ivory relative h-full w-full">
+                <video
+                  src={`${image.src}#t=0.1`}
+                  preload="metadata"
+                  muted
+                  playsInline
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  className="h-full w-full object-cover"
+                />
+                <span className="absolute inset-0 flex items-center justify-center">
+                  <span className="bg-espresso/70 rounded-full p-3">
+                    <Play className="h-7 w-7" aria-hidden="true" />
+                  </span>
+                </span>
               </div>
             ) : (
               <Image
@@ -115,22 +128,27 @@ export function Lightbox({
           onClick={() => setActiveIndex(null)}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
-          className="bg-dark-espresso/90 animate-fade-in fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="bg-espresso/95 animate-fade-in fixed inset-0 z-50 flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
             className="relative flex w-full max-w-4xl flex-col items-center gap-4"
           >
-            <button
-              type="button"
-              onClick={() => setActiveIndex(null)}
-              aria-label={closeLabel}
-              className="bg-dark-espresso/70 text-warm-ivory hover:bg-dark-espresso ml-auto inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-sm"
-            >
-              <X className="h-5 w-5" aria-hidden="true" />
-            </button>
+            <div className="flex w-full items-center justify-between gap-4">
+              <span className="text-gold text-xs font-semibold tracking-widest uppercase tabular-nums">
+                {activeIndex + 1} / {images.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveIndex(null)}
+                aria-label={closeLabel}
+                className="bg-espresso text-ivory border-ivory/30 hover:bg-ivory/10 focus-visible:ring-gold inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-sm border focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
 
-            <div className="bg-dark-espresso relative aspect-[16/10] w-full overflow-hidden rounded-sm">
+            <div className="bg-espresso relative aspect-[16/10] w-full overflow-hidden rounded-sm">
               {activeImage.type === "VIDEO" ? (
                 <video
                   src={activeImage.src}
@@ -149,7 +167,7 @@ export function Lightbox({
               )}
             </div>
 
-            <div className="text-warm-ivory flex w-full items-center justify-between gap-4">
+            <div className="text-ivory flex w-full items-center justify-between gap-4">
               <button
                 type="button"
                 onClick={() =>
@@ -158,12 +176,12 @@ export function Lightbox({
                   )
                 }
                 aria-label={previousLabel}
-                className="border-warm-ivory/30 hover:bg-warm-ivory/10 inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-sm border px-3"
+                className="border-ivory/30 text-ivory hover:bg-ivory/10 focus-visible:ring-gold inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-sm border px-3 focus-visible:ring-2 focus-visible:outline-none"
               >
                 <ChevronLeft className="h-5 w-5" aria-hidden="true" />
               </button>
 
-              <p className="text-warm-ivory-muted text-center text-sm">
+              <p className="text-ivory/90 text-center text-sm">
                 {activeImage.caption || activeImage.alt}
               </p>
 
@@ -173,7 +191,7 @@ export function Lightbox({
                   setActiveIndex((activeIndex + 1) % images.length)
                 }
                 aria-label={nextLabel}
-                className="border-warm-ivory/30 hover:bg-warm-ivory/10 inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-sm border px-3"
+                className="border-ivory/30 text-ivory hover:bg-ivory/10 focus-visible:ring-gold inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-sm border px-3 focus-visible:ring-2 focus-visible:outline-none"
               >
                 <ChevronRight className="h-5 w-5" aria-hidden="true" />
               </button>

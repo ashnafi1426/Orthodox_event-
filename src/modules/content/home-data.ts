@@ -1,7 +1,10 @@
 import { db } from "@/lib/db";
 import { getLocalized } from "@/modules/i18n/localized";
 import type { AppLocale } from "@/modules/i18n/routing";
-import { canExposePortfolioMedia } from "@/modules/media/usage";
+import {
+  PUBLIC_COVER_MEDIA,
+  canExposePortfolioMedia,
+} from "@/modules/media/usage";
 import { mergeSiteImages } from "@/modules/content/site-images";
 
 function toLocaleMap<T extends { locale: AppLocale }>(
@@ -29,7 +32,10 @@ export async function getHomepageData(locale: AppLocale) {
       include: { translations: true },
     }),
     db.serviceCategory.findMany({
-      where: { deletedAt: null },
+      where: {
+        deletedAt: null,
+        services: { some: { deletedAt: null, status: "PUBLISHED" } },
+      },
       orderBy: { order: "asc" },
       take: 5,
       include: { translations: true },
@@ -47,7 +53,7 @@ export async function getHomepageData(locale: AppLocale) {
       include: {
         translations: true,
         media: {
-          where: { media: { deletedAt: null, clientApproved: true } },
+          where: { media: PUBLIC_COVER_MEDIA },
           orderBy: { order: "asc" },
           take: 1,
           include: { media: true },
@@ -65,7 +71,7 @@ export async function getHomepageData(locale: AppLocale) {
       include: {
         translations: true,
         media: {
-          where: { media: { deletedAt: null, clientApproved: true } },
+          where: { media: PUBLIC_COVER_MEDIA },
           orderBy: { order: "asc" },
           take: 1,
           include: { media: true },

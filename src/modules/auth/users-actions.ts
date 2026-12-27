@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { Resend } from "resend";
 import { db } from "@/lib/db";
+import { sendEmail } from "@/lib/email";
 import { writeAuditLog } from "./audit";
 import { requirePermission } from "./guard";
 import { generateResetToken, hashPassword } from "./password";
@@ -269,22 +269,19 @@ export async function sendUserPasswordResetAction(
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
   const resetUrl = `${siteUrl}/admin/reset-password?token=${rawToken}`;
-  const resendKey = process.env.RESEND_API_KEY;
+  const sent = await sendEmail({
+    to: target.email,
+    subject: "SEPHÉLIA Admin — Password Reset",
+    text: `An administrator initiated a password reset for your account. Use this single-use link (valid for 1 hour):\n\n${resetUrl}`,
+  });
 
-  if (resendKey && !resendKey.startsWith("re_dev_")) {
-    const resend = new Resend(resendKey);
-    await resend.emails.send({
-      from: process.env.CONTACT_EMAIL_TO || "noreply@sephelia.com",
-      to: target.email,
-      subject: "SEPHÉLIA Admin — Password Reset",
-      text: `An administrator initiated a password reset for your account. Use this single-use link (valid for 1 hour):\n\n${resetUrl}`,
-    });
-  }
-
-  return {
-    ok: true,
-    message: "Single-use password reset link generated.",
-  };
+  return sent
+    ? { ok: true, message: "The password reset link was sent by email." }
+    : {
+        ok: false,
+        message:
+          "The email could not be sent. Check the email settings of the server.",
+      };
 }
 
 export async function updateAdminUserAction(input: {

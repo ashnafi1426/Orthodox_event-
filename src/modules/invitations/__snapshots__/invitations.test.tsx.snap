@@ -253,7 +253,7 @@ exports[`InvitationRenderer snapshots across en/am/om > renders consistent snaps
     </div>
   </div>
   <footer
-    class="border-t px-6 py-3 text-center text-[11px] tracking-[0.16em] uppercase border-warm-ivory-border text-dark-espresso-muted"
+    class="border-t px-6 py-3 text-center text-xs tracking-[0.16em] uppercase border-warm-ivory-border text-dark-espresso-muted"
   >
     SEPHÉLIA
   </footer>
@@ -268,7 +268,7 @@ exports[`InvitationRenderer snapshots across en/am/om > renders consistent snaps
   lang="am"
 >
   <header
-    class="px-6 py-8 text-center sm:px-10 sm:py-10 border-b border-antique-gold/40"
+    class="px-6 py-8 text-center sm:px-10 sm:py-10 border-antique-gold/40 border-b"
   >
     <p
       class="text-xs font-semibold tracking-[0.22em] uppercase text-antique-gold"
@@ -513,7 +513,7 @@ exports[`InvitationRenderer snapshots across en/am/om > renders consistent snaps
     </div>
   </div>
   <footer
-    class="border-t px-6 py-3 text-center text-[11px] tracking-[0.16em] uppercase border-antique-gold/25 text-warm-ivory/65"
+    class="border-t px-6 py-3 text-center text-xs tracking-[0.16em] uppercase border-antique-gold/25 text-warm-ivory/65"
   >
     SEPHÉLIA
   </footer>
@@ -773,7 +773,7 @@ exports[`InvitationRenderer snapshots across en/am/om > renders consistent snaps
     </div>
   </div>
   <footer
-    class="border-t px-6 py-3 text-center text-[11px] tracking-[0.16em] uppercase border-warm-ivory-border text-dark-espresso-muted"
+    class="border-t px-6 py-3 text-center text-xs tracking-[0.16em] uppercase border-warm-ivory-border text-dark-espresso-muted"
   >
     SEPHÉLIA
   </footer>

@@ -27,10 +27,7 @@ export function Card({
 }: CardProps) {
   return (
     <article
-      className={cn(
-        "group border-warm-ivory-border bg-warm-ivory-soft flex flex-col overflow-hidden rounded-sm border transition-shadow duration-200 hover:shadow-md",
-        className
-      )}
+      className={cn("group lift-card flex flex-col overflow-hidden", className)}
       {...props}
     >
       {imageSrc && (

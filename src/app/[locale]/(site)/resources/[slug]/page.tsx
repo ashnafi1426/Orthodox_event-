@@ -11,6 +11,7 @@ import {
   buildBreadcrumbListJsonLd,
   buildFaqPageJsonLd,
 } from "@/modules/seo/jsonld";
+import { PageHero } from "@/components/sections/PageHero";
 import { Accordion } from "@/components/ui/Accordion";
 import { Badge } from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
@@ -98,15 +99,17 @@ export default async function ResourceDetailPage({
         />
       )}
 
-      <Section
+      <PageHero
+        compact
         eyebrow={`${tRes(`kind${resource.kind}`)} · ${tRes("readingTime", {
           minutes: resource.readingTimeMinutes,
         })}`}
-        heading={resource.title}
-        headingAs="h1"
+        title={resource.title}
         intro={resource.excerpt}
-        tone="ivory"
-      >
+        imageSrc={resource.coverImage}
+      />
+
+      <Section tone="soft">
         <div className="mb-8">
           <ResourceActionsBar
             title={resource.title}
@@ -135,7 +138,7 @@ export default async function ResourceDetailPage({
               />
             )}
 
-            <div className="border-antique-gold/50 bg-warm-ivory-soft rounded-sm border p-8">
+            <div className="float-card p-8">
               <h2 className="text-dark-espresso text-2xl font-medium">
                 {tRes("ctaHeading")}
               </h2>
@@ -152,10 +155,7 @@ export default async function ResourceDetailPage({
 
           <aside className="space-y-6 lg:col-span-4">
             {resource.headings.length > 0 && resource.kind !== "FAQ" && (
-              <nav
-                aria-label={tRes("tocHeading")}
-                className="border-warm-ivory-border bg-warm-ivory-soft rounded-sm border p-6"
-              >
+              <nav aria-label={tRes("tocHeading")} className="float-card p-6">
                 <h2 className="text-royal-wine mb-3 text-sm font-semibold tracking-[0.14em] uppercase">
                   {tRes("tocHeading")}
                 </h2>
@@ -178,7 +178,7 @@ export default async function ResourceDetailPage({
             )}
 
             {resource.related.length > 0 && (
-              <div className="border-warm-ivory-border bg-warm-ivory-soft rounded-sm border p-6">
+              <div className="float-card p-6">
                 <h2 className="text-royal-wine mb-4 text-sm font-semibold tracking-[0.14em] uppercase">
                   {tRes("relatedHeading")}
                 </h2>

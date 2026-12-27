@@ -6,29 +6,18 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { routing, type AppLocale } from "@/modules/i18n/routing";
 import { Link } from "@/modules/i18n/navigation";
 import { sanitizeRichTextHtml } from "@/modules/content/sanitize";
-import {
-  getPublicPortfolioBySlug,
-  getPublicPortfolioSlugs,
-} from "@/modules/portfolio/public-portfolio";
+import { getPublicPortfolioBySlug } from "@/modules/portfolio/public-portfolio";
 import { buildLocalizedMetadata } from "@/modules/seo/metadata";
 import {
   buildBreadcrumbListJsonLd,
   buildImageGalleryJsonLd,
 } from "@/modules/seo/jsonld";
+import { PageHero } from "@/components/sections/PageHero";
 import { Badge } from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
 import { Lightbox } from "@/components/ui/Lightbox";
 import { Section } from "@/components/ui/Section";
 import { SephImage } from "@/components/ui/SephImage";
-
-export const revalidate = 3600;
-
-export async function generateStaticParams() {
-  const slugs = await getPublicPortfolioSlugs();
-  return routing.locales.flatMap((locale) =>
-    slugs.map((slug) => ({ locale, slug }))
-  );
-}
 
 export async function generateMetadata({
   params,
@@ -50,6 +39,7 @@ export async function generateMetadata({
     pathname: `/portfolio/${slug}`,
     title: `${project.title} | SEPHÉLIA Orthodox Events`,
     description: project.concept || undefined,
+    ogImage: project.coverUrl ?? undefined,
   });
 }
 
@@ -106,15 +96,17 @@ export default async function PortfolioDetailPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(galleryJsonLd) }}
       />
 
-      <Section
+      <PageHero
+        compact
         eyebrow={tPortfolio(`cat${project.category}`)}
-        heading={project.title}
-        headingAs="h1"
+        title={project.title}
         intro={[project.location, project.eventDate]
           .filter(Boolean)
           .join(" · ")}
-        tone="ivory"
-      >
+        imageSrc={project.gallery.find((g) => g.type === "IMAGE")?.src}
+      />
+
+      <Section tone="soft">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-8">
             {cleanDescription && (
@@ -125,7 +117,7 @@ export default async function PortfolioDetailPage({
             )}
 
             {project.concept && (
-              <div className="border-warm-ivory-border bg-warm-ivory-soft rounded-sm border p-6">
+              <div className="float-card p-6">
                 <h2 className="text-royal-wine text-xl font-medium">
                   {tPortfolio("conceptHeading")}
                 </h2>
@@ -138,7 +130,7 @@ export default async function PortfolioDetailPage({
 
           <aside className="space-y-6 lg:col-span-4">
             {project.servicesProvided.length > 0 && (
-              <div className="border-warm-ivory-border bg-warm-ivory-soft rounded-sm border p-6">
+              <div className="float-card p-6">
                 <h2 className="text-dark-espresso text-lg font-medium">
                   {tPortfolio("servicesProvidedHeading")}
                 </h2>
@@ -152,7 +144,7 @@ export default async function PortfolioDetailPage({
               </div>
             )}
 
-            <div className="border-warm-ivory-border bg-warm-ivory-soft rounded-sm border p-6">
+            <div className="float-card p-6">
               <Link
                 href={`/contact?project=${project.slug}#consultation`}
                 className={buttonClasses({
@@ -183,7 +175,7 @@ export default async function PortfolioDetailPage({
 
         {(project.previous || project.next) && (
           <nav
-            aria-label="Adjacent projects"
+            aria-label={tPortfolio("adjacentLabel")}
             className="border-warm-ivory-border mt-16 flex flex-wrap items-center justify-between gap-4 border-t pt-8"
           >
             {project.previous ? (
@@ -216,13 +208,13 @@ export default async function PortfolioDetailPage({
       </Section>
 
       {project.related.length > 0 && (
-        <Section heading={tPortfolio("relatedHeading")} tone="soft">
+        <Section heading={tPortfolio("relatedHeading")} tone="ivory">
           <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
             {project.related.map((rel) => (
               <Link
                 key={rel.id}
                 href={`/portfolio/${rel.slug}`}
-                className="group border-warm-ivory-border bg-warm-ivory overflow-hidden rounded-sm border"
+                className="group lift-card overflow-hidden"
               >
                 <div className="bg-warm-ivory-muted relative aspect-[4/3]">
                   {rel.imageUrl && (

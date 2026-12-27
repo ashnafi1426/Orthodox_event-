@@ -27,8 +27,10 @@ vi.mock("@/modules/auth/auth", () => ({
   })),
 }));
 
-vi.mock("@/lib/db", () => ({
-  db: {
+vi.mock("@/lib/db", () => {
+  const db = {
+    $transaction: vi.fn((run: (tx: unknown) => unknown) => run(db)),
+    mediaAsset: { findMany: vi.fn(async () => []) },
     adminUser: {
       findUnique: vi.fn(async () => ({
         id: "admin-1",
@@ -41,6 +43,7 @@ vi.mock("@/lib/db", () => ({
       })),
     },
     portfolioProject: {
+      findUnique: vi.fn(async () => null),
       findFirst: mockFindFirst,
       findMany: mockFindMany,
       count: mockCount,
@@ -57,8 +60,9 @@ vi.mock("@/lib/db", () => ({
     auditLog: {
       create: vi.fn(async () => ({ id: "audit-1" })),
     },
-  },
-}));
+  };
+  return { db };
+});
 
 import {
   getPublicPortfolioBySlug,

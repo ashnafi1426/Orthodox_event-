@@ -7,19 +7,19 @@ describe("Button", () => {
   it("renders primary wine variant by default with >=44px min-height class", () => {
     render(<Button>Request a Consultation</Button>);
     const btn = screen.getByRole("button", { name: "Request a Consultation" });
-    expect(btn).toHaveClass("bg-royal-wine");
+    expect(btn).toHaveClass("bg-wine");
     expect(btn).toHaveClass("min-h-11");
   });
 
   it("renders secondary outline and gold variants", () => {
     const { rerender } = render(<Button variant="secondary">Outline</Button>);
     expect(screen.getByRole("button", { name: "Outline" })).toHaveClass(
-      "border-royal-wine"
+      "border-espresso/55"
     );
 
     rerender(<Button variant="gold">Gold Accent</Button>);
     expect(screen.getByRole("button", { name: "Gold Accent" })).toHaveClass(
-      "bg-antique-gold"
+      "bg-gold"
     );
   });
 

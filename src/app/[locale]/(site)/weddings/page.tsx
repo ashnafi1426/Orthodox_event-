@@ -5,14 +5,23 @@ import { db } from "@/lib/db";
 import { getLocalized } from "@/modules/i18n/localized";
 import { routing, type AppLocale } from "@/modules/i18n/routing";
 import { Link } from "@/modules/i18n/navigation";
-import { sanitizeRichTextHtml } from "@/modules/content/sanitize";
+import { getPublicSiteSettings } from "@/modules/content/site-settings";
 import { getSiteImages } from "@/modules/content/site-images";
-import { canExposePortfolioMedia } from "@/modules/media/usage";
-import { buildLocalizedMetadata } from "@/modules/seo/metadata";
+import {
+  PUBLIC_COVER_MEDIA,
+  canExposePortfolioMedia,
+} from "@/modules/media/usage";
+import {
+  buildCmsPageMetadata,
+  getCmsPage,
+} from "@/modules/content/public-pages";
 import { buildBreadcrumbListJsonLd } from "@/modules/seo/jsonld";
 import { ArrowRight } from "lucide-react";
+import { PageHero } from "@/components/sections/PageHero";
+import { StepGrid } from "@/components/ui/StepGrid";
 import { buttonClasses } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
+import { PhotoFallback } from "@/components/ui/PhotoFallback";
 import { Section } from "@/components/ui/Section";
 import { SephImage } from "@/components/ui/SephImage";
 import { WeddingInquiryForm } from "@/components/forms/WeddingInquiryForm";
@@ -31,7 +40,8 @@ export async function generateMetadata({
     namespace: "weddings",
   });
 
-  return buildLocalizedMetadata({
+  return buildCmsPageMetadata({
+    key: "weddings",
     locale: resolvedLocale,
     pathname: "/weddings",
     title: `${t("title")} | SEPHÉLIA Orthodox Events`,
@@ -49,53 +59,47 @@ export default async function WeddingsPage({
     ? locale
     : routing.defaultLocale;
 
-  const [tCommon, tNav, tWeddings, weddingsPage, projectsRaw, siteImages] =
-    await Promise.all([
-      getTranslations({ locale: resolvedLocale, namespace: "common" }),
-      getTranslations({ locale: resolvedLocale, namespace: "nav" }),
-      getTranslations({ locale: resolvedLocale, namespace: "weddings" }),
-      db.page.findFirst({
-        where: { key: "weddings", status: "PUBLISHED", deletedAt: null },
-        include: { translations: true },
-      }),
-      db.portfolioProject.findMany({
-        where: {
-          deletedAt: null,
-          status: "PUBLISHED",
-          clientPermissionGranted: true,
-          category: "ORTHODOX_WEDDING",
+  const [
+    tCommon,
+    tNav,
+    tWeddings,
+    weddingsPage,
+    settings,
+    projectsRaw,
+    siteImages,
+  ] = await Promise.all([
+    getTranslations({ locale: resolvedLocale, namespace: "common" }),
+    getTranslations({ locale: resolvedLocale, namespace: "nav" }),
+    getTranslations({ locale: resolvedLocale, namespace: "weddings" }),
+    getCmsPage("weddings", resolvedLocale),
+    getPublicSiteSettings(resolvedLocale),
+    db.portfolioProject.findMany({
+      where: {
+        deletedAt: null,
+        status: "PUBLISHED",
+        clientPermissionGranted: true,
+        category: "ORTHODOX_WEDDING",
+      },
+      orderBy: [{ isFeatured: "desc" }, { updatedAt: "desc" }],
+      take: 6,
+      include: {
+        translations: true,
+        media: {
+          where: { media: PUBLIC_COVER_MEDIA },
+          orderBy: { order: "asc" },
+          take: 1,
+          include: { media: true },
         },
-        orderBy: [{ isFeatured: "desc" }, { updatedAt: "desc" }],
-        take: 6,
-        include: {
-          translations: true,
-          media: {
-            where: { media: { deletedAt: null, clientApproved: true } },
-            orderBy: { order: "asc" },
-            take: 1,
-            include: { media: true },
-          },
-        },
-      }),
-      getSiteImages(),
-    ]);
+      },
+    }),
+    getSiteImages(),
+  ]);
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
   const breadcrumbJsonLd = buildBreadcrumbListJsonLd([
     { name: tNav("home"), url: `${siteUrl}/${resolvedLocale}` },
     { name: tNav("weddings"), url: `${siteUrl}/${resolvedLocale}/weddings` },
   ]);
-
-  const pageTrMap: Partial<
-    Record<AppLocale, NonNullable<typeof weddingsPage>["translations"][number]>
-  > = {};
-  for (const tr of weddingsPage?.translations ?? []) {
-    pageTrMap[tr.locale] = tr;
-  }
-  const cmsWeddings = getLocalized(pageTrMap, resolvedLocale).value;
-  const cmsHtml = ((cmsWeddings?.body as { html?: string }) ?? {}).html ?? "";
-  const hasCustomCmsCopy =
-    Boolean(cmsHtml) && !cmsHtml.includes("[PLACEHOLDER");
 
   const projects = projectsRaw
     .filter((p) => canExposePortfolioMedia(p))
@@ -139,61 +143,38 @@ export default async function WeddingsPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
 
-      {/* 1. Dark Espresso Two-Column Hero */}
-      <section className="bg-dark-espresso text-warm-ivory py-14 lg:py-20">
-        <Container>
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
-            <div className="space-y-5 lg:col-span-6">
-              <p className="text-antique-gold text-xs font-semibold tracking-[0.22em] uppercase">
-                {tWeddings("eyebrow")}
-              </p>
-              <h1 className="text-warm-ivory font-serif text-4xl leading-[1.12] font-medium tracking-tight sm:text-5xl">
-                {tWeddings("planningHeading")}
-              </h1>
-              <p className="text-warm-ivory-muted max-w-xl text-base leading-relaxed sm:text-lg">
-                {tWeddings("intro")}
-              </p>
-              <div className="flex flex-wrap gap-3 pt-2">
-                <Link
-                  href="/services#orthodox-weddings"
-                  className={buttonClasses({ variant: "primary", size: "lg" })}
-                >
-                  {tWeddings("exploreServices")}
-                </Link>
-                <a
-                  href="#wedding-consultation"
-                  className="border-warm-ivory/45 text-warm-ivory hover:bg-warm-ivory/10 inline-flex min-h-11 items-center justify-center rounded-md border px-6 py-3 text-sm font-medium transition-colors"
-                >
-                  {tCommon("requestConsultation")}
-                </a>
-              </div>
-            </div>
-
-            <div className="lg:col-span-6">
-              <div className="border-antique-gold/30 bg-dark-espresso-hover overflow-hidden rounded-xl border shadow-lg">
-                <SephImage
-                  src={siteImages.weddingsHero}
-                  alt={tWeddings("heroImageAlt")}
-                  width={1200}
-                  height={900}
-                  priority
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                  className="aspect-[4/3] w-full object-cover object-top"
-                />
-              </div>
-            </div>
-          </div>
-        </Container>
-      </section>
+      {/* 1. Photo banner */}
+      <PageHero
+        eyebrow={tWeddings("eyebrow")}
+        title={tWeddings("planningHeading")}
+        intro={tWeddings("intro")}
+        imageSrc={weddingsPage?.heroImage || siteImages.weddingsHero}
+        imageAlt={tWeddings("heroImageAlt")}
+      >
+        <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:flex-wrap">
+          <Link
+            href="/services#orthodox-weddings"
+            className={buttonClasses({ variant: "primary", size: "lg" })}
+          >
+            {tWeddings("exploreServices")}
+          </Link>
+          <a
+            href="#consultation"
+            className="border-warm-ivory/60 text-warm-ivory hover:bg-warm-ivory hover:text-dark-espresso inline-flex min-h-12 items-center justify-center rounded-sm border px-7 py-3.5 text-base font-semibold transition-colors"
+          >
+            {tCommon("requestConsultation")}
+          </a>
+        </div>
+      </PageHero>
 
       {/* 2. Wedding Experiences (Teklil, Reception & Melse) */}
-      <section className="bg-warm-ivory py-16 md:py-20">
+      <section className="bg-warm-ivory-soft py-16 md:py-24">
         <Container>
           <div className="mx-auto mb-12 max-w-2xl text-center">
             <p className="text-royal-wine text-xs font-semibold tracking-[0.18em] uppercase">
               {tWeddings("culturalEyebrow")}
             </p>
-            <h2 className="text-dark-espresso mt-2 font-serif text-3xl font-medium sm:text-4xl">
+            <h2 className="text-dark-espresso mt-3 text-3xl tracking-tight sm:text-4xl lg:text-[44px]">
               {tWeddings("culturalHeading")}
             </h2>
           </div>
@@ -221,7 +202,7 @@ export default async function WeddingsPage({
             ].map((card) => (
               <article
                 key={card.title}
-                className="group border-warm-ivory-border bg-warm-ivory-soft flex flex-col overflow-hidden rounded-xl border shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                className="group lift-card flex flex-col overflow-hidden"
               >
                 <div className="bg-warm-ivory-muted relative aspect-[16/10] w-full overflow-hidden">
                   <SephImage
@@ -259,15 +240,15 @@ export default async function WeddingsPage({
           </div>
 
           <div className="mx-auto mt-10 max-w-3xl">
-            {hasCustomCmsCopy ? (
+            {weddingsPage?.html ? (
               <div
                 className="prose prose-base text-dark-espresso-muted max-w-none"
                 dangerouslySetInnerHTML={{
-                  __html: sanitizeRichTextHtml(cmsHtml),
+                  __html: weddingsPage.html,
                 }}
               />
             ) : (
-              <p className="border-warm-ivory-border bg-warm-ivory-soft text-dark-espresso-muted rounded-xl border p-6 text-center text-sm">
+              <p className="text-dark-espresso-muted text-center text-base leading-relaxed">
                 {tWeddings("culturalBody")}
               </p>
             )}
@@ -279,27 +260,15 @@ export default async function WeddingsPage({
       <Section
         eyebrow={tWeddings("processEyebrow")}
         heading={tWeddings("processHeading")}
-        tone="soft"
-        centered
+        tone="ivory"
       >
-        <ol className="grid grid-cols-1 gap-8 text-left sm:grid-cols-2 lg:grid-cols-6">
-          {timelineSteps.map((label, idx) => (
-            <li
-              key={label}
-              className="border-antique-gold/70 space-y-2.5 border-t pt-4"
-            >
-              <span className="text-royal-wine block font-mono text-xs font-semibold">
-                0{idx + 1}
-              </span>
-              <h3 className="text-dark-espresso text-base font-medium">
-                {label}
-              </h3>
-            </li>
-          ))}
-        </ol>
+        <StepGrid
+          columns={6}
+          items={timelineSteps.map((title) => ({ title }))}
+        />
         <div className="mt-10 flex justify-center">
           <a
-            href="#wedding-consultation"
+            href="#consultation"
             className={buttonClasses({ variant: "primary", size: "lg" })}
           >
             {tCommon("requestConsultation")}
@@ -311,7 +280,7 @@ export default async function WeddingsPage({
       <Section
         eyebrow={tWeddings("portfolioEyebrow")}
         heading={tWeddings("portfolioHeading")}
-        tone="ivory"
+        tone="soft"
       >
         {projects.length === 0 ? (
           <div className="border-warm-ivory-border bg-warm-ivory-soft text-dark-espresso-muted rounded-sm border border-dashed p-8 text-center text-sm">
@@ -323,7 +292,7 @@ export default async function WeddingsPage({
               <Link
                 key={proj.id}
                 href={`/portfolio/${proj.slug}`}
-                className="group border-warm-ivory-border bg-warm-ivory-soft overflow-hidden rounded-sm border transition-shadow hover:shadow-md"
+                className="group lift-card overflow-hidden"
               >
                 <div className="bg-warm-ivory-muted relative aspect-[4/3] w-full">
                   {proj.imageUrl ? (
@@ -334,9 +303,7 @@ export default async function WeddingsPage({
                       sizes="(max-width: 768px) 100vw, 33vw"
                     />
                   ) : (
-                    <div className="text-dark-espresso-muted flex h-full items-end p-4 text-xs">
-                      [PLACEHOLDER – couple photo]
-                    </div>
+                    <PhotoFallback />
                   )}
                 </div>
                 <div className="space-y-2 p-5">
@@ -371,14 +338,15 @@ export default async function WeddingsPage({
         eyebrow={tWeddings("consultEyebrow")}
         heading={tWeddings("consultHeading")}
         intro={tWeddings("consultIntro")}
-        tone="soft"
+        tone="ivory"
         containerSize="narrow"
       >
         <WeddingInquiryForm
           turnstileSiteKey={
             process.env.TURNSTILE_SITE_KEY || "1x00000000000000000000AA"
           }
-          whatsappNumber={process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || ""}
+          whatsappNumber={settings.whatsapp}
+          budgetRanges={settings.budgetRanges}
         />
       </Section>
     </>

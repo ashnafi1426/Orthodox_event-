@@ -2,15 +2,18 @@ import type { Metadata } from "next";
 import { hasLocale } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { db } from "@/lib/db";
+import { PageHero } from "@/components/sections/PageHero";
+import { PhotoFallback } from "@/components/ui/PhotoFallback";
 import { getLocalized } from "@/modules/i18n/localized";
 import { routing, type AppLocale } from "@/modules/i18n/routing";
 import { Link } from "@/modules/i18n/navigation";
-import { sanitizeRichTextHtml } from "@/modules/content/sanitize";
 import { getSiteImages } from "@/modules/content/site-images";
-import { buildLocalizedMetadata } from "@/modules/seo/metadata";
+import {
+  buildCmsPageMetadata,
+  getCmsPage,
+} from "@/modules/content/public-pages";
 import { buildBreadcrumbListJsonLd } from "@/modules/seo/jsonld";
 import { buttonClasses } from "@/components/ui/Button";
-import { Container } from "@/components/ui/Container";
 import { Section } from "@/components/ui/Section";
 import { SephImage } from "@/components/ui/SephImage";
 import { CtaBandSection } from "@/components/sections/home/CtaBandSection";
@@ -29,7 +32,8 @@ export async function generateMetadata({
     namespace: "about",
   });
 
-  return buildLocalizedMetadata({
+  return buildCmsPageMetadata({
+    key: "about",
     locale: resolvedLocale,
     pathname: "/about",
     title: `${tAbout("title")} | SEPHÉLIA Orthodox Events`,
@@ -52,10 +56,7 @@ export default async function AboutPage({
       getTranslations({ locale: resolvedLocale, namespace: "nav" }),
       getTranslations({ locale: resolvedLocale, namespace: "about" }),
       getTranslations({ locale: resolvedLocale, namespace: "home" }),
-      db.page.findFirst({
-        where: { key: "about", status: "PUBLISHED", deletedAt: null },
-        include: { translations: true },
-      }),
+      getCmsPage("about", resolvedLocale),
       db.teamMember.findMany({
         where: { visible: true, deletedAt: null },
         orderBy: { order: "asc" },
@@ -69,17 +70,6 @@ export default async function AboutPage({
     { name: tNav("home"), url: `${siteUrl}/${resolvedLocale}` },
     { name: tNav("about"), url: `${siteUrl}/${resolvedLocale}/about` },
   ]);
-
-  const pageTrMap: Partial<
-    Record<AppLocale, NonNullable<typeof aboutPage>["translations"][number]>
-  > = {};
-  for (const tr of aboutPage?.translations ?? []) {
-    pageTrMap[tr.locale] = tr;
-  }
-  const cmsAbout = getLocalized(pageTrMap, resolvedLocale).value;
-  const cmsHtml = ((cmsAbout?.body as { html?: string }) ?? {}).html ?? "";
-  const hasCustomCmsStory =
-    Boolean(cmsHtml) && !cmsHtml.includes("[PLACEHOLDER");
 
   const coreValues = [
     { title: tAbout("value1Title"), desc: tAbout("value1Desc") },
@@ -113,69 +103,42 @@ export default async function AboutPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
 
-      {/* 1. Dark Espresso Hero & Our Story */}
-      <section className="bg-dark-espresso text-warm-ivory py-14 md:py-20">
-        <Container>
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
-            <div className="space-y-5 lg:col-span-6">
-              <p className="text-antique-gold text-xs font-semibold tracking-[0.2em] uppercase">
-                {tAbout("eyebrow")}
-              </p>
-              <h1 className="text-warm-ivory font-serif text-4xl leading-[1.12] font-medium sm:text-5xl">
-                {tAbout("title")}
-              </h1>
-              {hasCustomCmsStory ? (
-                <div
-                  className="prose prose-invert prose-sm text-warm-ivory-muted max-w-none"
-                  dangerouslySetInnerHTML={{
-                    __html: sanitizeRichTextHtml(cmsHtml),
-                  }}
-                />
-              ) : (
-                <div className="text-warm-ivory-muted space-y-3 text-base leading-relaxed">
-                  <p>{tAbout("storyParagraph1")}</p>
-                  <p>{tAbout("storyParagraph2")}</p>
-                </div>
-              )}
-              <div className="border-antique-gold/40 border-t pt-4">
-                <blockquote className="font-heading text-antique-gold text-xl leading-snug italic">
-                  “{tAbout("storyExcerpt")}”
-                </blockquote>
-              </div>
-            </div>
-
-            <div className="lg:col-span-6">
-              <div className="border-antique-gold/25 bg-dark-espresso-hover relative aspect-[4/3] w-full overflow-hidden rounded-xl border shadow-lg">
-                <SephImage
-                  src={siteImages.aboutHero}
-                  alt={tAbout("heroPhotoPlaceholder")}
-                  fill
-                  priority
-                  className="object-cover object-top"
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                />
-              </div>
-            </div>
+      {/* 1. Photo banner & Our Story */}
+      <PageHero
+        eyebrow={tAbout("eyebrow")}
+        title={tAbout("title")}
+        imageSrc={aboutPage?.heroImage || siteImages.aboutHero}
+        imageAlt={tAbout("heroPhotoPlaceholder")}
+      >
+        {aboutPage?.html ? (
+          <div
+            className="prose prose-invert prose-sm text-ivory/90 max-w-none"
+            dangerouslySetInnerHTML={{ __html: aboutPage.html }}
+          />
+        ) : (
+          <div className="text-ivory/90 space-y-3 text-base leading-relaxed">
+            <p>{tAbout("storyParagraph1")}</p>
+            <p>{tAbout("storyParagraph2")}</p>
           </div>
-        </Container>
-      </section>
+        )}
+        <blockquote className="glass-panel font-heading text-ivory px-6 py-5 text-xl leading-snug italic">
+          “{tAbout("storyExcerpt")}”
+        </blockquote>
+      </PageHero>
 
       {/* 2. The Meaning Behind SEPHÉLIA */}
-      <Section tone="soft" containerSize="narrow" centered>
-        <h2 className="text-royal-wine font-serif text-3xl font-medium sm:text-4xl">
+      <Section tone="soft" containerSize="narrow" className="text-center">
+        <h2 className="text-espresso text-3xl tracking-tight sm:text-4xl lg:text-[44px]">
           {tAbout("meaningHeading")}
         </h2>
-        <p className="font-heading text-royal-wine mt-8 text-3xl font-semibold tracking-[0.14em] uppercase sm:text-4xl">
+        <p className="font-heading text-wine mt-8 text-3xl font-semibold tracking-[0.14em] uppercase sm:text-4xl">
           SEPHÉLIA
         </p>
-        <p className="text-dark-espresso mt-2 text-base font-medium tracking-wider">
+        <p className="text-espresso mt-2 text-base font-medium tracking-wider">
           ሴፌሊያ
         </p>
-        <div
-          aria-hidden="true"
-          className="bg-antique-gold mx-auto my-6 h-px w-12"
-        />
-        <p className="text-dark-espresso-muted text-base leading-relaxed">
+        <div aria-hidden="true" className="bg-gold mx-auto my-6 h-px w-12" />
+        <p className="text-espresso/85 text-base leading-relaxed">
           {tAbout("meaningBody")}
         </p>
       </Section>
@@ -206,9 +169,9 @@ export default async function AboutPage({
           ].map((card) => (
             <article
               key={card.title}
-              className="border-warm-ivory-border bg-warm-ivory-soft flex flex-col overflow-hidden rounded-xl border shadow-xs"
+              className="lift-card flex flex-col overflow-hidden"
             >
-              <div className="bg-warm-ivory-muted relative aspect-[16/10] w-full overflow-hidden">
+              <div className="bg-espresso/5 relative aspect-[16/10] w-full overflow-hidden">
                 <SephImage
                   src={card.image}
                   alt={card.title}
@@ -217,11 +180,11 @@ export default async function AboutPage({
                   sizes="(max-width: 768px) 100vw, 33vw"
                 />
               </div>
-              <div className="border-antique-gold/60 flex-1 border-t-2 p-6">
-                <h2 className="text-dark-espresso font-serif text-xl font-medium">
+              <div className="flex-1 p-7 text-center">
+                <h2 className="text-espresso font-serif text-xl font-medium">
                   {card.title}
                 </h2>
-                <p className="text-dark-espresso-muted mt-2 text-sm leading-relaxed">
+                <p className="text-espresso/80 mt-2 text-sm leading-relaxed">
                   {card.body}
                 </p>
               </div>
@@ -234,17 +197,12 @@ export default async function AboutPage({
       <Section heading={tAbout("valuesHeading")} tone="soft">
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {coreValues.map((val, idx) => (
-            <div
-              key={val.title}
-              className="border-warm-ivory-border bg-warm-ivory rounded-xl border p-6 shadow-xs"
-            >
-              <p className="text-royal-wine font-mono text-xs font-medium">
-                0{idx + 1}
+            <div key={val.title} className="lift-card p-7">
+              <p className="bg-royal-wine-tint text-wine font-heading flex h-12 w-12 items-center justify-center rounded-full text-xl font-semibold lining-nums">
+                {idx + 1}
               </p>
-              <h3 className="text-dark-espresso mt-2 font-serif text-xl font-medium">
-                {val.title}
-              </h3>
-              <p className="text-dark-espresso-muted mt-2 text-sm leading-relaxed">
+              <h3 className="text-espresso mt-4 text-2xl">{val.title}</h3>
+              <p className="text-espresso/80 mt-2 text-sm leading-relaxed">
                 {val.desc}
               </p>
             </div>
@@ -256,16 +214,27 @@ export default async function AboutPage({
       <Section
         heading={tAbout("approachHeading")}
         intro={tAbout("approachBody")}
-        tone="ivory"
+        tone="dark"
+        className="brand-pattern"
         containerSize="narrow"
-        centered
       >
-        <div className="flex justify-center">
+        <div className="flex flex-wrap justify-center gap-4">
           <Link
             href="/services"
             className={buttonClasses({ variant: "primary", size: "lg" })}
           >
             {tNav("services")}
+          </Link>
+          <Link
+            href="/contact#consultation"
+            className={buttonClasses({
+              variant: "secondary",
+              size: "lg",
+              className:
+                "border-ivory/60 text-ivory hover:bg-ivory hover:text-espresso",
+            })}
+          >
+            {tHome("ctaBandButton")}
           </Link>
         </div>
       </Section>
@@ -273,17 +242,14 @@ export default async function AboutPage({
       {/* 6. Our Team */}
       <Section heading={tAbout("teamHeading")} tone="soft">
         {teamMembers.length === 0 ? (
-          <div className="border-warm-ivory-border bg-warm-ivory text-dark-espresso-muted rounded-xl border border-dashed p-8 text-center text-sm">
+          <div className="border-espresso/20 bg-warm-ivory-card text-espresso/75 rounded-xl border border-dashed p-8 text-center text-sm">
             {tAbout("teamPlaceholder")}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {teamMembers.map((member) => (
-              <article
-                key={member.id}
-                className="border-warm-ivory-border bg-warm-ivory overflow-hidden rounded-xl border shadow-xs"
-              >
-                <div className="bg-warm-ivory-muted relative aspect-[4/3] w-full">
+              <article key={member.id} className="lift-card overflow-hidden">
+                <div className="bg-espresso/5 relative aspect-[4/3] w-full">
                   {member.photo ? (
                     <SephImage
                       src={member.photo}
@@ -293,20 +259,18 @@ export default async function AboutPage({
                       sizes="(max-width: 768px) 100vw, 33vw"
                     />
                   ) : (
-                    <div className="text-dark-espresso-muted flex h-full items-center justify-center text-xs">
-                      [PLACEHOLDER – portrait]
-                    </div>
+                    <PhotoFallback />
                   )}
                 </div>
-                <div className="border-antique-gold/60 border-t-2 p-6">
-                  <h3 className="text-dark-espresso font-serif text-xl font-medium">
+                <div className="p-6 text-center">
+                  <h3 className="text-espresso font-serif text-xl font-medium">
                     {member.name}
                   </h3>
-                  <p className="text-royal-wine mt-1 text-xs font-semibold tracking-wider uppercase">
+                  <p className="text-wine mt-1 text-xs font-semibold tracking-wider uppercase">
                     {member.role}
                   </p>
                   {member.bio && (
-                    <p className="text-dark-espresso-muted mt-3 text-sm leading-relaxed">
+                    <p className="text-espresso/80 mt-3 text-sm leading-relaxed">
                       {member.bio}
                     </p>
                   )}

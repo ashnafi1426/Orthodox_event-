@@ -5,10 +5,13 @@ import { CACHE_TAGS, revalidateContentTag } from "@/lib/cache-tags";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { writeAuditLog } from "@/modules/auth/audit";
-import { requireAdminAction } from "@/modules/auth/guard";
-import { can } from "@/modules/auth/permissions";
-import type { AppLocale } from "@/modules/i18n/routing";
-import { sanitizeRichTextHtml } from "./sanitize";
+import { hasDbPermission, requireAdminAction } from "@/modules/auth/guard";
+import { flattenMessages, isSafeOverride } from "@/modules/i18n/overrides";
+import { locales, type AppLocale } from "@/modules/i18n/routing";
+import { isBuiltInPageKey, RESERVED_PAGE_SLUGS } from "./page-keys";
+import { IMAGE_URL_MESSAGE, isUsableImageUrl } from "@/lib/image-url";
+import { redirectRulesProblem } from "./redirect-rules";
+import { isEmptyRichText, sanitizeRichTextHtml } from "./sanitize";
 
 export interface CmsActionResult {
   ok: boolean;
@@ -26,7 +29,7 @@ const localeEntrySchema = z.object({
 
 const savePageInputSchema = z.object({
   id: z.string().optional(),
-  key: z.string().trim().min(1),
+  key: z.string().trim().optional().default(""),
   slug: z
     .string()
     .trim()
@@ -41,12 +44,15 @@ const savePageInputSchema = z.object({
 });
 
 export async function savePageAction(
-  input: z.infer<typeof savePageInputSchema>
+  input: z.input<typeof savePageInputSchema>
 ): Promise<CmsActionResult> {
   const action = input.id ? "update" : "create";
   const actor = await requireAdminAction(action, "pages");
 
-  if (input.status === "PUBLISHED" && !can(actor, "publish", "pages")) {
+  if (
+    input.status === "PUBLISHED" &&
+    !(await hasDbPermission(actor, "pages", "publish"))
+  ) {
     return {
       ok: false,
       message: "You do not have permission to publish pages.",
@@ -66,6 +72,56 @@ export async function savePageAction(
   }
 
   const data = parsed.data;
+
+  // Built-in pages keep their key and URL; custom pages may not shadow a route.
+  const existing = data.id
+    ? await db.page.findUnique({ where: { id: data.id } })
+    : null;
+  if (data.id && (!existing || existing.deletedAt)) {
+    return { ok: false, message: "This page no longer exists." };
+  }
+  if (existing && isBuiltInPageKey(existing.key)) {
+    data.key = existing.key;
+    data.slug = existing.slug;
+  } else {
+    data.key = existing?.key ?? (data.key || data.slug);
+    if (!isBuiltInPageKey(data.key) && RESERVED_PAGE_SLUGS.has(data.slug)) {
+      return {
+        ok: false,
+        message: `The address "/${data.slug}" is already used by the website. Choose another one.`,
+      };
+    }
+  }
+  const taken = await db.page.findFirst({
+    where: {
+      OR: [{ slug: data.slug }, { key: data.key }],
+      ...(data.id ? { NOT: { id: data.id } } : {}),
+    },
+    select: { id: true },
+  });
+  if (taken) {
+    return {
+      ok: false,
+      message: `Another page already uses the address "/${data.slug}".`,
+    };
+  }
+
+  const heroImage = String(data.sections.heroImage ?? "").trim();
+  if (heroImage && !isUsableImageUrl(heroImage)) {
+    return { ok: false, message: IMAGE_URL_MESSAGE };
+  }
+  // Visitors cannot open an extra page that has no text.
+  if (
+    data.status === "PUBLISHED" &&
+    !isBuiltInPageKey(data.key) &&
+    isEmptyRichText(data.translations.en.bodyHtml)
+  ) {
+    return {
+      ok: false,
+      message: "Write the English page text before you publish this page.",
+    };
+  }
+
   const page = data.id
     ? await db.page.update({
         where: { id: data.id },
@@ -87,7 +143,18 @@ export async function savePageAction(
 
   for (const locale of ["en", "am", "om"] as AppLocale[]) {
     const tr = data.translations[locale];
-    if (!tr.title && !tr.bodyHtml && !tr.seoTitle && !tr.seoDescription) {
+    if (
+      !tr.title &&
+      isEmptyRichText(tr.bodyHtml) &&
+      !tr.seoTitle &&
+      !tr.seoDescription &&
+      !tr.ogImage
+    ) {
+      if (data.id && locale !== "en") {
+        await db.pageTranslation.deleteMany({
+          where: { pageId: page.id, locale },
+        });
+      }
       continue;
     }
     const cleanHtml = sanitizeRichTextHtml(tr.bodyHtml);
@@ -121,15 +188,31 @@ export async function savePageAction(
   });
 
   revalidatePath("/admin/pages");
+  revalidatePath("/sitemap.xml");
   revalidateContentTag(CACHE_TAGS.pages);
   return { ok: true, message: "Page saved.", id: page.id };
 }
 
 export async function deletePageAction(id: string): Promise<CmsActionResult> {
   const actor = await requireAdminAction("delete", "pages");
+  const page = await db.page.findUnique({ where: { id } });
+  if (!page || page.deletedAt) {
+    return { ok: false, message: "This page no longer exists." };
+  }
+  if (isBuiltInPageKey(page.key)) {
+    return {
+      ok: false,
+      message: "This page is part of the website menu and cannot be deleted.",
+    };
+  }
+  // Free the address so that a new page can use it again.
   await db.page.update({
     where: { id },
-    data: { deletedAt: new Date() },
+    data: {
+      deletedAt: new Date(),
+      key: `${page.key}-deleted-${page.id}`,
+      slug: `${page.slug}-deleted-${page.id}`,
+    },
   });
   await writeAuditLog({
     actorId: actor.id,
@@ -181,7 +264,10 @@ export async function saveTestimonialAction(
     };
   }
 
-  if (parsed.data.approved && !can(actor, "publish", "testimonials")) {
+  if (
+    parsed.data.approved &&
+    !(await hasDbPermission(actor, "testimonials", "publish"))
+  ) {
     return {
       ok: false,
       message: "You do not have permission to approve testimonials.",
@@ -200,6 +286,15 @@ export async function saveTestimonialAction(
   }
 
   const data = parsed.data;
+  if (data.id) {
+    const existing = await db.testimonial.findUnique({
+      where: { id: data.id },
+      select: { deletedAt: true },
+    });
+    if (!existing || existing.deletedAt) {
+      return { ok: false, message: "This testimonial no longer exists." };
+    }
+  }
   const record = data.id
     ? await db.testimonial.update({
         where: { id: data.id },
@@ -223,7 +318,14 @@ export async function saveTestimonialAction(
 
   for (const locale of ["en", "am", "om"] as AppLocale[]) {
     const tr = data.translations[locale];
-    if (!tr.quote) continue;
+    if (!tr.quote) {
+      if (data.id && locale !== "en") {
+        await db.testimonialTranslation.deleteMany({
+          where: { testimonialId: record.id, locale },
+        });
+      }
+      continue;
+    }
     await db.testimonialTranslation.upsert({
       where: {
         testimonialId_locale: { testimonialId: record.id, locale },
@@ -302,7 +404,10 @@ export async function saveBlogPostAction(
     "blog"
   );
 
-  if (input.status === "PUBLISHED" && !can(actor, "publish", "blog")) {
+  if (
+    input.status === "PUBLISHED" &&
+    !(await hasDbPermission(actor, "blog", "publish"))
+  ) {
     return {
       ok: false,
       message: "You do not have permission to publish blog posts.",
@@ -322,7 +427,48 @@ export async function saveBlogPostAction(
   }
 
   const data = parsed.data;
-  const publishedAt = data.status === "PUBLISHED" ? new Date() : null;
+  // Keep the original publication date when a published post is edited again.
+  const previous = data.id
+    ? await db.blogPost.findUnique({
+        where: { id: data.id },
+        select: { publishedAt: true, deletedAt: true },
+      })
+    : null;
+  if (data.id && (!previous || previous.deletedAt)) {
+    return { ok: false, message: "This resource no longer exists." };
+  }
+  if (data.coverImage && !isUsableImageUrl(data.coverImage)) {
+    return { ok: false, message: IMAGE_URL_MESSAGE };
+  }
+  // Visitors only see a resource that has text.
+  if (
+    data.status === "PUBLISHED" &&
+    Object.values(data.translations).every((t) => isEmptyRichText(t.bodyHtml))
+  ) {
+    return {
+      ok: false,
+      message: "Write the text of this resource before you publish it.",
+    };
+  }
+  const sameSlug = await db.blogPost.findUnique({
+    where: { slug: data.slug },
+    select: { id: true, deletedAt: true },
+  });
+  if (sameSlug && sameSlug.id !== data.id) {
+    if (!sameSlug.deletedAt) {
+      return {
+        ok: false,
+        message: `Another resource already uses the address "${data.slug}". Change the URL slug.`,
+      };
+    }
+    // A deleted resource must not block its old address.
+    await db.blogPost.update({
+      where: { id: sameSlug.id },
+      data: { slug: `${data.slug}-deleted-${sameSlug.id}` },
+    });
+  }
+  const publishedAt =
+    data.status === "PUBLISHED" ? (previous?.publishedAt ?? new Date()) : null;
 
   const post = data.id
     ? await db.blogPost.update({
@@ -349,7 +495,14 @@ export async function saveBlogPostAction(
 
   for (const locale of ["en", "am", "om"] as AppLocale[]) {
     const tr = data.translations[locale];
-    if (!tr.title && !tr.bodyHtml) continue;
+    if (!tr.title && !tr.excerpt && isEmptyRichText(tr.bodyHtml)) {
+      if (data.id && locale !== "en") {
+        await db.blogPostTranslation.deleteMany({
+          where: { postId: post.id, locale },
+        });
+      }
+      continue;
+    }
     const cleanHtml = sanitizeRichTextHtml(tr.bodyHtml);
     await db.blogPostTranslation.upsert({
       where: { postId_locale: { postId: post.id, locale } },
@@ -404,12 +557,54 @@ export async function deleteBlogPostAction(
   return { ok: true, message: "Resource deleted." };
 }
 
+/** Each admin module may only write its own settings. */
+const SETTING_KEYS_BY_RESOURCE: Record<
+  "seo" | "settings" | "languages",
+  readonly string[]
+> = {
+  seo: ["seo", "redirects"],
+  languages: ["language_settings"],
+  settings: [
+    "contact",
+    "social",
+    "analytics",
+    "footer",
+    "site_images",
+    "brand_avatar",
+    "language_settings",
+    "budget_ranges",
+  ],
+};
+
 export async function saveSiteSettingAction(
   resource: "seo" | "settings" | "languages",
   key: string,
   value: Record<string, unknown>
 ): Promise<CmsActionResult> {
+  if (!SETTING_KEYS_BY_RESOURCE[resource]?.includes(key)) {
+    throw new Error("FORBIDDEN");
+  }
   const actor = await requireAdminAction("update", resource);
+
+  if (key === "language_settings") {
+    const locale = z.enum(locales).safeParse(value.defaultLocale);
+    if (!locale.success) {
+      return { ok: false, message: "Choose English, Amharic or Afaan Oromoo." };
+    }
+  }
+  if (key === "redirects") {
+    const problem = redirectRulesProblem(value.items);
+    if (problem) return { ok: false, message: problem };
+  }
+  if (key === "analytics") {
+    const id = String(value.ga4Id ?? "").trim();
+    if (id && !/^G-[A-Z0-9]{4,20}$/i.test(id)) {
+      return {
+        ok: false,
+        message: "The GA4 Measurement ID must look like G-XXXXXXXXXX.",
+      };
+    }
+  }
 
   await db.siteSetting.upsert({
     where: { key },
@@ -430,4 +625,72 @@ export async function saveSiteSettingAction(
   }
   revalidateContentTag(CACHE_TAGS.settings);
   return { ok: true, message: "Settings saved." };
+}
+
+const saveInterfaceTextSchema = z.object({
+  key: z.string().trim().min(1).max(200),
+  /** An empty value restores the original text for that language. */
+  values: z.object({
+    en: z.string().max(4000),
+    am: z.string().max(4000),
+    om: z.string().max(4000),
+  }),
+});
+
+/** Saves one interface text (menu, button, heading …) in all three languages. */
+export async function saveInterfaceTextAction(
+  input: z.infer<typeof saveInterfaceTextSchema>
+): Promise<CmsActionResult> {
+  const actor = await requireAdminAction("update", "languages");
+  const parsed = saveInterfaceTextSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "The text is missing or too long." };
+  }
+  const { key, values } = parsed.data;
+
+  const setting = await db.siteSetting.findUnique({
+    where: { key: "i18n_overrides" },
+  });
+  const stored = (setting?.value ?? {}) as Partial<Record<AppLocale, unknown>>;
+  const next = {} as Record<AppLocale, Record<string, string>>;
+
+  for (const locale of locales) {
+    const base = flattenMessages(
+      (await import(`../../../messages/${locale}.json`)).default
+    );
+    const original = base[key];
+    if (original === undefined) {
+      return { ok: false, message: "This text does not exist on the website." };
+    }
+    const flat = flattenMessages(stored[locale]);
+    const value = values[locale].trim();
+    if (!value || value === original) {
+      delete flat[key];
+    } else if (!isSafeOverride(original, value)) {
+      return {
+        ok: false,
+        message: `${locale.toUpperCase()}: keep words in curly brackets, such as {year}, exactly as in the original, and do not use < or >.`,
+      };
+    } else {
+      flat[key] = value;
+    }
+    next[locale] = flat;
+  }
+
+  await db.siteSetting.upsert({
+    where: { key: "i18n_overrides" },
+    update: { value: next },
+    create: { key: "i18n_overrides", value: next },
+  });
+  await writeAuditLog({
+    actorId: actor.id,
+    action: "INTERFACE_TEXT_UPDATED",
+    entity: "SiteSetting",
+    entityId: "i18n_overrides",
+    after: { key },
+  });
+
+  revalidatePath("/admin/languages");
+  revalidateContentTag(CACHE_TAGS.settings);
+  return { ok: true, message: "Text saved. It is now live on the website." };
 }

@@ -5,14 +5,50 @@ import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { db } from "@/lib/db";
 import { getSiteImages } from "@/modules/content/site-images";
 import { routing, type AppLocale } from "@/modules/i18n/routing";
-import { buildLocalizedMetadata } from "@/modules/seo/metadata";
+import { realTextOrEmpty } from "@/modules/content/placeholder";
+import {
+  buildCmsPageMetadata,
+  getCmsPage,
+} from "@/modules/content/public-pages";
+import { getPublicSiteSettings } from "@/modules/content/site-settings";
 import { buildBreadcrumbListJsonLd } from "@/modules/seo/jsonld";
+import { TrackedAnchor } from "@/components/layout/TrackedLink";
+import { PageHero } from "@/components/sections/PageHero";
+import { CmsCopy } from "@/components/ui/CmsCopy";
 import { Container } from "@/components/ui/Container";
 import { SephImage } from "@/components/ui/SephImage";
 import { ContactInquiryForm } from "@/components/forms/ContactInquiryForm";
 
-function isRealValue(val?: string): val is string {
-  return Boolean(val && val.trim().length > 0 && !val.includes("[PLACEHOLDER"));
+/** Name of the service or project the visitor came from (never raw URL text). */
+async function getSubjectTitle(
+  sp: { service?: string; project?: string },
+  locale: AppLocale
+): Promise<string> {
+  const translations = sp.service
+    ? (
+        await db.service.findFirst({
+          where: { slug: sp.service, status: "PUBLISHED", deletedAt: null },
+          select: { translations: { select: { locale: true, title: true } } },
+        })
+      )?.translations
+    : sp.project
+      ? (
+          await db.portfolioProject.findFirst({
+            where: {
+              slug: sp.project,
+              status: "PUBLISHED",
+              clientPermissionGranted: true,
+              deletedAt: null,
+            },
+            select: { translations: { select: { locale: true, title: true } } },
+          })
+        )?.translations
+      : undefined;
+
+  const match =
+    translations?.find((t) => t.locale === locale) ??
+    translations?.find((t) => t.locale === "en");
+  return realTextOrEmpty(match?.title);
 }
 
 export async function generateMetadata({
@@ -29,7 +65,8 @@ export async function generateMetadata({
     namespace: "contact",
   });
 
-  return buildLocalizedMetadata({
+  return buildCmsPageMetadata({
+    key: "contact",
     locale: resolvedLocale,
     pathname: "/contact",
     title: `${t("title")} | SEPHÉLIA Orthodox Events`,
@@ -50,28 +87,33 @@ export default async function ContactPage({
     : routing.defaultLocale;
 
   const sp = await searchParams;
-  const prefilled = sp.service || sp.project || "";
 
-  const [tCommon, tNav, tContact, settingsRows, siteImages] = await Promise.all(
-    [
-      getTranslations({ locale: resolvedLocale, namespace: "common" }),
-      getTranslations({ locale: resolvedLocale, namespace: "nav" }),
-      getTranslations({ locale: resolvedLocale, namespace: "contact" }),
-      db.siteSetting.findMany({
-        where: { key: { in: ["contact", "social"] } },
-      }),
-      getSiteImages(),
-    ]
-  );
+  const [
+    tCommon,
+    tNav,
+    tContact,
+    settings,
+    siteImages,
+    cmsPage,
+    prefilledSubject,
+  ] = await Promise.all([
+    getTranslations({ locale: resolvedLocale, namespace: "common" }),
+    getTranslations({ locale: resolvedLocale, namespace: "nav" }),
+    getTranslations({ locale: resolvedLocale, namespace: "contact" }),
+    getPublicSiteSettings(resolvedLocale),
+    getSiteImages(),
+    getCmsPage("contact", resolvedLocale),
+    getSubjectTitle(sp, resolvedLocale),
+  ]);
 
-  const byKey = new Map(
-    settingsRows.map((s) => [s.key, (s.value as Record<string, string>) ?? {}])
-  );
-  const contact = byKey.get("contact") ?? {};
-  const social = byKey.get("social") ?? {};
-  const whatsapp =
-    contact.whatsapp || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "";
+  const { address, phone, email, whatsapp } = settings;
   const cleanWa = whatsapp.replace(/[^\d]/g, "");
+  const hasDirectContact = Boolean(address || phone || email || cleanWa);
+  const socialLinks = [
+    { label: "Instagram", href: settings.instagram },
+    { label: "Facebook", href: settings.facebook },
+    { label: "TikTok", href: settings.tiktok },
+  ].filter((s): s is { label: string; href: string } => Boolean(s.href));
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
   const breadcrumbJsonLd = buildBreadcrumbListJsonLd([
@@ -86,133 +128,137 @@ export default async function ContactPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
 
-      <section
-        id="consultation"
-        className="bg-warm-ivory pt-10 pb-16 md:pt-12 md:pb-24"
-      >
-        <Container>
-          <header className="mx-auto max-w-2xl text-center">
-            <p className="text-royal-wine text-xs font-semibold tracking-[0.18em] uppercase">
-              {tContact("eyebrow")}
-            </p>
-            <h1 className="text-dark-espresso mt-2 font-serif text-4xl leading-[1.12] font-medium sm:text-5xl">
-              {tContact("title")}
-            </h1>
-            {tContact("intro") && (
-              <p className="text-dark-espresso-muted mt-3 text-base leading-relaxed sm:text-lg">
-                {tContact("intro")}
-              </p>
-            )}
-          </header>
+      <PageHero
+        compact
+        eyebrow={tContact("eyebrow")}
+        title={tContact("title")}
+        intro={tContact("intro")}
+        imageSrc={cmsPage?.heroImage || siteImages.contactOffice}
+      />
 
-          <div className="mt-12 grid grid-cols-1 items-start gap-12 lg:grid-cols-12">
+      <section id="consultation" className="bg-warm-ivory-soft py-14 md:py-20">
+        <Container>
+          <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-12">
             {/* Left Column: Reach Our Office & Direct Contact */}
             <aside className="space-y-6 lg:col-span-5">
               <div className="space-y-6">
-                <h2 className="text-antique-gold-dark font-serif text-2xl font-medium sm:text-3xl">
+                <h2 className="text-espresso text-2xl sm:text-3xl">
                   {tContact("detailsHeading")}
                 </h2>
 
-                <div className="space-y-1 text-sm">
-                  <p className="text-dark-espresso flex items-center gap-2 font-semibold">
-                    <MapPin
-                      className="text-royal-wine h-4 w-4"
-                      aria-hidden="true"
-                    />
-                    <span>{tContact("addressLabel")}</span>
+                {!hasDirectContact && (
+                  <p className="text-dark-espresso-muted text-sm leading-relaxed">
+                    {tContact("useForm")}
                   </p>
-                  <p className="text-dark-espresso-muted">
-                    {contact.address || "[PLACEHOLDER – replace with address]"}
-                  </p>
-                  {isRealValue(contact.address) && (
+                )}
+
+                {address && (
+                  <div className="space-y-1 text-sm">
+                    <p className="text-dark-espresso flex items-center gap-2 font-semibold">
+                      <MapPin
+                        className="text-royal-wine h-4 w-4"
+                        aria-hidden="true"
+                      />
+                      <span>{tContact("addressLabel")}</span>
+                    </p>
+                    <p className="text-dark-espresso-muted">{address}</p>
                     <a
-                      href={`https://maps.google.com/?q=${encodeURIComponent(contact.address)}`}
+                      href={`https://maps.google.com/?q=${encodeURIComponent(address)}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-royal-wine inline-flex min-h-11 items-center text-xs font-medium hover:underline"
                     >
                       {tContact("mapLink")}
                     </a>
-                  )}
-                </div>
+                  </div>
+                )}
 
-                <div className="space-y-1 text-sm">
-                  <p className="text-dark-espresso flex items-center gap-2 font-semibold">
-                    <Phone
-                      className="text-royal-wine h-4 w-4"
-                      aria-hidden="true"
-                    />
-                    <span>{tContact("callLabel")}</span>
-                  </p>
-                  {isRealValue(contact.phone) ? (
+                {phone && (
+                  <div className="space-y-1 text-sm">
+                    <p className="text-dark-espresso flex items-center gap-2 font-semibold">
+                      <Phone
+                        className="text-royal-wine h-4 w-4"
+                        aria-hidden="true"
+                      />
+                      <span>{tContact("callLabel")}</span>
+                    </p>
                     <a
-                      href={`tel:${contact.phone.replace(/\s+/g, "")}`}
+                      href={`tel:${phone.replace(/[^\d+]/g, "")}`}
                       className="text-dark-espresso-muted hover:text-royal-wine inline-flex min-h-11 items-center"
                     >
-                      {contact.phone}
+                      {phone}
                     </a>
-                  ) : (
-                    <p className="text-dark-espresso-muted">
-                      {contact.phone || "[PLACEHOLDER – replace with phone]"}
-                    </p>
-                  )}
-                </div>
+                  </div>
+                )}
 
-                <div className="space-y-1 text-sm">
-                  <p className="text-dark-espresso flex items-center gap-2 font-semibold">
-                    <Mail
-                      className="text-royal-wine h-4 w-4"
-                      aria-hidden="true"
-                    />
-                    <span>{tContact("emailLabel")}</span>
-                  </p>
-                  {isRealValue(contact.email) ? (
+                {email && (
+                  <div className="space-y-1 text-sm">
+                    <p className="text-dark-espresso flex items-center gap-2 font-semibold">
+                      <Mail
+                        className="text-royal-wine h-4 w-4"
+                        aria-hidden="true"
+                      />
+                      <span>{tContact("emailLabel")}</span>
+                    </p>
                     <a
-                      href={`mailto:${contact.email}`}
+                      href={`mailto:${email}`}
                       className="text-dark-espresso-muted hover:text-royal-wine inline-flex min-h-11 items-center"
                     >
-                      {contact.email}
+                      {email}
                     </a>
-                  ) : (
-                    <p className="text-dark-espresso-muted">
-                      {contact.email || "[PLACEHOLDER – replace with email]"}
-                    </p>
-                  )}
-                </div>
+                  </div>
+                )}
 
                 {cleanWa && (
-                  <a
+                  <TrackedAnchor
+                    event="whatsapp_click"
+                    placement="contact_page"
                     href={`https://wa.me/${cleanWa}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="bg-royal-wine text-warm-ivory hover:bg-royal-wine-hover inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-5 py-2.5 text-sm font-medium transition-colors"
+                    className="bg-royal-wine text-warm-ivory hover:bg-royal-wine-hover inline-flex min-h-11 items-center justify-center gap-2 rounded-sm px-5 py-2.5 text-sm font-semibold transition-colors"
                   >
                     <MessageCircle className="h-4 w-4" aria-hidden="true" />
                     <span>{tCommon("whatsappLabel")}</span>
-                  </a>
+                  </TrackedAnchor>
                 )}
 
-                <div className="border-warm-ivory-border text-dark-espresso-muted border-t pt-4 text-xs">
-                  <p className="text-dark-espresso mb-1 font-semibold tracking-wider uppercase">
-                    {tContact("socialLabel")}
-                  </p>
-                  <p>{social.instagram || "[PLACEHOLDER – Instagram]"}</p>
-                </div>
+                {socialLinks.length > 0 && (
+                  <div className="border-warm-ivory-border text-dark-espresso-muted border-t pt-4 text-sm">
+                    <p className="text-dark-espresso text-xs font-semibold tracking-wider uppercase">
+                      {tContact("socialLabel")}
+                    </p>
+                    <ul className="flex flex-wrap gap-x-5">
+                      {socialLinks.map((social) => (
+                        <li key={social.label}>
+                          <a
+                            href={social.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="hover:text-royal-wine inline-flex min-h-11 items-center underline underline-offset-4"
+                          >
+                            {social.label}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
-                <div className="border-antique-gold/40 bg-warm-ivory-muted relative aspect-[16/10] w-full max-w-sm overflow-hidden rounded-xl border shadow-xs">
+                <div className="bg-warm-ivory-muted relative hidden w-full overflow-hidden rounded-2xl shadow-xl sm:block sm:aspect-[21/9] lg:aspect-[16/10]">
                   <SephImage
                     src={siteImages.contactOffice}
-                    alt="Ethiopian Orthodox church courtyard"
+                    alt={tContact("photoAlt")}
                     fill
                     className="object-cover object-top"
-                    sizes="(max-width: 1024px) 100vw, 380px"
+                    sizes="(max-width: 1024px) 100vw, 460px"
                   />
                 </div>
               </div>
             </aside>
 
             {/* Right Column: Elevated Consultation Card */}
-            <div className="border-warm-ivory-border bg-warm-ivory-soft rounded-2xl border p-6 shadow-md sm:p-8 lg:col-span-7">
+            <div className="float-card p-6 sm:p-10 lg:col-span-7">
               <h2 className="text-dark-espresso mb-6 font-serif text-2xl font-medium sm:text-3xl">
                 {tCommon("requestConsultation")}
               </h2>
@@ -221,12 +267,15 @@ export default async function ContactPage({
                   process.env.TURNSTILE_SITE_KEY || "1x00000000000000000000AA"
                 }
                 whatsappNumber={whatsapp}
-                prefilledSubject={prefilled}
+                budgetRanges={settings.budgetRanges}
+                prefilledSubject={prefilledSubject}
               />
             </div>
           </div>
         </Container>
       </section>
+
+      <CmsCopy html={cmsPage?.html} />
     </>
   );
 }

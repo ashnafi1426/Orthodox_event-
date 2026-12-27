@@ -7,7 +7,13 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import type { AppLocale } from "@/modules/i18n/routing";
 import { writeAuditLog } from "@/modules/auth/audit";
-import { requireAdminAction } from "@/modules/auth/guard";
+import {
+  hasDbPermission,
+  listStaffWhoCan,
+  requireAdminAction,
+} from "@/modules/auth/guard";
+import { IMAGE_URL_MESSAGE, isUsableImageUrl } from "@/lib/image-url";
+import { getStorageProvider } from "@/modules/media/storage";
 import { invitationLayoutConfigSchema } from "./layout";
 import { generateUnguessableSlug, resolveMapUrl } from "./client-helpers";
 import {
@@ -16,6 +22,7 @@ import {
   invitationOrderStatusSchema,
   invitationSchema,
   invitationTemplateSchema,
+  type AttachedOrderFile,
 } from "./schema";
 import { isValidOrderTransition } from "./workflow";
 
@@ -56,6 +63,29 @@ export async function saveInvitationTemplateAction(
     return { ok: false, message: "Invalid layoutConfig JSON." };
   }
 
+  if (data.previewImage && !isUsableImageUrl(data.previewImage)) {
+    return { ok: false, message: IMAGE_URL_MESSAGE };
+  }
+  if (data.id) {
+    const existing = await db.invitationTemplate.findUnique({
+      where: { id: data.id },
+      select: { deletedAt: true, isActive: true },
+    });
+    if (!existing || existing.deletedAt) {
+      return { ok: false, message: "This template no longer exists." };
+    }
+  }
+  const sameSlug = await db.invitationTemplate.findUnique({
+    where: { slug: data.slug },
+    select: { id: true },
+  });
+  if (sameSlug && sameSlug.id !== data.id) {
+    return {
+      ok: false,
+      message: `Another template already uses the address "${data.slug}". Change the slug.`,
+    };
+  }
+
   let templateId = data.id;
 
   if (templateId) {
@@ -90,7 +120,13 @@ export async function saveInvitationTemplateAction(
 
   for (const loc of ["en", "am", "om"] as const) {
     const tr = data.translations[loc];
-    if (!tr.title && loc !== "en") continue;
+    if (!tr.title && !tr.description) {
+      await db.invitationTemplateTranslation.deleteMany({
+        where: { templateId, locale: loc },
+      });
+      continue;
+    }
+    const title = tr.title || data.translations.en.title;
     await db.invitationTemplateTranslation.upsert({
       where: {
         templateId_locale: {
@@ -99,13 +135,13 @@ export async function saveInvitationTemplateAction(
         },
       },
       update: {
-        title: tr.title,
+        title,
         description: tr.description || null,
       },
       create: {
         templateId,
         locale: loc,
-        title: tr.title,
+        title,
         description: tr.description || null,
       },
     });
@@ -211,6 +247,16 @@ export async function saveInvitationCategoryAction(
   }
 
   const data = parsed.data;
+  const sameSlug = await db.invitationCategory.findUnique({
+    where: { slug: data.slug },
+    select: { id: true },
+  });
+  if (sameSlug && sameSlug.id !== data.id) {
+    return {
+      ok: false,
+      message: `Another category already uses the address "${data.slug}". Change the slug.`,
+    };
+  }
   let categoryId = data.id;
 
   if (categoryId) {
@@ -314,13 +360,23 @@ export async function assignInvitationOrderAction(input: {
   orderId: string;
   assignedToId: string | null;
 }) {
-  const actor = await requireAdminAction("update", "invitation_orders");
+  const actor = await requireAdminAction("assign", "invitation_orders");
 
   const order = await db.invitationOrder.findUnique({
     where: { id: input.orderId },
   });
   if (!order || order.deletedAt) {
     return { ok: false, message: "Order not found." };
+  }
+
+  if (input.assignedToId) {
+    const staff = await listStaffWhoCan("invitation_orders", "read");
+    if (!staff.some((member) => member.id === input.assignedToId)) {
+      return {
+        ok: false,
+        message: "This person's role cannot open invitation orders.",
+      };
+    }
   }
 
   await db.invitationOrder.update({
@@ -440,7 +496,8 @@ export async function createInvitationFromOrderAction(orderId: string) {
         date: order.eventDate
           ? order.eventDate.toISOString().slice(0, 10)
           : "TBD",
-        message: order.customizationNotes ?? "",
+        // The client's notes are for staff. They must never reach the guests.
+        message: "",
         photos: attached,
       },
     },
@@ -492,6 +549,16 @@ export async function saveClientInvitationAction(
     }
   }
 
+  // Staff who may not see client contact details get an empty owner email in the
+  // editor, so their save must keep the stored one.
+  const canSeeClientData = await hasDbPermission(
+    actor,
+    "invitation_orders",
+    "read"
+  );
+  const storedOwnerEmail = (existing.data as { ownerEmail?: string } | null)
+    ?.ownerEmail;
+
   const resolvedMapUrl = resolveMapUrl({
     mapUrl: parsed.data.data.mapUrl,
     lat: parsed.data.data.lat,
@@ -501,6 +568,7 @@ export async function saveClientInvitationAction(
   const nextData = {
     ...parsed.data.data,
     mapUrl: resolvedMapUrl ?? "",
+    ...(canSeeClientData ? {} : { ownerEmail: storedOwnerEmail ?? "" }),
   };
 
   const updated = await db.invitation.update({
@@ -615,4 +683,132 @@ export async function toggleRsvpDuplicateAction(input: {
   revalidatePath(`/admin/invitations/${invitation.id}`);
   revalidatePath(`/admin/invitations/editor/${invitation.id}`);
   return { ok: true };
+}
+
+/** Deletes one guest reply, for example when a guest asks for their data to be removed. */
+export async function deleteRsvpAction(input: {
+  invitationId: string;
+  rsvpId: string;
+}) {
+  const actor = await requireAdminAction("update", "invitations");
+  if (!(await hasDbPermission(actor, "invitation_orders", "read"))) {
+    return { ok: false, message: "Your role cannot manage guest replies." };
+  }
+
+  const { count } = await db.rsvpResponse.deleteMany({
+    where: { id: input.rsvpId, invitationId: input.invitationId },
+  });
+  if (count === 0) {
+    return { ok: false, message: "Guest reply not found." };
+  }
+
+  await writeAuditLog({
+    actorId: actor.id,
+    action: "INVITATION_RSVP_DELETED",
+    entity: "Invitation",
+    entityId: input.invitationId,
+    after: { rsvpId: input.rsvpId },
+  });
+
+  revalidatePath(`/admin/invitations/${input.invitationId}`);
+  revalidatePath(`/admin/invitations/editor/${input.invitationId}`);
+  return { ok: true, message: "Guest reply deleted." };
+}
+
+/**
+ * Removes a client's details, uploaded photos, invitation and guest replies.
+ * The order row stays, without personal data, so order numbers stay correct.
+ */
+export async function anonymizeInvitationOrderAction(orderId: string) {
+  const actor = await requireAdminAction("update", "invitation_orders");
+
+  const order = await db.invitationOrder.findUnique({
+    where: { id: orderId },
+    include: { invitations: { select: { id: true, slug: true } } },
+  });
+  if (!order || order.deletedAt) {
+    return { ok: false, message: "Order not found." };
+  }
+
+  const invitationIds = order.invitations.map((inv) => inv.id);
+  await db.$transaction([
+    db.invitationOrder.update({
+      where: { id: order.id },
+      data: {
+        clientName: "Anonymized",
+        email: `anonymized-${order.id}@redacted.local`,
+        phone: "REDACTED",
+        customizationNotes: null,
+        attachedFiles: [],
+        internalNotes: [],
+        deletedAt: new Date(),
+      },
+    }),
+    db.rsvpResponse.deleteMany({
+      where: { invitationId: { in: invitationIds } },
+    }),
+    db.invitation.updateMany({
+      where: { id: { in: invitationIds } },
+      data: {
+        status: "DISABLED",
+        data: { names: "Anonymized", date: "TBD", photos: [] },
+        deletedAt: new Date(),
+      },
+    }),
+  ]);
+
+  const failedFiles = await deleteOrderFiles(order.attachedFiles);
+
+  await writeAuditLog({
+    actorId: actor.id,
+    action: "INVITATION_ORDER_ANONYMIZED",
+    entity: "InvitationOrder",
+    entityId: order.id,
+    after: { invitations: invitationIds.length, failedFiles },
+  });
+
+  revalidatePath("/admin/invitations");
+  revalidateContentTag(CACHE_TAGS.invitations);
+  for (const { slug } of order.invitations) {
+    for (const locale of ["en", "am", "om"]) {
+      revalidatePath(`/${locale}/invite/${slug}`);
+    }
+  }
+  return {
+    ok: true,
+    message:
+      failedFiles === 0
+        ? "Client details removed."
+        : `Client details removed, but ${failedFiles} uploaded photos could not be deleted from storage.`,
+  };
+}
+
+/**
+ * The file list comes from the public order form, so a file is deleted only when
+ * it is an order upload and not a picture of the website's own media library.
+ */
+async function deleteOrderFiles(files: unknown): Promise<number> {
+  if (!Array.isArray(files)) return 0;
+  const storage = getStorageProvider();
+  let failed = 0;
+  for (const file of files as AttachedOrderFile[]) {
+    if (!file.publicId) continue;
+    try {
+      const inLibrary = await db.mediaAsset.count({
+        where: { OR: [{ publicId: file.publicId }, { url: file.url }] },
+      });
+      const isOrderUpload =
+        storage.name === "local"
+          ? file.url === storage.getUrl(file.publicId)
+          : file.publicId.startsWith("invitation-orders/");
+      if (inLibrary > 0 || !isOrderUpload) {
+        failed += 1;
+        continue;
+      }
+      await storage.delete(file.publicId, "image");
+    } catch {
+      failed += 1;
+    }
+  }
+  return failed;
 }

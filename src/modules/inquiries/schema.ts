@@ -39,6 +39,12 @@ export const inquiryNoteSchema = z.object({
   body: z.string().min(1).max(5000),
 });
 
+export const inquiryReplySchema = z.object({
+  inquiryId: z.string().min(1),
+  subject: z.string().trim().min(1).max(200),
+  body: z.string().trim().min(1).max(4500),
+});
+
 export const inquiryStatusUpdateSchema = z.object({
   inquiryId: z.string().min(1),
   toStatus: inquiryStatusSchema,

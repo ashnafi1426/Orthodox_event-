@@ -4,34 +4,55 @@ import { getToken } from "next-auth/jwt";
 import createMiddleware from "next-intl/middleware";
 import { db } from "./lib/db";
 import { applySecurityHeaders } from "./lib/security-headers";
-import { routing } from "./modules/i18n/routing";
-import { can, resourceForAdminPath } from "./modules/auth/permissions";
+import { routing, type AppLocale } from "./modules/i18n/routing";
+import { hasDbPermission } from "./modules/auth/guard";
+import { resourceForAdminPath } from "./modules/auth/permissions";
 
-const intlMiddleware = createMiddleware(routing);
+/** One language router per default language chosen in Admin → Settings. */
+const intlMiddlewares = Object.fromEntries(
+  routing.locales.map((defaultLocale) => [
+    defaultLocale,
+    createMiddleware({ ...routing, defaultLocale }),
+  ])
+) as Record<AppLocale, ReturnType<typeof createMiddleware>>;
 
-let redirectCache: {
-  items: Array<{ from: string; to: string }>;
-  expiresAt: number;
-} = {
-  items: [],
+interface RoutingSettings {
+  redirects: Array<{ from: string; to: string }>;
+  defaultLocale: AppLocale;
+}
+
+let settingsCache: RoutingSettings & { expiresAt: number } = {
+  redirects: [],
+  defaultLocale: routing.defaultLocale,
   expiresAt: 0,
 };
 
-async function getCachedRedirects() {
+async function getRoutingSettings(): Promise<RoutingSettings> {
   const now = Date.now();
-  if (now < redirectCache.expiresAt) return redirectCache.items;
+  if (now < settingsCache.expiresAt) return settingsCache;
   try {
-    const setting = await db.siteSetting.findUnique({
-      where: { key: "redirects" },
+    const rows = await db.siteSetting.findMany({
+      where: { key: { in: ["redirects", "language_settings"] } },
     });
-    const items =
-      (setting?.value as { items?: Array<{ from: string; to: string }> } | null)
-        ?.items ?? [];
-    redirectCache = { items, expiresAt: now + 30_000 };
-    return items;
+    const value = (key: string) => rows.find((r) => r.key === key)?.value;
+    const stored = (
+      value("language_settings") as { defaultLocale?: string } | undefined
+    )?.defaultLocale;
+    settingsCache = {
+      redirects:
+        (
+          value("redirects") as
+            | { items?: RoutingSettings["redirects"] }
+            | undefined
+        )?.items ?? [],
+      defaultLocale:
+        routing.locales.find((l) => l === stored) ?? routing.defaultLocale,
+      expiresAt: now + 30_000,
+    };
   } catch {
-    return redirectCache.items;
+    // Keep the last known settings while the database is unavailable.
   }
+  return settingsCache;
 }
 
 const PUBLIC_ADMIN_PATHS = new Set([
@@ -80,17 +101,16 @@ export default async function proxy(request: NextRequest) {
         pathname !== "/admin/forbidden"
       ) {
         const resource = resourceForAdminPath(pathname);
-        if (
-          !can(
-            {
-              id: String(token.id ?? ""),
-              role: String(token.role ?? ""),
-              isActive: Boolean(token.isActive),
-            },
-            "read",
-            resource
-          )
-        ) {
+        const allowed = await hasDbPermission(
+          {
+            id: String(token.id ?? ""),
+            role: String(token.role ?? ""),
+            isActive: Boolean(token.isActive),
+          },
+          resource,
+          "read"
+        );
+        if (!allowed) {
           const forbiddenUrl = new URL("/admin/forbidden", request.url);
           const res = NextResponse.rewrite(forbiddenUrl, { status: 403 });
           res.headers.set("X-Robots-Tag", "noindex, nofollow");
@@ -106,7 +126,7 @@ export default async function proxy(request: NextRequest) {
     return res;
   }
 
-  const redirects = await getCachedRedirects();
+  const { redirects, defaultLocale } = await getRoutingSettings();
   const matched = redirects.find((r) => r.from === pathname);
   if (matched) {
     const targetUrl = matched.to.startsWith("http")
@@ -124,7 +144,7 @@ export default async function proxy(request: NextRequest) {
     return res;
   }
 
-  const res = intlMiddleware(request);
+  const res = intlMiddlewares[defaultLocale](request);
   applySecurityHeaders(res.headers, { nonce, isDev });
   return res;
 }

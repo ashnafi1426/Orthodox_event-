@@ -5,16 +5,20 @@ import {
   BookOpen,
   Briefcase,
   CalendarHeart,
-  FileText,
   Globe,
   MessageSquareQuote,
 } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireAdminPage } from "@/modules/auth/guard";
+import {
+  isBuiltInPageKey,
+  publicPathForPage,
+} from "@/modules/content/page-keys";
 import type { AppLocale } from "@/modules/i18n/routing";
 import { Badge } from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
+import { RoleDashboardHeaderCard } from "@/components/admin/DashboardRolePrimitives";
 
 const LOCALES: Array<{ code: AppLocale; label: string }> = [
   { code: "en", label: "English (EN)" },
@@ -97,72 +101,61 @@ export default async function ContentAdminDashboardPage() {
   ];
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-royal-wine text-xs font-semibold tracking-[0.16em] uppercase">
-            Content Admin / Pages, Copy &amp; Multilingual Content
-          </p>
-          <h1 className="font-heading text-dark-espresso mt-1 text-3xl font-medium sm:text-4xl">
-            Pages, Copy &amp; Multilingual Content
-          </h1>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            href="/admin/languages"
-            className={buttonClasses({
-              variant: "secondary",
-              className: "gap-1.5",
-            })}
-          >
-            <Globe className="h-4 w-4" aria-hidden="true" />
-            <span>Translation Manager</span>
-          </Link>
-          <Link
-            href="/en"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonClasses({
-              variant: "primary",
-              className: "gap-1.5",
-            })}
-          >
-            <span>Preview Live Site</span>
-            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <RoleDashboardHeaderCard
+        title="Pages, Copy & Multilingual Content"
+        roleBadge="Content Admin"
+        subtitle="Manage multilingual copy, service packages, planning resources, and client testimonials."
+        actions={
+          <>
+            <Link
+              href="/admin/languages"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              <Globe className="h-4 w-4" aria-hidden="true" />
+              <span>Website Texts &amp; Languages</span>
+            </Link>
+            <Link
+              href="/en"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="bg-royal-wine hover:bg-royal-wine-hover inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-xs transition-colors"
+            >
+              <span>Preview Live Site</span>
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </>
+        }
+      />
 
       {/* 3 Multilingual Completeness Cards */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {localeStats.map((stat) => (
           <Link
             key={stat.code}
-            href={`/admin/languages?locale=${stat.code}`}
-            className="group border-warm-ivory-border bg-warm-ivory-soft hover:border-antique-gold rounded-xl border p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md"
+            href="/admin/languages"
+            className="group rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700/80 dark:bg-slate-800"
           >
             <div className="flex items-center justify-between">
-              <span className="text-dark-espresso inline-flex items-center gap-1.5 text-sm font-medium">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.05em] text-[#64748B] uppercase dark:text-slate-400">
                 <span>{stat.label}</span>
                 <ArrowRight
-                  className="text-royal-wine h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
+                  className="text-royal-wine h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 dark:text-rose-400"
                   aria-hidden="true"
                 />
               </span>
-              <span className="font-heading text-dark-espresso text-2xl font-semibold">
+              <span className="text-royal-wine text-[26px] leading-none font-bold tracking-tight dark:text-rose-400">
                 {stat.pct}%
               </span>
             </div>
 
-            <p className="text-dark-espresso-muted mt-1.5 text-xs">
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
               {stat.missing === 0
                 ? `All ${totalTranslatable} records translated`
                 : `${stat.missing} record(s) missing translation`}
             </p>
 
-            <div className="bg-warm-ivory-muted mt-4 h-2 w-full overflow-hidden rounded-full">
+            <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
               <div
                 className={
                   stat.pct === 100
@@ -181,22 +174,13 @@ export default async function ContentAdminDashboardPage() {
         <div className="border-warm-ivory-border flex flex-wrap items-center justify-between gap-4 border-b px-6 py-5">
           <div>
             <h2 className="font-heading text-dark-espresso text-2xl font-medium">
-              Page &amp; Section Editor List
+              Page &amp; Section Overview
             </h2>
             <p className="text-dark-espresso-muted mt-0.5 text-xs">
-              Manage core website pages, multilingual copy, and publish status
+              Overview of core website pages, multilingual copy, and publish
+              status
             </p>
           </div>
-          <Link
-            href="/admin/pages"
-            className={buttonClasses({
-              variant: "secondary",
-              className: "gap-1.5 text-xs",
-            })}
-          >
-            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>All Pages</span>
-          </Link>
         </div>
 
         <div className="overflow-x-auto">
@@ -255,19 +239,34 @@ export default async function ContentAdminDashboardPage() {
                             page.status === "PUBLISHED" ? "wine" : "neutral"
                           }
                         >
-                          {page.status}
+                          {page.status === "PUBLISHED" ? "Published" : "Draft"}
                         </Badge>
                       </td>
                       <td className="px-6 py-4 text-right">
-                        <Link
-                          href={`/admin/pages/${page.id}`}
-                          className={buttonClasses({
-                            variant: "secondary",
-                            className: "min-h-9 px-3 py-1.5 text-xs",
-                          })}
-                        >
-                          Edit Page
-                        </Link>
+                        <div className="flex justify-end gap-2">
+                          <Link
+                            href={`/admin/pages/${page.id}`}
+                            className={buttonClasses({
+                              variant: "primary",
+                              className: "min-h-9 px-3 py-1.5 text-xs",
+                            })}
+                          >
+                            Edit
+                          </Link>
+                          {(page.status === "PUBLISHED" ||
+                            isBuiltInPageKey(page.key)) && (
+                            <Link
+                              href={`/en${publicPathForPage(page)}`}
+                              target="_blank"
+                              className={buttonClasses({
+                                variant: "secondary",
+                                className: "min-h-9 px-3 py-1.5 text-xs",
+                              })}
+                            >
+                              View Live
+                            </Link>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

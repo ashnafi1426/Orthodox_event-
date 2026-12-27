@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { hasLocale } from "next-intl";
 import { getTranslations } from "next-intl/server";
-import { db } from "@/lib/db";
+import { notFound } from "next/navigation";
 import { routing, type AppLocale } from "@/modules/i18n/routing";
-import { sanitizeRichTextHtml } from "@/modules/content/sanitize";
-import { buildLocalizedMetadata } from "@/modules/seo/metadata";
+import {
+  buildCmsPageMetadata,
+  getCmsPage,
+} from "@/modules/content/public-pages";
+import { PageHero } from "@/components/sections/PageHero";
 import { Section } from "@/components/ui/Section";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +26,8 @@ export async function generateMetadata({
     namespace: "footer",
   });
 
-  return buildLocalizedMetadata({
+  return buildCmsPageMetadata({
+    key: "terms",
     locale: resolvedLocale,
     pathname: "/terms",
     title: `${t("terms")} | SEPHÉLIA Orthodox Events`,
@@ -43,31 +47,25 @@ export default async function TermsOfServicePage({
 
   const [tFooter, page] = await Promise.all([
     getTranslations({ locale: resolvedLocale, namespace: "footer" }),
-    db.page.findUnique({
-      where: { key: "terms" },
-      include: { translations: true },
-    }),
+    getCmsPage("terms", resolvedLocale),
   ]);
 
-  const tr =
-    page?.translations.find((t) => t.locale === resolvedLocale) ??
-    page?.translations.find((t) => t.locale === "en");
-
-  const bodyObj = (tr?.body ?? {}) as { html?: string };
-  const rawHtml =
-    bodyObj.html?.trim() ||
-    `<p>[PLACEHOLDER – legal review required] Use of the SEPHÉLIA Orthodox Events website and Digital Invitations platform is subject to agreed consultation terms, client photo permissions, and applicable Ethiopian law.</p>`;
+  // Not published yet (or taken offline by staff): do not show an empty page.
+  if (!page?.html) notFound();
 
   return (
     <>
-      <Section
+      <PageHero
+        compact
         eyebrow="SEPHÉLIA"
-        heading={tr?.title || tFooter("terms")}
-        headingAs="h1"
-      >
+        title={page.title || tFooter("terms")}
+        imageSrc={page.heroImage}
+      />
+
+      <Section tone="soft" containerSize="narrow">
         <div
-          className="prose prose-base text-dark-espresso-muted max-w-3xl"
-          dangerouslySetInnerHTML={{ __html: sanitizeRichTextHtml(rawHtml) }}
+          className="prose prose-base text-dark-espresso-muted max-w-none"
+          dangerouslySetInnerHTML={{ __html: page.html }}
         />
       </Section>
     </>

@@ -37,14 +37,19 @@ export interface PageFormValues {
 export function PageEditorForm({
   initial,
   mediaItems,
+  isBuiltIn = false,
 }: {
   initial: PageFormValues;
   mediaItems: MediaPickerItem[];
+  /** Pages in the website menu keep their address and design. */
+  isBuiltIn?: boolean;
 }) {
   const router = useRouter();
   const { addToast } = useToast();
   const [locale, setLocale] = React.useState<AppLocale>("en");
   const [saving, setSaving] = React.useState(false);
+  // A new item gets its web address from the English title.
+  const [autoSlug, setAutoSlug] = React.useState(!initial.slug);
   const [pickerTarget, setPickerTarget] = React.useState<
     null | "heroImage" | "ogImage"
   >(null);
@@ -70,6 +75,8 @@ export function PageEditorForm({
         router.push("/admin/pages");
         router.refresh();
       }
+    } catch {
+      addToast({ title: "The page could not be saved.", tone: "error" });
     } finally {
       setSaving(false);
     }
@@ -78,37 +85,52 @@ export function PageEditorForm({
   return (
     <form onSubmit={onSubmit} className="space-y-6">
       <div className="border-warm-ivory-border bg-warm-ivory-soft grid grid-cols-1 gap-4 rounded-sm border p-6 md:grid-cols-3">
-        <FormField id="page-key" label="Page Key" required>
-          {(props) => (
-            <Input
-              {...props}
-              value={values.key}
-              onChange={(e) => form.setValue("key", e.target.value)}
-            />
-          )}
-        </FormField>
-
-        <FormField id="page-slug" label="URL Slug" required>
+        <FormField
+          id="page-slug"
+          label="Page Address"
+          className="md:col-span-2"
+          hint={
+            isBuiltIn
+              ? "This page is part of the website menu, so its address is fixed."
+              : "Small letters, numbers and dashes, for example: our-partners"
+          }
+          required
+        >
           {(props) => (
             <div className="flex gap-2">
               <Input
                 {...props}
                 value={values.slug}
-                onChange={(e) => form.setValue("slug", e.target.value)}
+                disabled={isBuiltIn}
+                onChange={(e) => {
+                  setAutoSlug(false);
+                  form.setValue("slug", e.target.value);
+                }}
               />
-              <Button
-                variant="ghost"
-                onClick={() =>
-                  form.setValue("slug", slugify(values.translations.en.title))
-                }
-              >
-                Auto
-              </Button>
+              {!isBuiltIn && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() =>
+                    form.setValue("slug", slugify(values.translations.en.title))
+                  }
+                >
+                  Create from Title
+                </Button>
+              )}
             </div>
           )}
         </FormField>
 
-        <FormField id="page-status" label="Status">
+        <FormField
+          id="page-status"
+          label="Status"
+          hint={
+            isBuiltIn
+              ? "As a draft, the page stays online with its standard text."
+              : "Only published pages can be opened by visitors."
+          }
+        >
           {(props) => (
             <Select
               {...props}
@@ -125,7 +147,8 @@ export function PageEditorForm({
 
         <FormField
           id="page-hero-image"
-          label="Hero Image (Media Library)"
+          label="Main Photo (Media Library)"
+          hint="Choose a photo from the media library."
           className="md:col-span-3"
         >
           {(props) => (
@@ -133,7 +156,7 @@ export function PageEditorForm({
               <Input
                 {...props}
                 value={values.heroImage}
-                placeholder="Select from Media Library or enter URL"
+                placeholder="No photo selected"
                 onChange={(e) => form.setValue("heroImage", e.target.value)}
                 className="flex-1"
               />
@@ -142,7 +165,7 @@ export function PageEditorForm({
                 variant="secondary"
                 onClick={() => setPickerTarget("heroImage")}
               >
-                Choose Hero Image
+                Choose Photo
               </Button>
             </div>
           )}
@@ -166,17 +189,26 @@ export function PageEditorForm({
               {...props}
               lang={locale}
               value={values.translations[locale].title}
-              onChange={(e) =>
-                form.setValue(`translations.${locale}.title`, e.target.value)
-              }
+              onChange={(e) => {
+                form.setValue(`translations.${locale}.title`, e.target.value);
+                if (locale === "en" && autoSlug) {
+                  form.setValue("slug", slugify(e.target.value));
+                }
+              }}
             />
           )}
         </FormField>
 
         <div>
           <p className="text-dark-espresso mb-1.5 text-sm font-medium">
-            Section Content ({locale.toUpperCase()})
+            Page Text ({locale.toUpperCase()})
           </p>
+          {isBuiltIn && (
+            <p className="text-dark-espresso-muted mb-2 text-xs">
+              This text appears inside the designed page. Headings, buttons and
+              short texts are edited in Languages.
+            </p>
+          )}
           <RichTextEditor
             lang={locale}
             value={values.translations[locale].bodyHtml}
@@ -191,6 +223,7 @@ export function PageEditorForm({
           <FormField
             id={`page-seo-title-${locale}`}
             label={`SEO Title (${locale.toUpperCase()})`}
+            hint={`Best length: up to 60 characters. Now: ${values.translations[locale].seoTitle.length}`}
           >
             {(props) => (
               <Input
@@ -238,6 +271,7 @@ export function PageEditorForm({
           <FormField
             id={`page-seo-desc-${locale}`}
             label={`SEO Description (${locale.toUpperCase()})`}
+            hint={`Best length: up to 160 characters. Now: ${values.translations[locale].seoDescription.length}`}
             className="md:col-span-2"
           >
             {(props) => (
@@ -259,7 +293,11 @@ export function PageEditorForm({
       </div>
 
       <div className="flex justify-end gap-3">
-        <Button variant="ghost" onClick={() => router.push("/admin/pages")}>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => router.push("/admin/pages")}
+        >
           Cancel
         </Button>
         <Button type="submit" variant="primary" disabled={saving}>

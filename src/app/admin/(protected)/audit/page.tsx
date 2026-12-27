@@ -20,8 +20,8 @@ export default async function AdminAuditPage({
     page?: string;
   }>;
 }) {
-  const { authorized, user } = await requireAdminPage("read", "audit");
-  if (!authorized || user.role !== "SUPER_ADMIN") {
+  const { authorized } = await requireAdminPage("read", "audit");
+  if (!authorized) {
     return <ForbiddenView />;
   }
 
@@ -142,48 +142,68 @@ export default async function AdminAuditPage({
         </div>
       </form>
 
-      <section className="border-warm-ivory-border bg-warm-ivory-soft overflow-x-auto rounded-xl border p-6">
+      <section className="border-espresso/12 bg-ivory rounded-2xl border p-6 shadow-xs">
         {logs.length === 0 ? (
-          <p className="text-dark-espresso-muted text-sm">
+          <p className="text-espresso/70 text-sm">
             No matching audit log entries found.
           </p>
         ) : (
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-warm-ivory-border text-dark-espresso-muted border-b text-xs uppercase">
-                <th className="py-2 pr-4">Timestamp</th>
-                <th className="py-2 pr-4">Action</th>
-                <th className="py-2 pr-4">Entity</th>
-                <th className="py-2 pr-4">Actor</th>
-                <th className="py-2">IP</th>
-              </tr>
-            </thead>
-            <tbody className="divide-warm-ivory-muted divide-y">
-              {logs.map((log) => (
-                <tr key={log.id}>
-                  <td className="text-dark-espresso-muted py-2.5 pr-4 text-xs">
-                    {log.createdAt.toISOString()}
-                  </td>
-                  <td className="text-royal-wine py-2.5 pr-4 font-mono text-xs">
-                    {log.action}
-                  </td>
-                  <td className="text-dark-espresso py-2.5 pr-4 text-xs">
-                    {log.entity} ({log.entityId})
-                  </td>
-                  <td className="text-dark-espresso py-2.5 pr-4 text-xs">
-                    {log.actor?.name ?? "System"}
-                  </td>
-                  <td className="text-dark-espresso-muted py-2.5 font-mono text-xs">
-                    {log.ip ?? "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ol className="border-gold relative ml-2 space-y-6 border-l-2 pl-6">
+            {logs.map((log) => {
+              const upper = log.action.toUpperCase();
+              const actionBadge = upper.includes("DELETE")
+                ? {
+                    label: "Deleted",
+                    cls: "border-wine text-wine bg-transparent",
+                  }
+                : upper.includes("CREATE")
+                  ? {
+                      label: "Created",
+                      cls: "bg-espresso text-ivory border-espresso",
+                    }
+                  : {
+                      label: "Updated",
+                      cls: "border-espresso/40 text-espresso bg-transparent",
+                    };
+              return (
+                <li key={log.id} className="relative">
+                  <span
+                    aria-hidden="true"
+                    className="bg-gold border-ivory absolute top-1.5 -left-[31px] h-3 w-3 rounded-full border-2"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${actionBadge.cls}`}
+                      >
+                        {actionBadge.label}
+                      </span>
+                      <span className="text-espresso font-mono text-xs font-semibold">
+                        {log.action}
+                      </span>
+                      <span className="text-espresso/80 text-xs">
+                        {log.entity} ({log.entityId})
+                      </span>
+                    </div>
+                    <time className="text-espresso/60 font-mono text-xs">
+                      {log.createdAt.toISOString()}
+                    </time>
+                  </div>
+                  <p className="text-espresso/70 mt-1 text-xs">
+                    Actor:{" "}
+                    <span className="text-espresso font-medium">
+                      {log.actor?.name ?? "System"}
+                    </span>{" "}
+                    · IP: <span className="font-mono">{log.ip ?? "—"}</span>
+                  </p>
+                </li>
+              );
+            })}
+          </ol>
         )}
 
         {totalPages > 1 && (
-          <div className="border-warm-ivory-border mt-4 flex items-center justify-between border-t pt-4 text-xs">
+          <div className="border-espresso/12 text-espresso mt-6 flex items-center justify-between border-t pt-4 text-xs">
             <span>
               Page {page} of {totalPages}
             </span>

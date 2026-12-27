@@ -1,11 +1,9 @@
-import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireAdminPage } from "@/modules/auth/guard";
 import { parseListQuery } from "@/modules/content/pagination";
 import { deleteTestimonialAction } from "@/modules/content/actions";
-import { buttonClasses } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
+import { RoleDashboardHeaderCard } from "@/components/admin/DashboardRolePrimitives";
 import { AdminDataTable } from "@/components/admin/cms/AdminDataTable";
 
 export default async function AdminTestimonialsPage({
@@ -19,10 +17,16 @@ export default async function AdminTestimonialsPage({
   const query = parseListQuery(
     await searchParams,
     ["order", "createdAt"],
-    "order"
+    "order",
+    "asc"
   );
   const where = {
     deletedAt: null,
+    ...(query.status === "APPROVED"
+      ? { approved: true }
+      : query.status === "PENDING"
+        ? { approved: false }
+        : {}),
     ...(query.q
       ? {
           OR: [
@@ -33,7 +37,7 @@ export default async function AdminTestimonialsPage({
       : {}),
   };
 
-  const [total, items] = await Promise.all([
+  const [total, items, approvedCount, pendingCount] = await Promise.all([
     db.testimonial.count({ where }),
     db.testimonial.findMany({
       where,
@@ -42,6 +46,8 @@ export default async function AdminTestimonialsPage({
       take: query.pageSize,
       include: { translations: true },
     }),
+    db.testimonial.count({ where: { deletedAt: null, approved: true } }),
+    db.testimonial.count({ where: { deletedAt: null, approved: false } }),
   ]);
 
   const rows = items.map((r) => ({
@@ -63,34 +69,55 @@ export default async function AdminTestimonialsPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-dark-espresso font-serif text-3xl font-medium sm:text-4xl">
-            Testimonials
-          </h1>
-          <p className="text-dark-espresso-muted mt-1 text-sm">
-            Only approved testimonials with verified client consent are shown
-            publicly.
+      <RoleDashboardHeaderCard
+        title="Testimonials"
+        roleBadge="Content"
+        subtitle="Only approved testimonials with verified client consent are shown publicly."
+      />
+
+      {/* 3 Summary KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <p className="text-[11px] font-semibold tracking-[0.05em] text-[#64748B] uppercase dark:text-slate-400">
+            Total Testimonials
+          </p>
+          <p className="mt-2 text-3xl leading-none font-bold tracking-tight text-slate-900 dark:text-white">
+            {approvedCount + pendingCount}
           </p>
         </div>
-        <Link
-          href="/admin/testimonials/new"
-          className={buttonClasses({
-            variant: "primary",
-            className: "rounded-lg",
-          })}
-        >
-          New Testimonial
-        </Link>
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <p className="text-[11px] font-semibold tracking-[0.05em] text-[#64748B] uppercase dark:text-slate-400">
+            Approved
+          </p>
+          <p className="mt-2 text-3xl leading-none font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
+            {approvedCount}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <p className="text-[11px] font-semibold tracking-[0.05em] text-[#64748B] uppercase dark:text-slate-400">
+            Pending Approval
+          </p>
+          <p className="text-royal-wine mt-2 text-3xl leading-none font-bold tracking-tight dark:text-rose-400">
+            {pendingCount}
+          </p>
+        </div>
       </div>
 
       <AdminDataTable
         basePath="/admin/testimonials"
+        createHref="/admin/testimonials/new"
+        createLabel="New Testimonial"
         rows={rows}
         total={total}
         page={query.page}
         pageSize={query.pageSize}
         q={query.q}
+        statusFilter={query.status}
+        statusOptions={[
+          { value: "ALL", label: "All Statuses" },
+          { value: "APPROVED", label: "Approved" },
+          { value: "PENDING", label: "Pending" },
+        ]}
         columns={[
           { key: "authorName", label: "Author" },
           { key: "eventType", label: "Event" },

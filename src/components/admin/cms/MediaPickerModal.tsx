@@ -2,14 +2,19 @@
 
 import * as React from "react";
 import { Modal } from "@/components/ui/Modal";
-import { SephImage } from "@/components/ui/SephImage";
+import { Check } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { MediaThumb } from "./MediaThumb";
 
 export interface MediaPickerItem {
   id: string;
   url: string;
   caption: string | null;
   altText: { en?: string; am?: string; om?: string };
+  /** Missing means a photo. */
+  type?: "IMAGE" | "VIDEO";
+  clientApproved?: boolean;
 }
 
 export interface MediaPickerModalProps {
@@ -17,6 +22,8 @@ export interface MediaPickerModalProps {
   onClose: () => void;
   items: MediaPickerItem[];
   onSelect: (item: MediaPickerItem) => void;
+  /** Lets the user pick several files; `onSelect` then adds or removes one. */
+  selectedIds?: string[];
 }
 
 export function MediaPickerModal({
@@ -24,6 +31,7 @@ export function MediaPickerModal({
   onClose,
   items,
   onSelect,
+  selectedIds,
 }: MediaPickerModalProps) {
   const [search, setSearch] = React.useState("");
 
@@ -53,7 +61,7 @@ export function MediaPickerModal({
         />
         {filtered.length === 0 ? (
           <p className="text-dark-espresso-muted py-8 text-center text-sm">
-            No images found in Media Gallery.
+            No files found in the Media Gallery.
           </p>
         ) : (
           <div className="grid max-h-96 grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3">
@@ -61,19 +69,37 @@ export function MediaPickerModal({
               <button
                 key={item.id}
                 type="button"
+                aria-pressed={
+                  selectedIds ? selectedIds.includes(item.id) : undefined
+                }
                 onClick={() => {
                   onSelect(item);
-                  onClose();
+                  if (!selectedIds) onClose();
                 }}
                 className="group border-warm-ivory-border bg-warm-ivory-muted hover:border-royal-wine relative aspect-[4/3] cursor-pointer overflow-hidden rounded-sm border text-left"
               >
-                <SephImage
-                  src={item.url}
+                <MediaThumb
+                  url={item.url}
+                  type={item.type}
                   alt={item.altText.en || item.caption || "Media item"}
-                  fill
                 />
+                {selectedIds?.includes(item.id) && (
+                  <span className="bg-royal-wine text-warm-ivory absolute top-1 right-1 rounded-full p-1">
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                )}
+                {item.clientApproved === false && (
+                  <span className="bg-warm-ivory text-dark-espresso absolute top-1 left-1 rounded-sm px-1.5 py-0.5 text-[10px] font-semibold">
+                    Permission pending
+                  </span>
+                )}
               </button>
             ))}
+          </div>
+        )}
+        {selectedIds && (
+          <div className="flex justify-end">
+            <Button onClick={onClose}>Done</Button>
           </div>
         )}
       </div>

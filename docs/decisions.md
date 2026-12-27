@@ -65,3 +65,27 @@ This log records key architectural and engineering decisions for the project.
 - **Context**: Non-technical staff need to adjust UI copy across `en`, `am`, and `om` from the Admin Languages module without editing repository JSON files or redeploying.
 - **Decision**: Keep `messages/{en,am,om}.json` as the version-controlled baseline and store optional runtime overrides in `SiteSetting` under key `i18n_overrides`, editable via `/admin/languages`.
 - **Consequences**: Safe baseline fallback is always guaranteed in git while allowing staff-managed copy refinements in production.
+
+## ADR-007: Public Pages Are Rendered per Request
+
+- **Date**: 2026-12-25
+- **Status**: Accepted
+- **Context**: The Content Security Policy uses a new nonce for every request. Statically generated pages contain no valid nonce, so browsers blocked all scripts on them in production.
+- **Decision**: `src/app/[locale]/layout.tsx` and `src/app/admin/layout.tsx` use `dynamic = "force-dynamic"`.
+- **Consequences**: Menus, forms and language switching work on every page and staff changes are visible at once. Each visit needs database queries.
+
+## ADR-008: Website Content Lives in `prisma/content` and Is Added with `db:content`
+
+- **Date**: 2026-12-25
+- **Status**: Accepted
+- **Context**: The guidelines ask for five service categories with separate detail pages, privacy and terms texts and planning resources. Staff edit these in the CMS.
+- **Decision**: Starting content is typed data in `prisma/content/*`. `syncWebsiteContent` creates missing rows and replaces only untouched first-version text. Text with `[PLACEHOLDER` is never shown to visitors.
+- **Consequences**: `npm run db:content` can be run again safely; staff edits are never overwritten.
+
+## ADR-009: Public Website Layout Restyle
+
+- **Date**: 2026-12-26
+- **Status**: Accepted
+- **Context**: The owner asked for the layout style of a reference website, but not its contents.
+- **Decision**: Take over the layout ideas (translucent header, photo banners with a curved edge, centred section headings, floating cards, coloured bands, FAQ on the homepage, light footer) through shared components. Keep the brand colours, fonts, logo, photos and texts.
+- **Consequences**: New pages should start with `PageHero` and use `Section`. See "Page Layout Style" in `docs/design-system.md`.

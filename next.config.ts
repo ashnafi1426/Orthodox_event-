@@ -5,6 +5,9 @@ const withNextIntl = createNextIntlPlugin("./src/modules/i18n/request.ts");
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  experimental: {
+    optimizePackageImports: ["lucide-react"],
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [

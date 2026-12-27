@@ -123,6 +123,13 @@ describe("Media in-use deletion guard & portfolio permission", () => {
       blogPost: { findMany: vi.fn().mockResolvedValue([]) },
       pageTranslation: { findMany: vi.fn().mockResolvedValue([]) },
       invitationTemplate: { findMany: vi.fn().mockResolvedValue([]) },
+      serviceCategory: { findMany: vi.fn().mockResolvedValue([]) },
+      teamMember: { findMany: vi.fn().mockResolvedValue([]) },
+      $queryRaw: vi
+        .fn()
+        .mockResolvedValue([
+          { kind: "SiteSetting", id: "s-1", label: "Site setting: images" },
+        ]),
     };
 
     const usage = await findMediaUsage(
@@ -132,7 +139,7 @@ describe("Media in-use deletion guard & portfolio permission", () => {
     );
 
     expect(usage.inUse).toBe(true);
-    expect(usage.usedIn).toHaveLength(2);
+    expect(usage.usedIn).toHaveLength(3);
     expect(usage.usedIn[0]?.label).toBe("Portfolio: addis-teklil");
   });
 

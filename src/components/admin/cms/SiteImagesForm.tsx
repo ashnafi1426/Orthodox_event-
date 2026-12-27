@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ImageIcon, RotateCcw } from "lucide-react";
+import { ImageIcon, RotateCcw, Upload } from "lucide-react";
 import { saveSiteSettingAction } from "@/modules/content/actions";
 import {
   DEFAULT_SITE_IMAGES,
@@ -30,6 +30,44 @@ export function SiteImagesForm({ initial, mediaItems }: SiteImagesFormProps) {
     keyof SiteImagesConfig | null
   >(null);
   const [saving, setSaving] = React.useState(false);
+  const [uploadingSlot, setUploadingSlot] = React.useState<
+    keyof SiteImagesConfig | null
+  >(null);
+
+  const handleUploadForSlot = async (
+    slot: keyof SiteImagesConfig,
+    file: File
+  ) => {
+    setUploadingSlot(slot);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/admin/media/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const json = (await res.json()) as {
+        asset?: { url: string };
+        error?: string;
+      };
+      if (!res.ok || !json.asset?.url) {
+        addToast({
+          title: json.error || "Upload failed.",
+          tone: "error",
+        });
+        return;
+      }
+      setValues((prev) => ({ ...prev, [slot]: json.asset!.url }));
+      addToast({
+        title: "Photo uploaded. Click Save All Images to publish.",
+        tone: "success",
+      });
+    } catch {
+      addToast({ title: "Network error uploading photo.", tone: "error" });
+    } finally {
+      setUploadingSlot(null);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,13 +87,13 @@ export function SiteImagesForm({ initial, mediaItems }: SiteImagesFormProps) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="border-warm-ivory-border bg-warm-ivory-soft space-y-6 rounded-sm border p-6"
+      className="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-slate-700/80 dark:bg-slate-800"
     >
       <div>
-        <h2 className="text-dark-espresso text-xl font-medium">
+        <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
           Page &amp; Hero Images
         </h2>
-        <p className="text-dark-espresso-muted mt-1 text-sm">
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
           Choose photos from the Media Gallery or paste a URL to dynamically
           update public page heroes and showcase cards.
         </p>
@@ -101,6 +139,25 @@ export function SiteImagesForm({ initial, mediaItems }: SiteImagesFormProps) {
               </FormField>
 
               <div className="flex flex-wrap gap-2">
+                <label className="bg-royal-wine hover:bg-royal-wine-hover inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white transition-colors">
+                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {uploadingSlot === field.key
+                      ? "Uploading..."
+                      : "Upload Photo"}
+                  </span>
+                  <input
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.webp,.avif"
+                    disabled={uploadingSlot === field.key}
+                    className="sr-only"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void handleUploadForSlot(field.key, f);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
                 <Button
                   type="button"
                   variant="secondary"

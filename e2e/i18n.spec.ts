@@ -29,7 +29,7 @@ test.describe("Multilingual system (en, am, om)", () => {
     page,
     context,
   }) => {
-    await page.goto("/en/design-system?section=tokens");
+    await page.goto("/en/resources?kind=GUIDE");
 
     const desktopSwitcher = page.getByRole("group", {
       name: /Select language/i,
@@ -49,7 +49,7 @@ test.describe("Multilingual system (en, am, om)", () => {
         .click();
     }
 
-    await expect(page).toHaveURL(/\/am\/design-system\?section=tokens$/);
+    await expect(page).toHaveURL(/\/am\/resources\?kind=GUIDE$/);
     await expect(page.locator("html")).toHaveAttribute("lang", "am");
     await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
 

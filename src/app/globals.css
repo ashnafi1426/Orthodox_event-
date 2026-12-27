@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.admin-dark, .admin-dark *));
+
 :root {
   /* Brand Palette (exact HEX) */
   --color-royal-wine: #a52e3b;
@@ -16,10 +18,14 @@
   --color-antique-gold-hover: #b38e46;
   --color-antique-gold-tint: #f6efe0;
   --color-warm-ivory-soft: #fbf7f1;
+  --color-warm-ivory-card: #fffdfa;
   --color-warm-ivory-muted: #ede3d4;
   --color-warm-ivory-border: #ddd0bd;
   --color-dark-espresso-muted: #5c4946;
   --color-dark-espresso-hover: #211716;
+
+  /* Height of the sticky site header; page banners slide under it. */
+  --header-h: 4.5rem;
 
   /* Locale-aware typography defaults (en / om) */
   --font-heading: var(--font-cormorant), Georgia, serif;
@@ -49,14 +55,154 @@ html[lang="am"] {
   --color-antique-gold-tint: var(--color-antique-gold-tint);
   --color-warm-ivory: var(--color-warm-ivory);
   --color-warm-ivory-soft: var(--color-warm-ivory-soft);
+  --color-warm-ivory-card: var(--color-warm-ivory-card);
   --color-warm-ivory-muted: var(--color-warm-ivory-muted);
   --color-warm-ivory-border: var(--color-warm-ivory-border);
   --color-dark-espresso: var(--color-dark-espresso);
   --color-dark-espresso-muted: var(--color-dark-espresso-muted);
   --color-dark-espresso-hover: var(--color-dark-espresso-hover);
 
+  /* Short SEPHÉLIA color tokens */
+  --color-ivory: var(--color-warm-ivory);
+  --color-espresso: var(--color-dark-espresso);
+  --color-wine: var(--color-royal-wine);
+  --color-gold: var(--color-antique-gold);
+  --color-orange: var(--color-burnt-orange);
+
   --font-heading: var(--font-heading);
   --font-body: var(--font-body);
+  --font-serif: var(--font-heading);
+  --font-sans: var(--font-body);
+  --font-ethiopic-serif: var(--font-noto-serif-ethiopic), serif;
+  --font-ethiopic-sans: var(--font-noto-sans-ethiopic), sans-serif;
+}
+
+/* White-ish card that floats on the page and rises on hover. */
+@utility lift-card {
+  background-color: var(--color-warm-ivory-card);
+  border-radius: 0.5rem;
+  box-shadow: 0 12px 40px rgb(51 34 31 / 0.09);
+  transition:
+    transform 300ms ease,
+    box-shadow 300ms ease;
+
+  &:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 22px 50px rgb(51 34 31 / 0.16);
+  }
+}
+
+/* Same surface for cards that are not links. */
+@utility float-card {
+  background-color: var(--color-warm-ivory-card);
+  border-radius: 0.5rem;
+  box-shadow: 0 12px 40px rgb(51 34 31 / 0.09);
+}
+
+/* Phone: cards in one row that visitors swipe. Larger screens: normal grid. */
+@utility swipe-row {
+  @media (width < 40rem) {
+    display: flex !important;
+    align-items: stretch;
+    gap: 1rem;
+    margin-inline: -1rem;
+    padding: 0.5rem 1rem 2rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 1rem;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+
+    & > * {
+      flex: 0 0 82%;
+      scroll-snap-align: start;
+    }
+  }
+}
+
+/* Phone and tablet: filter buttons in one row that visitors swipe. */
+@utility filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.625rem;
+
+  @media (width < 64rem) {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    margin-inline: -1rem;
+    padding: 0.25rem 1rem 0.75rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    & > * {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+  }
+}
+
+/* Translucent panel used on photos and coloured bands. */
+@utility glass-panel {
+  background-color: rgb(246 239 227 / 0.13);
+  border: 1px solid rgb(246 239 227 / 0.35);
+  border-radius: 1.25rem;
+  box-shadow: 0 24px 60px rgb(33 23 22 / 0.35);
+  backdrop-filter: blur(14px);
+}
+
+/* Woven diamond pattern (no religious symbols) for coloured bands (light lines) and pale sections. */
+@utility brand-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' fill='none' stroke='%23F6EFE3' stroke-opacity='0.07' stroke-width='1.5'%3E%3Cpath d='M48 6 90 48 48 90 6 48Z M48 24 72 48 48 72 24 48Z M48 36 60 48 48 60 36 48Z M0 6 6 0M90 0l6 6M96 90l-6 6M6 96l-6-6'/%3E%3C/svg%3E");
+}
+
+@utility brand-pattern-light {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' fill='none' stroke='%23A52E3B' stroke-opacity='0.06' stroke-width='1.5'%3E%3Cpath d='M48 6 90 48 48 90 6 48Z M48 24 72 48 48 72 24 48Z M48 36 60 48 48 60 36 48Z M0 6 6 0M90 0l6 6M96 90l-6 6M6 96l-6-6'/%3E%3C/svg%3E");
+}
+
+/* Photo with two tilted outlines behind it. */
+@utility tilt-frame {
+  position: relative;
+  isolation: isolate;
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -0.75rem;
+    z-index: -1;
+    border: 3px solid rgb(198 161 91 / 0.45);
+    border-radius: 1.5rem;
+    transform: rotate(-4deg);
+  }
+
+  &::after {
+    border-color: rgb(165 46 59 / 0.22);
+    transform: rotate(4deg);
+  }
+}
+
+@media (min-width: 640px) {
+  :root {
+    --header-h: 5.375rem;
+  }
+}
+
+/* Ethiopic script has no italic; avoid a fake slanted version. */
+html[lang="am"] .italic {
+  font-style: normal;
+}
+
+/* iPhone zooms into fields with letters under 16px; prevent that on phones. */
+@media (width < 40rem) {
+  main :is(input, select, textarea) {
+    font-size: 1rem;
+  }
+}
+
+/* Public website: firmer headings than the default weight. */
+[data-site-main="true"] :is(h1, h2, h3) {
+  font-weight: 600;
 }
 
 html {
@@ -130,4 +276,89 @@ h6 {
   *::after {
     transition-duration: 0.01ms !important;
   }
+
+  .lift-card:hover {
+    transform: none;
+  }
+}
+
+/* Admin Console: geometric sans-serif headings & dark-mode surface support */
+[data-admin-shell="true"] h1,
+[data-admin-shell="true"] h2,
+[data-admin-shell="true"] h3,
+[data-admin-shell="true"] h4 {
+  font-family:
+    var(--font-inter),
+    system-ui,
+    -apple-system,
+    sans-serif;
+}
+
+/* Admin on phones and small tablets: finger-size buttons, and the Actions
+   column of wide tables stays visible while the table scrolls sideways. */
+@media (width < 48rem) {
+  [data-admin-shell="true"] main {
+    & :is(button, select, a[class*="inline-flex"]):not([role="switch"]) {
+      min-height: 2.75rem;
+    }
+
+    & :is(button, a)[class~="w-8"] {
+      min-width: 2.75rem;
+    }
+
+    & a[class~="text-xs"][class*="hover:underline"] {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
+    }
+
+    & table:has(thead th.text-right:last-child) {
+      & :is(th, td):last-child {
+        position: sticky;
+        right: 0;
+        z-index: 1;
+        padding-inline: 0.75rem;
+        background-color: var(--color-warm-ivory-soft);
+        box-shadow: -8px 0 12px -8px rgb(51 34 31 / 0.25);
+      }
+
+      & td:last-child:has([aria-expanded="true"]) {
+        z-index: 5;
+      }
+
+      & thead.bg-espresso th:last-child {
+        background-color: var(--color-dark-espresso);
+      }
+    }
+  }
+
+  .admin-dark
+    main
+    table:has(thead th.text-right:last-child)
+    :is(th, td):last-child {
+    background-color: #1e293b;
+  }
+}
+
+.admin-dark {
+  background-color: #0f172a;
+  color: #f1f5f9;
+}
+
+.admin-dark .bg-warm-ivory-soft,
+.admin-dark .bg-warm-ivory {
+  background-color: #1e293b;
+  color: #f1f5f9;
+}
+
+.admin-dark .border-warm-ivory-border {
+  border-color: #334155;
+}
+
+.admin-dark .text-dark-espresso {
+  color: #f8fafc;
+}
+
+.admin-dark .text-dark-espresso-muted {
+  color: #94a3b8;
 }

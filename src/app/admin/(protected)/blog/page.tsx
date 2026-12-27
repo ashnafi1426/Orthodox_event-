@@ -1,11 +1,10 @@
-import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireAdminPage } from "@/modules/auth/guard";
 import { parseListQuery } from "@/modules/content/pagination";
+import { isResourceReadable } from "@/modules/content/public-resources";
 import { deleteBlogPostAction } from "@/modules/content/actions";
-import { buttonClasses } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
+import { RoleDashboardHeaderCard } from "@/components/admin/DashboardRolePrimitives";
 import { AdminDataTable } from "@/components/admin/cms/AdminDataTable";
 
 export default async function AdminBlogPage({
@@ -64,39 +63,35 @@ export default async function AdminBlogPage({
         variant: "neutral" as const,
       },
       status: {
-        badge: p.status,
+        // Visitors do not see a published resource with unfinished text.
+        badge:
+          p.status === "PUBLISHED" && !isResourceReadable(p.translations)
+            ? "Hidden: text not finished"
+            : p.status,
         variant:
           p.status === "PUBLISHED" ? ("wine" as const) : ("neutral" as const),
       },
     },
     editHref: `/admin/blog/${p.id}`,
-    previewHref: `/en/resources/${p.slug}`,
+    // Drafts have no public page yet.
+    previewHref:
+      p.status === "PUBLISHED" && isResourceReadable(p.translations)
+        ? `/en/resources/${p.slug}`
+        : null,
   }));
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-dark-espresso font-serif text-3xl font-medium sm:text-4xl">
-            Blog &amp; Resources
-          </h1>
-          <p className="text-dark-espresso-muted mt-1 text-sm">
-            Manage articles, planning guides, checklists, and FAQs.
-          </p>
-        </div>
-        <Link
-          href="/admin/blog/new"
-          className={buttonClasses({
-            variant: "primary",
-            className: "rounded-lg",
-          })}
-        >
-          New Resource
-        </Link>
-      </div>
+      <RoleDashboardHeaderCard
+        title="Blog & Resources"
+        roleBadge="Content"
+        subtitle="Manage articles, planning guides, checklists, and FAQs."
+      />
 
       <AdminDataTable
         basePath="/admin/blog"
+        createHref="/admin/blog/new"
+        createLabel="New Resource"
         rows={rows}
         total={total}
         page={query.page}

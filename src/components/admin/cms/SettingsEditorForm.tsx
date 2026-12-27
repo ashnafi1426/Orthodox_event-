@@ -45,7 +45,12 @@ export function SeoSettingsForm({ initial }: { initial: SeoSettingsValues }) {
       onSubmit={handleSubmit}
       className="border-warm-ivory-border bg-warm-ivory-soft max-w-2xl space-y-5 rounded-sm border p-6"
     >
-      <FormField id="seo-title" label="Global Default SEO Title" required>
+      <FormField
+        id="seo-title"
+        label="Global Default SEO Title (English)"
+        hint="Edit the Amharic and Afaan Oromoo versions in Languages → Search engine texts."
+        required
+      >
         {(props) => (
           <Input
             {...props}
@@ -55,7 +60,11 @@ export function SeoSettingsForm({ initial }: { initial: SeoSettingsValues }) {
         )}
       </FormField>
 
-      <FormField id="seo-desc" label="Global Default SEO Description" required>
+      <FormField
+        id="seo-desc"
+        label="Global Default SEO Description (English)"
+        required
+      >
         {(props) => (
           <Textarea
             {...props}
@@ -98,6 +107,8 @@ export interface SiteSettingsValues {
   tiktok: string;
   ga4Id: string;
   footerDescription: string;
+  /** One budget range per line. */
+  budgetRanges: string;
 }
 
 export function GeneralSettingsForm({
@@ -130,9 +141,16 @@ export function GeneralSettingsForm({
       const res4 = await saveSiteSettingAction("settings", "footer", {
         description: form.footerDescription,
       });
-      const ok = res1.ok && res2.ok && res3.ok && res4.ok;
+      const res5 = await saveSiteSettingAction("settings", "budget_ranges", {
+        items: form.budgetRanges
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean),
+      });
+      const failed = [res1, res2, res3, res4, res5].find((r) => !r.ok);
+      const ok = !failed;
       addToast({
-        title: ok ? "Site settings saved." : "Some settings failed to save.",
+        title: failed ? failed.message : "Site settings saved.",
         tone: ok ? "success" : "error",
       });
     } finally {
@@ -143,8 +161,17 @@ export function GeneralSettingsForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="border-warm-ivory-border bg-warm-ivory-soft max-w-3xl space-y-6 rounded-sm border p-6"
+      className="border-espresso/12 bg-ivory space-y-6 rounded-2xl border p-6 shadow-xs dark:border-slate-700/80 dark:bg-slate-800"
     >
+      <div>
+        <h2 className="text-wine text-lg font-bold tracking-tight dark:text-rose-300">
+          Contact &amp; General Information
+        </h2>
+        <p className="text-espresso/70 mt-0.5 text-xs dark:text-slate-400">
+          Update studio address, phone, social channels, analytics ID, and
+          footer brand copy.
+        </p>
+      </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <FormField id="set-address" label="Studio Address">
           {(props) => (
@@ -229,7 +256,26 @@ export function GeneralSettingsForm({
         </FormField>
       </div>
 
-      <FormField id="set-footer" label="Footer Brand Description">
+      <FormField
+        id="set-budget"
+        label="Budget Ranges in the Inquiry Forms"
+        hint="Write one range per line. When this is empty, clients type their own budget."
+      >
+        {(props) => (
+          <Textarea
+            {...props}
+            rows={4}
+            value={form.budgetRanges}
+            onChange={(e) => setForm({ ...form, budgetRanges: e.target.value })}
+          />
+        )}
+      </FormField>
+
+      <FormField
+        id="set-footer"
+        label="Footer Brand Description (English)"
+        hint="Edit the Amharic and Afaan Oromoo versions in Languages → Footer."
+      >
         {(props) => (
           <Textarea
             {...props}
@@ -242,9 +288,19 @@ export function GeneralSettingsForm({
         )}
       </FormField>
 
-      <Button type="submit" variant="primary" disabled={saving}>
-        {saving ? "Saving..." : "Save Settings"}
-      </Button>
+      <div className="border-espresso/12 flex flex-wrap items-center justify-end gap-3 border-t pt-4">
+        <button
+          type="button"
+          onClick={() => setForm(initial)}
+          disabled={saving}
+          className="border-espresso/55 text-espresso hover:bg-espresso/5 inline-flex h-10 cursor-pointer items-center rounded-xl border bg-transparent px-4 text-xs font-semibold transition-colors disabled:opacity-50 dark:border-slate-600 dark:text-slate-200"
+        >
+          Cancel
+        </button>
+        <Button type="submit" variant="primary" disabled={saving}>
+          {saving ? "Saving..." : "Save Settings"}
+        </Button>
+      </div>
     </form>
   );
 }

@@ -1,11 +1,12 @@
 import { db } from "@/lib/db";
 import { requireAdminPage } from "@/modules/auth/guard";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
+import { RoleDashboardHeaderCard } from "@/components/admin/DashboardRolePrimitives";
 import { UsersManager } from "@/components/admin/UsersManager";
 
 export default async function AdminUsersPage() {
   const { authorized, user } = await requireAdminPage("read", "users");
-  if (!authorized || user.role !== "SUPER_ADMIN") {
+  if (!authorized) {
     return <ForbiddenView />;
   }
 
@@ -25,14 +26,11 @@ export default async function AdminUsersPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-dark-espresso font-serif text-3xl font-medium sm:text-4xl">
-          Users &amp; Roles
-        </h1>
-        <p className="text-dark-espresso-muted mt-1 text-sm">
-          Manage administrator accounts, roles, sessions, and password resets.
-        </p>
-      </div>
+      <RoleDashboardHeaderCard
+        title="User & Role Management"
+        roleBadge="Super Admin"
+        subtitle="Manage administrator accounts, staff roles, sessions, and system access."
+      />
 
       <UsersManager
         currentUserId={user.id}

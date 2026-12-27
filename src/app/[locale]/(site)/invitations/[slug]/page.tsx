@@ -10,6 +10,7 @@ import { buildLocalizedMetadata } from "@/modules/seo/metadata";
 import { buildBreadcrumbListJsonLd } from "@/modules/seo/jsonld";
 import { InvitationOrderForm } from "@/components/forms/InvitationOrderForm";
 import { InvitationTemplatePreviewSwitcher } from "@/components/invitations/InvitationTemplatePreviewSwitcher";
+import { PageHero } from "@/components/sections/PageHero";
 import { Badge } from "@/components/ui/Badge";
 import { Container } from "@/components/ui/Container";
 import { Section } from "@/components/ui/Section";
@@ -104,12 +105,14 @@ export default async function InvitationTemplateDetailPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
 
-      <Section
+      <PageHero
+        compact
         eyebrow={tpl.categoryTitle}
-        heading={tpl.title}
-        headingAs="h1"
+        title={tpl.title}
         intro={tpl.description ?? undefined}
-      >
+      />
+
+      <Section tone="soft">
         <Container className="px-0">
           <div className="mb-8 flex flex-wrap items-center justify-end gap-4">
             <Link
@@ -139,7 +142,7 @@ export default async function InvitationTemplateDetailPage({
 
             {/* Features & Order Form */}
             <div className="space-y-8 lg:col-span-5">
-              <div className="border-warm-ivory-border bg-warm-ivory-soft rounded-sm border p-6">
+              <div className="float-card p-6">
                 <h2 className="text-dark-espresso text-lg font-medium">
                   {tInv("featuresHeading")}
                 </h2>
