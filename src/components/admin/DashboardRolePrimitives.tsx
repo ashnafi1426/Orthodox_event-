@@ -38,14 +38,14 @@ export function RoleDashboardHeaderCard({
   actions?: React.ReactNode;
 }) {
   return (
-    <section className="border-espresso/12 bg-ivory rounded-2xl border p-5 shadow-xs sm:p-6 dark:border-slate-700/80 dark:bg-slate-800">
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6 dark:border-slate-700/80 dark:bg-slate-800">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-espresso text-2xl font-bold tracking-tight sm:text-[26px] dark:text-white">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[26px] dark:text-white">
               {title}
             </h1>
-            <span className="border-antique-gold/40 bg-antique-gold/10 text-dark-espresso inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
+            <span className="border-amber-200/80 bg-amber-50/80 text-amber-800 inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
               SEPHÉLIA
             </span>
             <span className="bg-royal-wine/10 text-royal-wine inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold dark:bg-rose-950/50 dark:text-rose-300">
@@ -84,7 +84,7 @@ export function RoleKpiCard({
   return (
     <Link
       href={href}
-      className="border-espresso/12 border-t-gold bg-ivory group flex items-start justify-between gap-3 rounded-2xl border border-t-2 p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700/80 dark:bg-slate-800"
+      className="group flex items-start justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700/80 dark:bg-slate-800"
     >
       <div className="min-w-0">
         <p className="text-espresso/65 text-[11px] font-semibold tracking-[0.05em] uppercase dark:text-slate-400">

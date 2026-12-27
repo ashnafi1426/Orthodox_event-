@@ -17,6 +17,7 @@ import type { SiteImagesConfig } from "@/modules/content/site-images-config";
 import type { MediaPickerItem } from "@/components/admin/cms/MediaPickerModal";
 import { SephImage } from "@/components/ui/SephImage";
 import { useToast } from "@/components/admin/ToastContext";
+import { useAdminI18n } from "@/components/admin/AdminI18nContext";
 import { cn } from "@/lib/cn";
 import { LanguageSettingsCard } from "./LanguageSettingsCard";
 import {
@@ -41,6 +42,7 @@ export function SettingsWorkbench({
   initialAvatarUrl?: string;
 }) {
   const router = useRouter();
+  const { t } = useAdminI18n();
   const { addToast } = useToast();
   const [activeTab, setActiveTab] = React.useState<SettingsTab>("general");
   const [refreshing, setRefreshing] = React.useState(false);
@@ -95,9 +97,9 @@ export function SettingsWorkbench({
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
-    { id: "general", label: "Contact & General", icon: Building2 },
-    { id: "language", label: "Language & Localization", icon: Globe },
-    { id: "images", label: "Page & Hero Images", icon: ImageIcon },
+    { id: "general", label: t("settings.title", "Contact & General"), icon: Building2 },
+    { id: "language", label: t("languages.title", "Language & Localization"), icon: Globe },
+    { id: "images", label: t("gallery.title", "Page & Hero Images"), icon: ImageIcon },
   ];
 
   const localeLabel =
@@ -155,7 +157,7 @@ export function SettingsWorkbench({
             </div>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               <span className="font-semibold text-amber-600 dark:text-amber-400">
-                Super Admin
+                {t("role.SUPER_ADMIN.short", "Super Admin")}
               </span>
               {" · "}
               {generalInitial.email || "No contact email set"}
@@ -174,7 +176,7 @@ export function SettingsWorkbench({
             className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
             aria-hidden="true"
           />
-          <span>Refresh Settings</span>
+          <span>{t("common.refresh", "Refresh Settings")}</span>
         </button>
       </section>
 

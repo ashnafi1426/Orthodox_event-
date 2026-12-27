@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { getServerAdminI18n } from "@/lib/admin-i18n-server";
 import { requireAdminPage } from "@/modules/auth/guard";
 import { parseListQuery } from "@/modules/content/pagination";
 import { isResourceReadable } from "@/modules/content/public-resources";
@@ -14,6 +15,7 @@ export default async function AdminBlogPage({
 }) {
   const { authorized } = await requireAdminPage("read", "blog");
   if (!authorized) return <ForbiddenView />;
+  const { t } = await getServerAdminI18n();
 
   const query = parseListQuery(await searchParams, [
     "slug",
@@ -83,15 +85,18 @@ export default async function AdminBlogPage({
   return (
     <div className="space-y-6">
       <RoleDashboardHeaderCard
-        title="Blog & Resources"
+        title={t("blog.title", "Blog & Resources")}
         roleBadge="Content"
-        subtitle="Manage articles, planning guides, checklists, and FAQs."
+        subtitle={t(
+          "blog.subtitle",
+          "Manage articles, planning guides, checklists, and FAQs."
+        )}
       />
 
       <AdminDataTable
         basePath="/admin/blog"
         createHref="/admin/blog/new"
-        createLabel="New Resource"
+        createLabel={t("blog.new", "New Resource")}
         rows={rows}
         total={total}
         page={query.page}
@@ -104,16 +109,16 @@ export default async function AdminBlogPage({
           { value: "PUBLISHED", label: "Published" },
         ]}
         columns={[
-          { key: "title", label: "Title" },
-          { key: "kind", label: "Kind" },
-          { key: "locales", label: "Locales" },
-          { key: "status", label: "Status" },
+          { key: "title", label: t("common.title", "Title") },
+          { key: "kind", label: t("common.category", "Kind") },
+          { key: "locales", label: t("common.locales", "Locales") },
+          { key: "status", label: t("common.status", "Status") },
         ]}
         onDelete={async (id) => {
           "use server";
           await deleteBlogPostAction(id);
         }}
-        emptyTitle="No resources yet"
+        emptyTitle={t("blog.emptyTitle", "No resources yet")}
         emptyDescription="Create articles, guides, checklists, or FAQs."
       />
     </div>

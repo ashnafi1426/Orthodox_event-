@@ -90,6 +90,13 @@ export async function updateMediaMetadataAction(input: {
   });
 
   revalidatePath("/admin/gallery");
+  if (
+    typeof parsed.data.clientApproved === "boolean" &&
+    parsed.data.clientApproved !== existing.clientApproved
+  ) {
+    revalidatePath("/admin/portfolio");
+    revalidatePath("/", "layout");
+  }
   return { ok: true, message: "Media metadata updated." };
 }
 

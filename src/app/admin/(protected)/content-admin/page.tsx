@@ -15,6 +15,7 @@ import {
   publicPathForPage,
 } from "@/modules/content/page-keys";
 import type { AppLocale } from "@/modules/i18n/routing";
+import { getServerAdminI18n } from "@/lib/admin-i18n-server";
 import { Badge } from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
@@ -31,6 +32,7 @@ export default async function ContentAdminDashboardPage() {
   if (!authorized) {
     return <ForbiddenView />;
   }
+  const { t } = await getServerAdminI18n();
 
   const [pages, services, blogPosts, testimonialsCount, templatesCount] =
     await Promise.all([
@@ -103,9 +105,12 @@ export default async function ContentAdminDashboardPage() {
   return (
     <div className="space-y-6">
       <RoleDashboardHeaderCard
-        title="Pages, Copy & Multilingual Content"
-        roleBadge="Content Admin"
-        subtitle="Manage multilingual copy, service packages, planning resources, and client testimonials."
+        title={t("dash.contentAdminTitle", "Pages, Copy & Multilingual Content")}
+        roleBadge={t("role.CONTENT_ADMIN.short", "Content Admin")}
+        subtitle={t(
+          "dash.contentAdminSubtitle",
+          "Manage multilingual copy, service packages, planning resources, and client testimonials."
+        )}
         actions={
           <>
             <Link
@@ -113,7 +118,7 @@ export default async function ContentAdminDashboardPage() {
               className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <Globe className="h-4 w-4" aria-hidden="true" />
-              <span>Website Texts &amp; Languages</span>
+              <span>{t("languages.title", "Website Texts & Languages")}</span>
             </Link>
             <Link
               href="/en"

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { getServerAdminI18n } from "@/lib/admin-i18n-server";
 import { requireAdminPage } from "@/modules/auth/guard";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
 import { buttonClasses } from "@/components/ui/Button";
@@ -24,6 +25,7 @@ export default async function AdminAuditPage({
   if (!authorized) {
     return <ForbiddenView />;
   }
+  const { t } = await getServerAdminI18n();
 
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
@@ -83,11 +85,14 @@ export default async function AdminAuditPage({
     <div className="space-y-6">
       <div>
         <h1 className="text-dark-espresso font-serif text-3xl font-medium sm:text-4xl">
-          Audit Log
+          {t("audit.title", "Audit Log")}
         </h1>
         <p className="text-dark-espresso-muted mt-1 text-sm">
-          Read-only record of administrative logins, content changes, permission
-          updates, and exports ({total} entries).
+          {t(
+            "audit.subtitle",
+            "Read-only record of administrative logins, content changes, permission updates, and exports"
+          )}{" "}
+          ({total}).
         </p>
       </div>
 

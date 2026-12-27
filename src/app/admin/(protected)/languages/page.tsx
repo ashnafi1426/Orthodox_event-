@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { getServerAdminI18n } from "@/lib/admin-i18n-server";
 import { hasDbPermission, requireAdminPage } from "@/modules/auth/guard";
 import { flattenMessages, isSafeOverride } from "@/modules/i18n/overrides";
 import { locales, type AppLocale } from "@/modules/i18n/routing";
@@ -66,6 +67,7 @@ async function loadInterfaceTexts(
 export default async function AdminLanguagesPage() {
   const { authorized, user } = await requireAdminPage("read", "languages");
   if (!authorized) return <ForbiddenView />;
+  const { t } = await getServerAdminI18n();
 
   const translations = { select: { locale: true, title: true } } as const;
   const where = { deletedAt: null };
@@ -162,11 +164,13 @@ export default async function AdminLanguagesPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-dark-espresso font-serif text-3xl font-medium sm:text-4xl dark:text-white">
-          Languages &amp; Translations
+          {t("languages.title", "Languages & Translations")}
         </h1>
         <p className="text-dark-espresso-muted mt-1 text-sm dark:text-slate-300">
-          Edit the website texts in English, Amharic and Afaan Oromoo, and see
-          what still needs a translation.
+          {t(
+            "languages.subtitle",
+            "Monitor English, Amharic (አማርኛ), and Afaan Oromoo translation completeness across all content."
+          )}
         </p>
       </div>
       <LanguagesDashboard

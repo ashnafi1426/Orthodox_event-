@@ -9,6 +9,7 @@ import {
 } from "@/modules/invitations/admin-actions";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { RowActionMenu } from "@/components/admin/RowActionMenu";
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
 import { useToast } from "@/components/admin/ToastContext";
 
@@ -154,9 +155,9 @@ export function AdminRsvpPanel({
       </div>
 
       {/* Table */}
-      <div className="border-espresso/12 bg-ivory overflow-x-auto rounded-sm border">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
         <table className="w-full text-left text-sm">
-          <thead className="bg-espresso text-ivory text-xs uppercase">
+          <thead className="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-semibold tracking-[0.04em] text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
             <tr>
               <th className="px-4 py-3">Guest</th>
               <th className="px-4 py-3">Attending</th>
@@ -166,14 +167,14 @@ export function AdminRsvpPanel({
               <th className="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-espresso/10 divide-y">
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-700/70">
             {visible.map((item) => (
               <tr
                 key={item.id}
                 className={
                   item.isDuplicate
-                    ? "bg-ivory hover:bg-espresso/5 opacity-60 transition-colors"
-                    : "bg-ivory hover:bg-espresso/5 transition-colors"
+                    ? "bg-white opacity-60 transition-colors hover:bg-slate-50/70 dark:bg-slate-800"
+                    : "bg-white transition-colors hover:bg-slate-50/70 dark:bg-slate-800"
                 }
               >
                 <td className="text-espresso px-4 py-3 font-medium">
@@ -216,25 +217,27 @@ export function AdminRsvpPanel({
                   {item.message || "—"}
                 </td>
                 <td className="px-4 py-3 text-right">
-                  <Button
-                    type="button"
-                    size="md"
-                    variant="ghost"
-                    disabled={busyId === item.id}
-                    onClick={() => handleToggleDuplicate(item)}
-                  >
-                    {item.isDuplicate ? "Unmark" : "Mark Duplicate"}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="md"
-                    variant="ghost"
-                    className="text-wine"
-                    disabled={busyId === item.id}
-                    onClick={() => setDeleting(item)}
-                  >
-                    Delete
-                  </Button>
+                  <RowActionMenu
+                    label={`Actions for ${item.guestName}`}
+                    items={[
+                      {
+                        label: item.isDuplicate
+                          ? "Unmark Duplicate"
+                          : "Mark Duplicate",
+                        icon: "edit",
+                        onClick: () => handleToggleDuplicate(item),
+                        disabled: busyId === item.id,
+                        tone: "warning",
+                      },
+                      {
+                        label: "Delete",
+                        icon: "delete",
+                        onClick: () => setDeleting(item),
+                        disabled: busyId === item.id,
+                        tone: "danger",
+                      },
+                    ]}
+                  />
                 </td>
               </tr>
             ))}

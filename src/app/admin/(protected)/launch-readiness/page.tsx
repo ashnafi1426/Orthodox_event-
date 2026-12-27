@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 import { requireAdminPage } from "@/modules/auth/guard";
+import { getServerAdminI18n } from "@/lib/admin-i18n-server";
 import { runLaunchReadinessAudit } from "@/modules/content/launch-readiness";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
 import { Badge } from "@/components/ui/Badge";
@@ -10,6 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminLaunchReadinessPage() {
   const { authorized } = await requireAdminPage("manage", "settings");
   if (!authorized) return <ForbiddenView />;
+  const { t } = await getServerAdminI18n();
 
   const report = await runLaunchReadinessAudit();
 
@@ -18,11 +20,13 @@ export default async function AdminLaunchReadinessPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-dark-espresso text-3xl font-medium">
-            Launch Readiness Check
+            {t("launch.title", "Launch Readiness Check")}
           </h1>
           <p className="text-dark-espresso-muted mt-1 text-sm">
-            Pre-launch audit of placeholders, permissions, translations, media
-            alt text, SEO metadata, and broken internal links.
+            {t(
+              "launch.subtitle",
+              "Verify content completeness, permissions, and production configuration."
+            )}
           </p>
         </div>
         <span className="text-dark-espresso-muted text-xs">

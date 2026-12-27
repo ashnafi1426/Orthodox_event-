@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { getServerAdminI18n } from "@/lib/admin-i18n-server";
 import { hasDbPermission, requireAdminPage } from "@/modules/auth/guard";
 import { parseListQuery } from "@/modules/content/pagination";
 import { deleteServiceAction } from "@/modules/services/actions";
@@ -27,6 +28,7 @@ export default async function AdminServicesPage({
 }) {
   const { authorized, user } = await requireAdminPage("read", "services");
   if (!authorized) return <ForbiddenView />;
+  const { t } = await getServerAdminI18n();
 
   const sp = await searchParams;
   const query = parseListQuery(sp, ["order", "slug"], "order", "asc");
@@ -150,15 +152,18 @@ export default async function AdminServicesPage({
   return (
     <div className="space-y-6">
       <RoleDashboardHeaderCard
-        title="Services Management"
+        title={t("services.title", "Services Management")}
         roleBadge="CMS"
-        subtitle="Manage service categories, inclusions, planning steps, FAQs, and cover images."
+        subtitle={t(
+          "services.subtitle",
+          "Manage service categories, inclusions, planning steps, FAQs, and cover images."
+        )}
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
           <p className="text-[11px] font-semibold tracking-[0.05em] text-[#64748B] uppercase dark:text-slate-400">
-            Total Services
+            {t("services.kpi.total", "Total Services")}
           </p>
           <p className="mt-2 text-3xl leading-none font-bold tracking-tight text-slate-900 dark:text-white">
             {publishedCount + draftCount}
@@ -166,7 +171,7 @@ export default async function AdminServicesPage({
         </div>
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
           <p className="text-[11px] font-semibold tracking-[0.05em] text-[#64748B] uppercase dark:text-slate-400">
-            Published
+            {t("services.kpi.published", "Published")}
           </p>
           <p className="mt-2 text-3xl leading-none font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
             {publishedCount}
@@ -174,7 +179,7 @@ export default async function AdminServicesPage({
         </div>
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
           <p className="text-[11px] font-semibold tracking-[0.05em] text-[#64748B] uppercase dark:text-slate-400">
-            Drafts
+            {t("services.kpi.drafts", "Drafts")}
           </p>
           <p className="text-royal-wine mt-2 text-3xl leading-none font-bold tracking-tight dark:text-rose-400">
             {draftCount}
@@ -188,7 +193,7 @@ export default async function AdminServicesPage({
         mediaItems={mediaItems}
         tableProps={{
           basePath: "/admin/services",
-          createLabel: canCreate ? "New Service" : undefined,
+          createLabel: canCreate ? t("services.new", "New Service") : undefined,
           filters: [
             {
               key: "category",
@@ -212,10 +217,10 @@ export default async function AdminServicesPage({
             { value: "PUBLISHED", label: "Published" },
           ],
           columns: [
-            { key: "title", label: "Service" },
-            { key: "category", label: "Category" },
-            { key: "locales", label: "Locales" },
-            { key: "status", label: "Status" },
+            { key: "title", label: t("services.col.service", "Service") },
+            { key: "category", label: t("common.category", "Category") },
+            { key: "locales", label: t("common.locales", "Locales") },
+            { key: "status", label: t("common.status", "Status") },
           ],
           onDelete: async (id) => {
             "use server";

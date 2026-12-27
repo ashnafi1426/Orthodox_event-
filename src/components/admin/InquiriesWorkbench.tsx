@@ -34,11 +34,13 @@ import { Textarea } from "@/components/ui/Textarea";
 import { cn } from "@/lib/cn";
 import { RoleDashboardHeaderCard } from "./DashboardRolePrimitives";
 import { EmptyState } from "./EmptyState";
+import { RowActionMenu } from "./RowActionMenu";
 import {
   INQUIRY_STATUS_LABELS,
   InquiryStatusBadge,
 } from "./InquiryStatusBadge";
 import { useToast } from "./ToastContext";
+import { useAdminI18n } from "./AdminI18nContext";
 
 export interface InquiryWorkbenchRow {
   id: string;
@@ -101,6 +103,7 @@ export function InquiriesWorkbench({
 }) {
   const router = useRouter();
   const { addToast } = useToast();
+  const { t } = useAdminI18n();
 
   const activeStatus = filters.status;
   const [search, setSearch] = React.useState(filters.q);
@@ -150,6 +153,7 @@ export function InquiriesWorkbench({
   const [selectedId, setSelectedId] = React.useState<string | null>(
     items[0]?.id ?? null
   );
+  const [detailModalOpen, setDetailModalOpen] = React.useState(false);
   const selected =
     items.find((item) => item.id === selectedId) ?? items[0] ?? null;
 
@@ -255,34 +259,37 @@ export function InquiriesWorkbench({
   return (
     <div className="space-y-5">
       <RoleDashboardHeaderCard
-        title="Inquiries & Consultations"
-        roleBadge="Inquiry Mgr"
-        subtitle="Track every consultation request from New to Completed, assign staff, and export reports."
+        title={t("inq.title", "Inquiries & Consultations")}
+        roleBadge={t("role.INQUIRY_MANAGER.short", "Inquiry Mgr")}
+        subtitle={t(
+          "inq.subtitle",
+          "Track every consultation request from New to Completed, assign staff, and export reports."
+        )}
       />
 
       {/* 3 Summary KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="border-espresso/12 border-t-gold bg-ivory rounded-2xl border border-t-2 p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
-          <p className="text-espresso/70 text-[11px] font-semibold tracking-[0.05em] uppercase dark:text-slate-400">
-            Total Inquiries
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <p className="text-[11px] font-semibold tracking-[0.05em] text-slate-500 uppercase dark:text-slate-400">
+            {t("inq.kpi.total", "Total Inquiries")}
           </p>
-          <p className="text-espresso mt-2 text-3xl leading-none font-bold tracking-tight dark:text-white">
+          <p className="mt-2 text-3xl leading-none font-bold tracking-tight text-slate-900 dark:text-white">
             {totalAll}
           </p>
         </div>
-        <div className="border-espresso/12 border-t-wine bg-ivory rounded-2xl border border-t-2 p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
-          <p className="text-espresso/70 text-[11px] font-semibold tracking-[0.05em] uppercase dark:text-slate-400">
-            New Requests
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <p className="text-[11px] font-semibold tracking-[0.05em] text-slate-500 uppercase dark:text-slate-400">
+            {t("inq.kpi.new", "New Requests")}
           </p>
-          <p className="text-wine mt-2 text-3xl leading-none font-bold tracking-tight dark:text-rose-400">
+          <p className="text-royal-wine mt-2 text-3xl leading-none font-bold tracking-tight dark:text-rose-400">
             {statusCounts.NEW ?? 0}
           </p>
         </div>
-        <div className="border-espresso/12 border-t-gold bg-ivory rounded-2xl border border-t-2 p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
-          <p className="text-espresso/70 text-[11px] font-semibold tracking-[0.05em] uppercase dark:text-slate-400">
-            Confirmed Events
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <p className="text-[11px] font-semibold tracking-[0.05em] text-slate-500 uppercase dark:text-slate-400">
+            {t("inq.kpi.confirmed", "Confirmed Events")}
           </p>
-          <p className="text-espresso mt-2 text-3xl leading-none font-bold tracking-tight dark:text-emerald-400">
+          <p className="mt-2 text-3xl leading-none font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
             {statusCounts.CONFIRMED ?? 0}
           </p>
         </div>
@@ -294,29 +301,32 @@ export function InquiriesWorkbench({
           e.preventDefault();
           navigateFilter({ q: search });
         }}
-        className="border-espresso/12 bg-ivory flex flex-wrap items-center gap-3 rounded-2xl border p-3.5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800"
+        className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800"
       >
         <div className="relative min-w-[220px] flex-1">
           <Search
-            className="text-espresso/75 pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2"
+            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
             aria-hidden="true"
           />
           <input
             type="search"
-            aria-label="Search inquiries"
-            placeholder="Search name, phone, email, event, venue..."
+            aria-label={t("inq.searchPlaceholder", "Search inquiries")}
+            placeholder={t(
+              "inq.searchPlaceholder",
+              "Search name, phone, email, event, venue..."
+            )}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="border-espresso/55 bg-ivory text-espresso placeholder:text-espresso/70 focus:ring-wine h-10 w-full rounded-xl border pr-3 pl-9 text-sm focus:ring-2 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            className="focus:border-wine/50 h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-3 pl-9 text-sm text-slate-700 placeholder:text-slate-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
           />
         </div>
 
         <div className="flex items-center gap-2">
           <label
             htmlFor="inquiries-sort"
-            className="text-espresso text-xs font-semibold dark:text-slate-300"
+            className="text-xs font-semibold text-slate-600 dark:text-slate-300"
           >
-            Sort by
+            {t("inq.sortBy", "Sort by")}
           </label>
           <select
             id="inquiries-sort"
@@ -324,7 +334,7 @@ export function InquiriesWorkbench({
             onChange={(e) =>
               navigateFilter({ sort: e.target.value as InquirySort })
             }
-            className={cn(SELECT_CLASSES, "w-auto")}
+            className="h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
           >
             {Object.entries(INQUIRY_SORTS).map(([value, label]) => (
               <option key={value} value={value}>
@@ -341,8 +351,8 @@ export function InquiriesWorkbench({
           className={cn(
             "focus-visible:ring-wine inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none",
             filterOpen
-              ? "border-wine bg-wine/10 text-wine dark:border-rose-400/30 dark:bg-rose-950/50 dark:text-rose-300"
-              : "border-espresso/55 bg-ivory text-espresso hover:bg-espresso/5 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+              ? "border-wine/30 bg-wine/10 text-wine dark:border-rose-400/30 dark:bg-rose-950/50 dark:text-rose-300"
+              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
           )}
         >
           {filterOpen ? (
@@ -353,7 +363,7 @@ export function InquiriesWorkbench({
           ) : (
             <>
               <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Filter</span>
+              <span>{t("inq.filter", "Filter")}</span>
             </>
           )}
         </button>
@@ -377,7 +387,7 @@ export function InquiriesWorkbench({
             className="border-espresso bg-ivory text-espresso hover:bg-espresso/5 focus-visible:ring-wine inline-flex h-10 items-center gap-1.5 rounded-xl border px-4 text-xs font-semibold shadow-xs transition-colors focus-visible:ring-2 focus-visible:outline-none"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Export CSV</span>
+            <span>{t("inq.exportCsv", "Export CSV")}</span>
           </a>
         )}
       </form>
@@ -520,7 +530,7 @@ export function InquiriesWorkbench({
             className="border-espresso/55 bg-ivory text-espresso hover:bg-espresso/5 focus-visible:ring-wine inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Reset Filters</span>
+            <span>{t("inq.reset", "Reset Filters")}</span>
           </button>
         </div>
       )}
@@ -534,10 +544,10 @@ export function InquiriesWorkbench({
             "focus-visible:ring-wine inline-flex min-h-9 cursor-pointer items-center rounded-xl border px-3.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none",
             activeStatus === "ALL"
               ? "border-wine bg-wine text-ivory shadow-xs"
-              : "border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           )}
         >
-          All {totalAll}
+          {t("inq.all", "All")} {totalAll}
         </button>
 
         {ALL_STATUSES.map((st) => {
@@ -551,7 +561,7 @@ export function InquiriesWorkbench({
                 "focus-visible:ring-wine inline-flex min-h-9 cursor-pointer items-center rounded-xl border px-3.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none",
                 active
                   ? "border-wine bg-wine text-ivory shadow-xs"
-                  : "border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               )}
             >
               {STATUS_LABELS[st]} {statusCounts[st] ?? 0}
@@ -560,28 +570,28 @@ export function InquiriesWorkbench({
         })}
       </div>
 
-      {/* 2-Column Main Layout: Inquiries Table + Sticky Inspector */}
+      {/* Full-Width Inquiries Table */}
       {items.length === 0 ? (
         <EmptyState
           title="No inquiries match your filters"
           description="Submitted wedding and contact inquiries will appear here."
         />
       ) : (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          {/* Left: Table */}
-          <div className="border-espresso/12 bg-ivory overflow-x-auto rounded-2xl border shadow-xs lg:col-span-8 dark:border-slate-700/80 dark:bg-slate-800">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="bg-espresso text-ivory text-[11px] font-semibold tracking-[0.04em] uppercase dark:bg-slate-900">
+        <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[780px] text-left text-sm">
+              <thead className="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-semibold tracking-[0.04em] text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
                 <tr>
-                  <th className="px-5 py-3.5">Client</th>
-                  <th className="px-4 py-3.5">Event</th>
-                  <th className="px-4 py-3.5">Date</th>
-                  <th className="px-4 py-3.5">Guests</th>
-                  <th className="px-4 py-3.5">Status</th>
-                  <th className="px-5 py-3.5">Assigned</th>
+                  <th className="px-5 py-3.5">{t("inq.col.client", "Client")}</th>
+                  <th className="px-4 py-3.5">{t("inq.col.event", "Event")}</th>
+                  <th className="px-4 py-3.5">{t("inq.col.date", "Date")}</th>
+                  <th className="px-4 py-3.5">{t("inq.col.guests", "Guests")}</th>
+                  <th className="px-4 py-3.5">{t("inq.col.status", "Status")}</th>
+                  <th className="px-4 py-3.5">{t("inq.col.assigned", "Assigned")}</th>
+                  <th className="px-5 py-3.5 text-right">{t("inq.col.actions", "Actions")}</th>
                 </tr>
               </thead>
-              <tbody className="divide-espresso/10 divide-y dark:divide-slate-700/70">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-700/70">
                 {pagedItems.map((item) => {
                   const isSelected = selected?.id === item.id;
                   const isUnread = item.status === "NEW";
@@ -594,12 +604,15 @@ export function InquiriesWorkbench({
                   return (
                     <tr
                       key={item.id}
-                      onClick={() => selectInquiry(item)}
+                      onClick={() => {
+                        selectInquiry(item);
+                        setDetailModalOpen(true);
+                      }}
                       className={cn(
                         "cursor-pointer transition-colors",
-                        isSelected
+                        isSelected && detailModalOpen
                           ? "bg-wine/5 dark:bg-rose-950/30"
-                          : "bg-ivory hover:bg-espresso/5 dark:bg-slate-800 dark:hover:bg-slate-700/30",
+                          : "bg-white hover:bg-slate-50/70 dark:bg-slate-800 dark:hover:bg-slate-700/30",
                         isUnread && "font-bold"
                       )}
                     >
@@ -608,47 +621,52 @@ export function InquiriesWorkbench({
                           <span className="bg-wine/10 text-wine flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold dark:bg-rose-950/60 dark:text-rose-300">
                             {initial}
                           </span>
-                          <button
-                            type="button"
-                            aria-pressed={isSelected}
-                            className={cn(
-                              "text-espresso focus-visible:ring-wine cursor-pointer rounded-sm text-left focus-visible:ring-2 focus-visible:outline-none dark:text-white",
-                              isUnread ? "font-bold" : "font-semibold"
-                            )}
-                          >
-                            {item.fullName}
-                          </button>
-                          {isUnread && (
-                            <span className="text-wine inline-flex items-center gap-1 text-[11px] font-bold">
+                          <div>
+                            <div className="flex items-center gap-2">
                               <span
-                                className="bg-wine h-2 w-2 rounded-full"
-                                aria-hidden="true"
-                              />
-                              <span>New</span>
-                            </span>
-                          )}
+                                className={cn(
+                                  "text-slate-900 dark:text-white",
+                                  isUnread ? "font-bold" : "font-semibold"
+                                )}
+                              >
+                                {item.fullName}
+                              </span>
+                              {isUnread && (
+                                <span className="text-wine inline-flex items-center gap-1 text-[11px] font-bold">
+                                  <span
+                                    className="bg-wine h-2 w-2 rounded-full"
+                                    aria-hidden="true"
+                                  />
+                                  <span>New</span>
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                              {item.phone}
+                            </p>
+                          </div>
                         </div>
                       </td>
                       <td
                         className={cn(
-                          "text-espresso/80 px-4 py-3.5 dark:text-slate-300",
-                          isUnread && "text-espresso font-bold"
+                          "px-4 py-3.5 text-slate-700 dark:text-slate-300",
+                          isUnread && "font-bold text-slate-900"
                         )}
                       >
                         {eventLabel}
                       </td>
                       <td
                         className={cn(
-                          "text-espresso/70 px-4 py-3.5 text-xs dark:text-slate-400",
-                          isUnread && "text-espresso font-bold"
+                          "px-4 py-3.5 text-xs text-slate-600 dark:text-slate-400",
+                          isUnread && "font-bold text-slate-900"
                         )}
                       >
                         {formatShortDate(item.eventDate)}
                       </td>
                       <td
                         className={cn(
-                          "text-espresso/70 px-4 py-3.5 text-xs dark:text-slate-400",
-                          isUnread && "text-espresso font-bold"
+                          "px-4 py-3.5 text-xs text-slate-600 dark:text-slate-400",
+                          isUnread && "font-bold text-slate-900"
                         )}
                       >
                         {item.guestCountRange || "—"}
@@ -658,11 +676,33 @@ export function InquiriesWorkbench({
                       </td>
                       <td
                         className={cn(
-                          "text-espresso/70 px-5 py-3.5 text-xs dark:text-slate-400",
-                          isUnread && "text-espresso font-bold"
+                          "px-4 py-3.5 text-xs text-slate-600 dark:text-slate-400",
+                          isUnread && "font-bold text-slate-900"
                         )}
                       >
-                        {item.assignedToName ?? "Unassigned"}
+                        {item.assignedToName ?? t("inq.unassigned", "Unassigned")}
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <RowActionMenu
+                          label={`Actions for ${item.fullName}`}
+                          items={[
+                            {
+                              label: t("inq.action.quickManage", "View & Quick Manage"),
+                              icon: "view",
+                              onClick: () => {
+                                selectInquiry(item);
+                                setDetailModalOpen(true);
+                              },
+                              tone: "primary",
+                            },
+                            {
+                              label: t("inq.action.fullDetails", "Full Details & Reply"),
+                              icon: "edit",
+                              href: `/admin/inquiries/${item.id}`,
+                              tone: "warning",
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   );
@@ -670,147 +710,191 @@ export function InquiriesWorkbench({
               </tbody>
             </table>
           </div>
+        </section>
+      )}
 
-          {/* Right: Sticky Inquiry Details Inspector */}
-          {selected && (
-            <aside className="border-espresso/12 bg-ivory rounded-2xl border p-6 shadow-xs lg:sticky lg:top-20 lg:col-span-4 dark:border-slate-700/80 dark:bg-slate-800">
-              <h2 className="text-espresso text-lg font-bold tracking-tight dark:text-white">
-                Inquiry details
-              </h2>
-              <p className="text-espresso/70 mt-0.5 text-xs dark:text-slate-400">
-                {selected.fullName} ·{" "}
-                {selected.eventType ||
-                  (selected.type === "WEDDING" ? "Wedding" : "General")}
-              </p>
-
-              <dl className="text-espresso mt-4 space-y-2 text-sm dark:text-slate-200">
-                <div>
-                  <dt className="text-espresso/70 inline dark:text-slate-400">
-                    Phone:{" "}
-                  </dt>
-                  <dd className="inline font-semibold">{selected.phone}</dd>
-                </div>
-                <div>
-                  <dt className="text-espresso/70 inline dark:text-slate-400">
-                    Email:{" "}
-                  </dt>
-                  <dd className="inline font-semibold">{selected.email}</dd>
-                </div>
-                <div>
-                  <dt className="text-espresso/70 inline dark:text-slate-400">
-                    Venue:{" "}
-                  </dt>
-                  <dd className="inline">
-                    {selected.preferredVenue || selected.eventLocation || "—"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-espresso/70 inline dark:text-slate-400">
-                    Budget:{" "}
-                  </dt>
-                  <dd className="inline">{selected.budgetRange || "—"}</dd>
-                </div>
-              </dl>
-
-              <form onSubmit={handleSaveChanges} className="mt-5 space-y-4">
-                <div>
-                  <label
-                    htmlFor="inspector-status"
-                    className="text-espresso mb-1 block text-xs font-semibold"
-                  >
-                    Status
-                  </label>
-                  <Select
-                    id="inspector-status"
-                    value={nextStatus}
-                    disabled={!canUpdate}
-                    onChange={(e) =>
-                      setDraftStatus({
-                        id: selected.id,
-                        base: selected.status,
-                        value: e.target.value as InquiryStatus,
-                      })
-                    }
-                  >
-                    {statusOptionsForSelected.map((st) => (
-                      <option key={st} value={st}>
-                        {STATUS_LABELS[st]}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="inspector-assignee"
-                    className="text-espresso mb-1 block text-xs font-semibold"
-                  >
-                    Assigned to
-                  </label>
-                  <Select
-                    id="inspector-assignee"
-                    value={assigneeId}
-                    disabled={!canAssign}
-                    onChange={(e) =>
-                      setDraftAssignee({
-                        id: selected.id,
-                        base: selected.assignedToId ?? "",
-                        value: e.target.value,
-                      })
-                    }
-                  >
-                    <option value="">Unassigned</option>
-                    {selected.assignedToId &&
-                      !staff.some((s) => s.id === selected.assignedToId) && (
-                        <option value={selected.assignedToId}>
-                          {selected.assignedToName}
-                        </option>
-                      )}
-                    {staff.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="inspector-notes"
-                    className="text-espresso mb-1 block text-xs font-semibold"
-                  >
-                    Internal notes
-                  </label>
-                  <Textarea
-                    id="inspector-notes"
-                    rows={3}
-                    value={noteBody}
-                    disabled={!canUpdate}
-                    onChange={(e) => setNoteBody(e.target.value)}
-                    placeholder="Add an internal follow-up note..."
-                  />
-                </div>
-
-                <Button
-                  type="submit"
-                  variant="primary"
-                  disabled={saving || (!canUpdate && !canAssign)}
-                  className="rounded-lg"
+      {/* Quick Inquiry Details Modal */}
+      {detailModalOpen && selected && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="inquiry-modal-title"
+          onClick={() => setDetailModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2
+                  id="inquiry-modal-title"
+                  className="text-lg font-bold tracking-tight text-slate-900 dark:text-white"
                 >
-                  {saving ? "Saving..." : "Save changes"}
-                </Button>
-              </form>
+                  {selected.fullName}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  {selected.eventType ||
+                    (selected.type === "WEDDING" ? "Wedding" : "General")}{" "}
+                  · {formatShortDate(selected.eventDate)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailModalOpen(false)}
+                aria-label="Close modal"
+                className="cursor-pointer rounded-lg p-1 text-slate-400 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
 
-              <div className="border-espresso/12 mt-4 border-t pt-3">
+            <dl className="mt-4 grid grid-cols-1 gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 text-sm sm:grid-cols-2 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-200">
+              <div>
+                <dt className="text-[11px] font-semibold text-slate-500 uppercase">
+                  Phone
+                </dt>
+                <dd className="font-semibold text-slate-900 dark:text-white">
+                  {selected.phone}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] font-semibold text-slate-500 uppercase">
+                  Email
+                </dt>
+                <dd className="truncate font-semibold text-slate-900 dark:text-white">
+                  {selected.email}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] font-semibold text-slate-500 uppercase">
+                  Venue / Location
+                </dt>
+                <dd>
+                  {selected.preferredVenue || selected.eventLocation || "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] font-semibold text-slate-500 uppercase">
+                  Budget
+                </dt>
+                <dd>{selected.budgetRange || "—"}</dd>
+              </div>
+            </dl>
+
+            <form
+              onSubmit={async (e) => {
+                await handleSaveChanges(e);
+                setDetailModalOpen(false);
+              }}
+              className="mt-5 space-y-4"
+            >
+              <div>
+                <label
+                  htmlFor="inspector-status"
+                  className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  Status
+                </label>
+                <Select
+                  id="inspector-status"
+                  value={nextStatus}
+                  disabled={!canUpdate}
+                  onChange={(e) =>
+                    setDraftStatus({
+                      id: selected.id,
+                      base: selected.status,
+                      value: e.target.value as InquiryStatus,
+                    })
+                  }
+                >
+                  {statusOptionsForSelected.map((st) => (
+                    <option key={st} value={st}>
+                      {STATUS_LABELS[st]}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="inspector-assignee"
+                  className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  Assigned to
+                </label>
+                <Select
+                  id="inspector-assignee"
+                  value={assigneeId}
+                  disabled={!canAssign}
+                  onChange={(e) =>
+                    setDraftAssignee({
+                      id: selected.id,
+                      base: selected.assignedToId ?? "",
+                      value: e.target.value,
+                    })
+                  }
+                >
+                  <option value="">Unassigned</option>
+                  {selected.assignedToId &&
+                    !staff.some((s) => s.id === selected.assignedToId) && (
+                      <option value={selected.assignedToId}>
+                        {selected.assignedToName}
+                      </option>
+                    )}
+                  {staff.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="inspector-notes"
+                  className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  Internal notes
+                </label>
+                <Textarea
+                  id="inspector-notes"
+                  rows={3}
+                  value={noteBody}
+                  disabled={!canUpdate}
+                  onChange={(e) => setNoteBody(e.target.value)}
+                  placeholder="Add an internal follow-up note..."
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <Link
                   href={`/admin/inquiries/${selected.id}`}
-                  className="text-wine text-xs font-medium hover:underline"
+                  className="text-wine text-xs font-semibold hover:underline"
                 >
-                  Reply to client, history &amp; actions →
+                  Open Full Details, Reply &amp; History →
                 </Link>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDetailModalOpen(false)}
+                    className="h-9 cursor-pointer rounded-lg border border-slate-200 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    disabled={saving || (!canUpdate && !canAssign)}
+                    className="rounded-lg"
+                  >
+                    {saving ? "Saving..." : "Save changes"}
+                  </Button>
+                </div>
               </div>
-            </aside>
-          )}
+            </form>
+          </div>
         </div>
       )}
 
@@ -841,7 +925,7 @@ export function InquiriesWorkbench({
       )}
 
       {scheduledEvents.length > 0 && (
-        <section className="border-espresso/12 bg-ivory rounded-2xl border p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Calendar className="text-gold h-4 w-4" aria-hidden="true" />

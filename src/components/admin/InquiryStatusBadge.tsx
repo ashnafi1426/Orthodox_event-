@@ -1,3 +1,5 @@
+"use client";
+
 import * as React from "react";
 import {
   Calendar,
@@ -10,6 +12,7 @@ import {
 } from "lucide-react";
 import type { InquiryStatus } from "@/generated/prisma/client";
 import { cn } from "@/lib/cn";
+import { useAdminI18n } from "./AdminI18nContext";
 
 export const INQUIRY_STATUS_LABELS: Record<InquiryStatus, string> = {
   NEW: "New",
@@ -65,6 +68,7 @@ export function InquiryStatusBadge({
   status: InquiryStatus;
   className?: string;
 }) {
+  const { t } = useAdminI18n();
   const cfg = STATUS_STYLE[status] ?? STATUS_STYLE.NEW;
   const Icon = cfg.icon;
   return (
@@ -76,7 +80,7 @@ export function InquiryStatusBadge({
       )}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span>{INQUIRY_STATUS_LABELS[status] ?? status}</span>
+      <span>{t(`status.${status}`, INQUIRY_STATUS_LABELS[status] ?? status)}</span>
     </span>
   );
 }

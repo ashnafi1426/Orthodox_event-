@@ -8,6 +8,7 @@ import { saveInterfaceTextAction } from "@/modules/content/actions";
 import type { AppLocale } from "@/modules/i18n/routing";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { RowActionMenu } from "@/components/admin/RowActionMenu";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
@@ -372,12 +373,17 @@ export function LanguagesDashboard({
                       </div>
                     </td>
                     <td className="py-2.5 text-right">
-                      <Link
-                        href={row.editHref}
-                        className="text-royal-wine inline-flex min-h-11 items-center text-xs font-medium hover:underline dark:text-rose-300"
-                      >
-                        Translate
-                      </Link>
+                      <RowActionMenu
+                        label={`Actions for ${row.label}`}
+                        items={[
+                          {
+                            label: "Translate",
+                            icon: "edit",
+                            href: row.editHref,
+                            tone: "warning",
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}

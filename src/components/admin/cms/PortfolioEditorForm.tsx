@@ -79,8 +79,12 @@ export function PortfolioEditorForm({
     om: Boolean(values.translations.om.title.trim()),
   };
 
-  const waitingMedia = items.filter(
-    (item) => values.mediaIds.includes(item.id) && !item.clientApproved
+  const linkedItems = items.filter((item) => values.mediaIds.includes(item.id));
+  const waitingMedia = linkedItems.filter(
+    (item) => !item.clientApproved
+  ).length;
+  const missingAltCount = linkedItems.filter(
+    (item) => item.type !== "VIDEO" && !item.altText?.en?.trim()
   ).length;
   const english = values.translations.en;
   const missing = [
@@ -89,6 +93,9 @@ export function PortfolioEditorForm({
     !english.descriptionHtml.replace(/<[^>]*>/g, "").trim() && "description",
     !english.servicesProvidedText.trim() && "services",
     values.mediaIds.length === 0 && "photos or videos",
+    missingAltCount > 0 && `alt text (${missingAltCount} image)`,
+    !completeness.am && "Amharic translation",
+    !completeness.om && "Afaan Oromoo translation",
   ].filter(Boolean);
   const publishBlocked = !can.publish
     ? "Your role cannot publish projects."

@@ -1,5 +1,6 @@
 import { CheckCircle2, FolderKanban, ShieldCheck } from "lucide-react";
 import { db } from "@/lib/db";
+import { getServerAdminI18n } from "@/lib/admin-i18n-server";
 import { hasDbPermission, requireAdminPage } from "@/modules/auth/guard";
 import { parseListQuery } from "@/modules/content/pagination";
 import { deletePortfolioProjectAction } from "@/modules/portfolio/actions";
@@ -25,6 +26,7 @@ export default async function AdminPortfolioPage({
 }) {
   const { authorized, user } = await requireAdminPage("read", "portfolio");
   if (!authorized) return <ForbiddenView />;
+  const { t } = await getServerAdminI18n();
 
   const params = await searchParams;
   const query = parseListQuery(params, []);
@@ -119,14 +121,17 @@ export default async function AdminPortfolioPage({
   return (
     <div className="space-y-6">
       <RoleDashboardHeaderCard
-        title="Portfolio Management"
-        roleBadge="Portfolio Mgr"
-        subtitle="Manage portfolio projects and verify written client permission before publishing."
+        title={t("portfolio.title", "Portfolio Management")}
+        roleBadge={t("role.PORTFOLIO_MANAGER.short", "Portfolio Mgr")}
+        subtitle={t(
+          "portfolio.subtitle",
+          "Manage portfolio projects and verify written client permission before publishing."
+        )}
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <RoleKpiCard
-          label="Total Projects"
+          label={t("portfolio.kpi.total", "Total Projects")}
           value={totalProjects}
           hint="All portfolio items"
           href="/admin/portfolio"
@@ -134,7 +139,7 @@ export default async function AdminPortfolioPage({
           icon={FolderKanban}
         />
         <RoleKpiCard
-          label="Published"
+          label={t("portfolio.kpi.published", "Published")}
           value={publishedCount}
           hint="Live on public site"
           href="/admin/portfolio?status=PUBLISHED"
@@ -142,7 +147,7 @@ export default async function AdminPortfolioPage({
           icon={CheckCircle2}
         />
         <RoleKpiCard
-          label="Pending Permission"
+          label={t("portfolio.kpi.awaitingConsent", "Pending Permission")}
           value={pendingPermCount}
           hint="Awaiting client release"
           href="/admin/portfolio?permission=pending"
@@ -154,7 +159,7 @@ export default async function AdminPortfolioPage({
       <AdminDataTable
         basePath="/admin/portfolio"
         createHref="/admin/portfolio/new"
-        createLabel={canCreate ? "New Project" : undefined}
+        createLabel={canCreate ? t("portfolio.new", "New Project") : undefined}
         rows={rows}
         total={total}
         page={query.page}

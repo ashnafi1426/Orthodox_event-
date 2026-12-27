@@ -13,6 +13,7 @@ import {
 import type { AdminRole } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { requireAdminPage } from "@/modules/auth/guard";
+import { getServerAdminI18n } from "@/lib/admin-i18n-server";
 import { can, type AdminResource } from "@/modules/auth/permissions";
 import { Badge } from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
@@ -61,6 +62,7 @@ export default async function SuperAdminDashboardPage() {
   if (!authorized || user?.role !== "SUPER_ADMIN") {
     return <ForbiddenView />;
   }
+  const { t } = await getServerAdminI18n();
 
   const [
     inquiriesCount,
@@ -145,9 +147,12 @@ export default async function SuperAdminDashboardPage() {
   return (
     <div className="space-y-6">
       <RoleDashboardHeaderCard
-        title="Overview & System Control"
-        roleBadge="Super Admin"
-        subtitle="Real-time overview of inquiries, portfolio approvals, published content, and system governance."
+        title={t("dash.superAdminTitle", "Overview & System Control")}
+        roleBadge={t("role.SUPER_ADMIN.short", "Super Admin")}
+        subtitle={t(
+          "dash.superAdminSubtitle",
+          "Real-time overview of inquiries, portfolio approvals, published content, and system governance."
+        )}
         actions={
           <>
             <Link
@@ -155,7 +160,7 @@ export default async function SuperAdminDashboardPage() {
               className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              <span>Audit Log</span>
+              <span>{t("nav.audit", "Audit Log")}</span>
             </Link>
             <Link
               href="/en"

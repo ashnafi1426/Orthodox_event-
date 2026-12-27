@@ -18,7 +18,9 @@ import type { AdminRole, PermissionAction } from "@/generated/prisma/client";
 import { updateRolePermissionsAction } from "@/modules/auth/permissions-actions";
 import { cn } from "@/lib/cn";
 import { RoleKpiCard } from "./DashboardRolePrimitives";
+import { RowActionMenu } from "./RowActionMenu";
 import { useAdminAuth } from "./AdminAuthContext";
+import { useAdminI18n } from "./AdminI18nContext";
 import { useToast } from "./ToastContext";
 
 export interface RoleSummaryRow {
@@ -74,6 +76,7 @@ export function RoleManagementClient({
 }) {
   const router = useRouter();
   const { refreshPermissions } = useAdminAuth();
+  const { t } = useAdminI18n();
   const { addToast } = useToast();
 
   const [search, setSearch] = React.useState("");
@@ -219,10 +222,13 @@ export function RoleManagementClient({
       {/* Section Title */}
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Manage Roles
+          {t("roles.title", "Manage Roles")}
         </h1>
         <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-          Configure staff roles, access levels, and granular module permissions.
+          {t(
+            "roles.subtitle",
+            "Configure staff roles, access levels, and granular module permissions."
+          )}
         </p>
       </div>
 
@@ -375,15 +381,21 @@ export function RoleManagementClient({
                     </span>
                   </td>
                   <td className="px-5 py-4 text-right">
-                    <button
-                      type="button"
-                      onClick={() => openConfigureModal(role)}
-                      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
-                    >
-                      <span>
-                        {role.key === "SUPER_ADMIN" ? "View" : "Configure"}
-                      </span>
-                    </button>
+                    <RowActionMenu
+                      label={`Actions for ${role.name}`}
+                      items={[
+                        {
+                          label:
+                            role.key === "SUPER_ADMIN"
+                              ? "View Permissions"
+                              : "Configure Permissions",
+                          icon: role.key === "SUPER_ADMIN" ? "view" : "edit",
+                          onClick: () => openConfigureModal(role),
+                          tone:
+                            role.key === "SUPER_ADMIN" ? "primary" : "warning",
+                        },
+                      ]}
+                    />
                   </td>
                 </tr>
               ))}

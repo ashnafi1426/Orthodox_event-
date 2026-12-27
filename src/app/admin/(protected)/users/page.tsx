@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { getServerAdminI18n } from "@/lib/admin-i18n-server";
 import { requireAdminPage } from "@/modules/auth/guard";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
 import { RoleDashboardHeaderCard } from "@/components/admin/DashboardRolePrimitives";
@@ -9,6 +10,7 @@ export default async function AdminUsersPage() {
   if (!authorized) {
     return <ForbiddenView />;
   }
+  const { t } = await getServerAdminI18n();
 
   const users = await db.adminUser.findMany({
     orderBy: { createdAt: "asc" },
@@ -27,9 +29,12 @@ export default async function AdminUsersPage() {
   return (
     <div className="space-y-6">
       <RoleDashboardHeaderCard
-        title="User & Role Management"
-        roleBadge="Super Admin"
-        subtitle="Manage administrator accounts, staff roles, sessions, and system access."
+        title={t("users.title", "User & Role Management")}
+        roleBadge={t("role.SUPER_ADMIN.short", "Super Admin")}
+        subtitle={t(
+          "users.subtitle",
+          "Manage administrator accounts, staff roles, sessions, and system access."
+        )}
       />
 
       <UsersManager

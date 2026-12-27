@@ -3,16 +3,13 @@
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ArrowDown,
-  ArrowUp,
   Filter,
   GripVertical,
-  MoreHorizontal,
-  Pencil,
   RefreshCw,
   Search,
   X,
 } from "lucide-react";
+import { RowActionMenu } from "@/components/admin/RowActionMenu";
 import type { AppLocale } from "@/modules/i18n/routing";
 import { saveInvitationCategoryAction } from "@/modules/invitations/admin-actions";
 import { cn } from "@/lib/cn";
@@ -64,7 +61,6 @@ export function InvitationCategoryEditor({
     "ALL" | "COMPLETE" | "MISSING"
   >("ALL");
   const [refreshing, setRefreshing] = React.useState(false);
-  const [openMenuId, setOpenMenuId] = React.useState<string | null>(null);
   const [editing, setEditing] = React.useState<AdminCategoryItem | null>(null);
   const [newDraft, setNewDraft] = React.useState<AdminCategoryItem>(() =>
     emptyCategory(nextOrder)
@@ -92,13 +88,6 @@ export function InvitationCategoryEditor({
       });
     }
   };
-
-  React.useEffect(() => {
-    if (!openMenuId) return;
-    const close = () => setOpenMenuId(null);
-    window.addEventListener("click", close);
-    return () => window.removeEventListener("click", close);
-  }, [openMenuId]);
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -140,7 +129,6 @@ export function InvitationCategoryEditor({
   };
 
   const handleMoveOrder = async (cat: AdminCategoryItem, delta: -1 | 1) => {
-    setOpenMenuId(null);
     const nextOrder = Math.max(1, cat.order + delta);
     const res = await saveInvitationCategoryAction({
       id: cat.id,
@@ -187,9 +175,9 @@ export function InvitationCategoryEditor({
         </div>
       )}
 
-      <section className="border-espresso/12 bg-ivory overflow-hidden rounded-2xl border shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+      <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
         {/* Toolbar */}
-        <div className="border-espresso/12 flex flex-wrap items-center justify-between gap-3 border-b p-4 dark:border-slate-700">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 p-4 dark:border-slate-700">
           <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
             <Search
               className="text-espresso/60 pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2"
@@ -286,7 +274,7 @@ export function InvitationCategoryEditor({
         {/* Categories Table */}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] text-left text-sm">
-            <thead className="border-espresso/12 bg-espresso/[0.03] text-espresso/65 border-b text-[11px] font-semibold tracking-[0.04em] uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
+            <thead className="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-semibold tracking-[0.04em] text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
               <tr>
                 <th className="px-5 py-3.5">Order</th>
                 <th className="px-4 py-3.5">Slug</th>
@@ -332,56 +320,27 @@ export function InvitationCategoryEditor({
                     {cat.translations.om.title || "—"}
                   </td>
                   <td className="px-5 py-3.5 text-right">
-                    <div className="relative inline-flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setEditing(cat)}
-                        className="border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                      >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Edit</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setOpenMenuId((cur) =>
-                            cur === cat.id ? null : cat.id
-                          );
-                        }}
-                        aria-label={`More actions for ${cat.translations.en.title || cat.slug}`}
-                        aria-expanded={openMenuId === cat.id}
-                        className="text-espresso/70 hover:bg-espresso/5 hover:text-espresso inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors dark:text-slate-300"
-                      >
-                        <MoreHorizontal
-                          className="h-4 w-4"
-                          aria-hidden="true"
-                        />
-                      </button>
-                      {openMenuId === cat.id && (
-                        <div
-                          onClick={(e) => e.stopPropagation()}
-                          className="border-espresso/15 bg-ivory absolute top-9 right-0 z-20 min-w-[148px] rounded-xl border p-1 text-left shadow-lg dark:border-slate-700 dark:bg-slate-900"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleMoveOrder(cat, -1)}
-                            className="text-espresso hover:bg-espresso/5 flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors"
-                          >
-                            <ArrowUp className="h-3.5 w-3.5" />
-                            <span>Move Up</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleMoveOrder(cat, 1)}
-                            className="text-espresso hover:bg-espresso/5 flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors"
-                          >
-                            <ArrowDown className="h-3.5 w-3.5" />
-                            <span>Move Down</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
+                    <RowActionMenu
+                      label={`Actions for ${cat.translations.en.title || cat.slug}`}
+                      items={[
+                        {
+                          label: "Edit",
+                          icon: "edit",
+                          onClick: () => setEditing(cat),
+                          tone: "warning",
+                        },
+                        {
+                          label: "Move Up",
+                          icon: "up",
+                          onClick: () => handleMoveOrder(cat, -1),
+                        },
+                        {
+                          label: "Move Down",
+                          icon: "down",
+                          onClick: () => handleMoveOrder(cat, 1),
+                        },
+                      ]}
+                    />
                   </td>
                 </tr>
               ))}

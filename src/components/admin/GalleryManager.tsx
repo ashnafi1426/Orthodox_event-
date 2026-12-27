@@ -8,11 +8,9 @@ import {
   Clock,
   Film,
   Filter,
-  Pencil,
   Plus,
   RefreshCw,
   Search,
-  Trash2,
   UploadCloud,
   X,
 } from "lucide-react";
@@ -29,7 +27,9 @@ import { SephImage } from "@/components/ui/SephImage";
 import { cn } from "@/lib/cn";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { RoleDashboardHeaderCard } from "./DashboardRolePrimitives";
+import { useAdminI18n } from "./AdminI18nContext";
 import { EmptyState } from "./EmptyState";
+import { RowActionMenu, type RowActionItem } from "./RowActionMenu";
 import { useToast } from "./ToastContext";
 
 export interface MediaAssetRow {
@@ -80,6 +80,7 @@ export function GalleryManager({
   canDelete?: boolean;
 }) {
   const router = useRouter();
+  const { t } = useAdminI18n();
   const { addToast } = useToast();
 
   const [search, setSearch] = React.useState("");
@@ -293,9 +294,12 @@ export function GalleryManager({
   return (
     <div className="space-y-5">
       <RoleDashboardHeaderCard
-        title="Media Gallery"
+        title={t("gallery.title", "Media Gallery")}
         roleBadge="Media Library"
-        subtitle="Upload photos and videos, manage multi-language alt text, focal points, and client permissions."
+        subtitle={t(
+          "gallery.subtitle",
+          "Upload photos and videos, manage multi-language alt text, focal points, and client permissions."
+        )}
       />
 
       {/* 3 KPI Cards */}
@@ -720,33 +724,27 @@ export function GalleryManager({
                       </td>
 
                       <td className="px-5 py-3.5 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(asset)}
-                            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
-                          >
-                            <Pencil
-                              className="h-3.5 w-3.5"
-                              aria-hidden="true"
-                            />
-                            <span>Edit</span>
-                          </button>
-                          {canDelete && (
-                            <button
-                              type="button"
-                              onClick={() => setDeleting(asset)}
-                              title="Delete media"
-                              aria-label="Delete media"
-                              className="text-royal-wine inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-rose-200/80 bg-rose-50/70 transition-colors hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-300"
-                            >
-                              <Trash2
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
-                            </button>
-                          )}
-                        </div>
+                        <RowActionMenu
+                          label={`Actions for ${fileName}`}
+                          items={[
+                            {
+                              label: "Edit",
+                              icon: "edit",
+                              onClick: () => openEditModal(asset),
+                              tone: "warning",
+                            },
+                            ...(canDelete
+                              ? [
+                                  {
+                                    label: "Delete",
+                                    icon: "delete",
+                                    onClick: () => setDeleting(asset),
+                                    tone: "danger",
+                                  } satisfies RowActionItem,
+                                ]
+                              : []),
+                          ]}
+                        />
                       </td>
                     </tr>
                   );

@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import type { AdminRole } from "@/generated/prisma/client";
 import { cn } from "@/lib/cn";
+import { useAdminI18n } from "./AdminI18nContext";
 
 type RecentActivityItem = {
   id: string;
@@ -169,6 +170,7 @@ function formatActivityText(item: RecentActivityItem): {
 }
 
 export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
+  const { t } = useAdminI18n();
   const [data, setData] = React.useState<WidgetPayload | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
@@ -212,26 +214,51 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
   };
 
   const roleMeta = ROLE_META[role];
+  const localizedRoleTitle =
+    role === "SUPER_ADMIN"
+      ? t("dash.superAdminTitle", roleMeta.title)
+      : role === "CONTENT_ADMIN"
+        ? t("dash.contentAdminTitle", roleMeta.title)
+        : role === "PORTFOLIO_MANAGER"
+          ? t("dash.portfolioMgrTitle", roleMeta.title)
+          : t("dash.inquiryMgrTitle", roleMeta.title);
+  const localizedRoleSubtitle =
+    role === "SUPER_ADMIN"
+      ? t("dash.superAdminSubtitle", roleMeta.subtitle)
+      : role === "CONTENT_ADMIN"
+        ? t("dash.contentAdminSubtitle", roleMeta.subtitle)
+        : role === "PORTFOLIO_MANAGER"
+          ? t("dash.portfolioMgrSubtitle", roleMeta.subtitle)
+          : t("dash.inquiryMgrSubtitle", roleMeta.subtitle);
+  const localizedRoleBadge = t(`role.${role}.short`, roleMeta.badge);
+  const localizedCtaLabel =
+    role === "SUPER_ADMIN"
+      ? t("dash.newProject", roleMeta.ctaLabel)
+      : role === "CONTENT_ADMIN"
+        ? t("services.new", roleMeta.ctaLabel)
+        : role === "PORTFOLIO_MANAGER"
+          ? t("dash.newProject", roleMeta.ctaLabel)
+          : t("dash.viewInquiries", roleMeta.ctaLabel);
 
   return (
     <div className="space-y-6 font-sans">
       {/* Page Header Card */}
-      <section className="border-espresso/12 bg-ivory rounded-2xl border p-5 shadow-xs sm:p-6 dark:border-slate-700/80 dark:bg-slate-800">
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6 dark:border-slate-700/80 dark:bg-slate-800">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-espresso text-2xl font-bold tracking-tight sm:text-[26px] dark:text-white">
-                {roleMeta.title}
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-[26px] dark:text-white">
+                {localizedRoleTitle}
               </h1>
-              <span className="border-gold/50 bg-gold/15 text-espresso inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
+              <span className="border-amber-200/80 bg-amber-50/80 text-amber-800 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
                 SEPHÉLIA
               </span>
               <span className="bg-wine/10 text-wine inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold dark:bg-rose-950/50 dark:text-rose-300">
-                {roleMeta.badge}
+                {localizedRoleBadge}
               </span>
             </div>
-            <p className="text-espresso/70 text-sm dark:text-slate-400">
-              {roleMeta.subtitle}
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {localizedRoleSubtitle}
             </p>
           </div>
 
@@ -240,20 +267,20 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
               type="button"
               onClick={handleRefresh}
               disabled={refreshing}
-              className="border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border px-4 text-xs font-semibold transition-colors disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <RefreshCw
                 className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
                 aria-hidden="true"
               />
-              <span>Refresh</span>
+              <span>{t("dash.refresh", "Refresh")}</span>
             </button>
             <Link
               href={roleMeta.ctaHref}
               className="bg-wine text-ivory hover:bg-espresso inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold shadow-xs transition-colors"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{roleMeta.ctaLabel}</span>
+              <span>{localizedCtaLabel}</span>
             </Link>
           </div>
         </div>
@@ -280,33 +307,33 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <KpiCard
-              label="New inquiries"
+              label={t("dash.kpi.newInquiries", "New inquiries")}
               value={data.newInquiries}
-              sublabel={`${data.unassignedInquiries} unassigned`}
+              sublabel={`${data.unassignedInquiries} ${t("dash.kpi.unassigned", "unassigned")}`}
               accent="wine"
               icon={Inbox}
             />
             <KpiCard
-              label="Published pages"
+              label={t("dash.kpi.publishedPages", "Published pages")}
               value={data.publishedPages}
-              sublabel={`${data.draftPages} drafts`}
+              sublabel={`${data.draftPages} ${t("dash.kpi.drafts", "drafts")}`}
               accent="emerald"
               icon={FileText}
             />
             <KpiCard
-              label="Portfolio projects"
+              label={t("dash.kpi.portfolioProjects", "Portfolio projects")}
               value={data.publishedPortfolios}
-              sublabel={`${data.mediaAwaitingApproval} media awaiting approval`}
+              sublabel={`${data.mediaAwaitingApproval} ${t("dash.kpi.mediaAwaiting", "media awaiting approval")}`}
               accent="indigo"
               icon={FolderKanban}
             />
             <KpiCard
-              label="Active users"
+              label={t("dash.kpi.activeUsers", "Active users")}
               value={data.activeUsers}
               sublabel={
                 (data.failedLogins24h ?? 0) > 0
                   ? `${data.failedLogins24h} security alerts (24h)`
-                  : "Across 4 admin roles"
+                  : t("dash.kpi.acrossRoles", "Across 4 admin roles")
               }
               accent="amber"
               icon={Users}
@@ -314,14 +341,14 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <section className="border-espresso/12 bg-ivory rounded-2xl border p-6 shadow-xs lg:col-span-7 dark:border-slate-700/80 dark:bg-slate-800">
+            <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs lg:col-span-7 dark:border-slate-700/80 dark:bg-slate-800">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-espresso text-lg font-bold tracking-tight dark:text-white">
-                    Inquiry pipeline
+                  <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+                    {t("dash.pipeline.title", "Inquiry pipeline")}
                   </h2>
-                  <p className="text-espresso/65 text-xs dark:text-slate-400">
-                    Live distribution across consultation stages
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {t("dash.pipeline.subtitle", "Live distribution across consultation stages")}
                   </p>
                 </div>
                 <span className="bg-wine/10 text-wine flex h-9 w-9 items-center justify-center rounded-xl">
@@ -331,21 +358,21 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
               <InquiryPipelineBars byStatus={data.byStatus} />
             </section>
 
-            <section className="border-espresso/12 bg-ivory rounded-2xl border p-6 shadow-xs lg:col-span-5 dark:border-slate-700/80 dark:bg-slate-800">
+            <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs lg:col-span-5 dark:border-slate-700/80 dark:bg-slate-800">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-espresso text-lg font-bold tracking-tight dark:text-white">
-                    Recent activity
+                  <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+                    {t("dash.activity.title", "Recent activity")}
                   </h2>
-                  <p className="text-espresso/65 text-xs dark:text-slate-400">
-                    Latest audit trail events
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {t("dash.activity.subtitle", "Latest audit trail events")}
                   </p>
                 </div>
                 <Link
                   href="/admin/audit"
                   className="text-wine text-xs font-semibold hover:underline"
                 >
-                  View all →
+                  {t("common.viewAll", "View all")} →
                 </Link>
               </div>
               {data.recentActivity.length === 0 ? (
@@ -451,8 +478,8 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
           </div>
 
           {/* Quick Create Actions */}
-          <section className="border-espresso/12 bg-ivory rounded-2xl border p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
-            <h2 className="text-espresso text-sm font-bold tracking-tight uppercase dark:text-white">
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+            <h2 className="text-sm font-bold tracking-tight text-slate-900 uppercase dark:text-white">
               Quick Create
             </h2>
             <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -465,21 +492,21 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
               </Link>
               <Link
                 href="/admin/blog/new"
-                className="border-espresso/55 text-espresso hover:bg-espresso/5 inline-flex h-10 items-center gap-1.5 rounded-xl border bg-transparent px-4 text-xs font-semibold transition-colors dark:border-slate-600 dark:text-slate-200"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>New Blog Post</span>
               </Link>
               <Link
                 href="/admin/invitations/templates/new"
-                className="border-espresso/55 text-espresso hover:bg-espresso/5 inline-flex h-10 items-center gap-1.5 rounded-xl border bg-transparent px-4 text-xs font-semibold transition-colors dark:border-slate-600 dark:text-slate-200"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>New Template</span>
               </Link>
               <Link
                 href="/admin/seo"
-                className="border-espresso/55 text-espresso hover:bg-espresso/5 inline-flex h-10 items-center gap-1.5 rounded-xl border bg-transparent px-4 text-xs font-semibold transition-colors dark:border-slate-600 dark:text-slate-200"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
               >
                 <span>Review SEO</span>
               </Link>
@@ -490,17 +517,17 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Link
               href="/admin/services"
-              className="border-espresso/12 border-l-orange bg-ivory hover:bg-espresso/5 flex items-start gap-3.5 rounded-2xl border border-l-4 p-5 shadow-xs transition-colors dark:border-slate-700/80 dark:bg-slate-800"
+              className="border-l-orange flex items-start gap-3.5 rounded-2xl border border-l-4 border-slate-200/80 bg-white p-5 shadow-xs transition-colors hover:bg-slate-50/70 dark:border-slate-700/80 dark:bg-slate-800"
             >
               <AlertTriangle
                 className="text-orange mt-0.5 h-5 w-5 shrink-0"
                 aria-hidden="true"
               />
               <div className="min-w-0">
-                <h3 className="text-espresso text-sm font-bold dark:text-white">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Missing translation
                 </h3>
-                <p className="text-espresso/75 mt-1 text-xs dark:text-slate-300">
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-300">
                   {data.missingTranslations ?? 0} content items are missing EN,
                   አማርኛ, or Afaan Oromoo translations.
                 </p>
@@ -509,17 +536,17 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
 
             <Link
               href="/admin/seo"
-              className="border-espresso/12 border-l-orange bg-ivory hover:bg-espresso/5 flex items-start gap-3.5 rounded-2xl border border-l-4 p-5 shadow-xs transition-colors dark:border-slate-700/80 dark:bg-slate-800"
+              className="border-l-orange flex items-start gap-3.5 rounded-2xl border border-l-4 border-slate-200/80 bg-white p-5 shadow-xs transition-colors hover:bg-slate-50/70 dark:border-slate-700/80 dark:bg-slate-800"
             >
               <AlertTriangle
                 className="text-orange mt-0.5 h-5 w-5 shrink-0"
                 aria-hidden="true"
               />
               <div className="min-w-0">
-                <h3 className="text-espresso text-sm font-bold dark:text-white">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Missing SEO
                 </h3>
-                <p className="text-espresso/75 mt-1 text-xs dark:text-slate-300">
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-300">
                   {data.missingSeo ?? 0} resource entries are missing SEO titles
                   or meta descriptions.
                 </p>
@@ -527,11 +554,11 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
             </Link>
           </div>
 
-          <section className="border-espresso/12 bg-ivory rounded-2xl border p-6 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
-            <h2 className="text-espresso text-lg font-bold tracking-tight dark:text-white">
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+            <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
               Needs attention
             </h2>
-            <ul className="divide-espresso/10 mt-4 divide-y text-sm dark:divide-slate-700/70">
+            <ul className="mt-4 divide-y divide-slate-100 text-sm dark:divide-slate-700/70">
               <AttentionRow
                 text={`${data.draftServices} draft services awaiting publishing`}
                 href="/admin/services"
@@ -588,17 +615,17 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Link
               href="/admin/gallery"
-              className="border-espresso/12 border-l-orange bg-ivory hover:bg-espresso/5 flex items-start gap-3.5 rounded-2xl border border-l-4 p-5 shadow-xs transition-colors dark:border-slate-700/80 dark:bg-slate-800"
+              className="border-l-orange flex items-start gap-3.5 rounded-2xl border border-l-4 border-slate-200/80 bg-white p-5 shadow-xs transition-colors hover:bg-slate-50/70 dark:border-slate-700/80 dark:bg-slate-800"
             >
               <AlertTriangle
                 className="text-orange mt-0.5 h-5 w-5 shrink-0"
                 aria-hidden="true"
               />
               <div className="min-w-0">
-                <h3 className="text-espresso text-sm font-bold dark:text-white">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Missing alt text
                 </h3>
-                <p className="text-espresso/75 mt-1 text-xs dark:text-slate-300">
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-300">
                   Review gallery media to ensure EN, አማርኛ, and Afaan Oromoo alt
                   text is complete.
                 </p>
@@ -607,17 +634,17 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
 
             <Link
               href="/admin/portfolio"
-              className="border-espresso/12 border-l-orange bg-ivory hover:bg-espresso/5 flex items-start gap-3.5 rounded-2xl border border-l-4 p-5 shadow-xs transition-colors dark:border-slate-700/80 dark:bg-slate-800"
+              className="border-l-orange flex items-start gap-3.5 rounded-2xl border border-l-4 border-slate-200/80 bg-white p-5 shadow-xs transition-colors hover:bg-slate-50/70 dark:border-slate-700/80 dark:bg-slate-800"
             >
               <AlertTriangle
                 className="text-orange mt-0.5 h-5 w-5 shrink-0"
                 aria-hidden="true"
               />
               <div className="min-w-0">
-                <h3 className="text-espresso text-sm font-bold dark:text-white">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   Client permission required
                 </h3>
-                <p className="text-espresso/75 mt-1 text-xs dark:text-slate-300">
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-300">
                   {data.projectsAwaitingPermission} projects and{" "}
                   {data.mediaAwaitingApproval} media items await written client
                   approval.
@@ -626,11 +653,11 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
             </Link>
           </div>
 
-          <section className="border-espresso/12 bg-ivory rounded-2xl border p-6 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
-            <h2 className="text-espresso text-lg font-bold tracking-tight dark:text-white">
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+            <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
               Needs attention
             </h2>
-            <ul className="divide-espresso/10 mt-4 divide-y text-sm dark:divide-slate-700/70">
+            <ul className="mt-4 divide-y divide-slate-100 text-sm dark:divide-slate-700/70">
               <AttentionRow
                 text={`${data.projectsAwaitingPermission} portfolio projects wait for client permission`}
                 href="/admin/portfolio"
@@ -680,16 +707,16 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
             />
           </div>
 
-          <div className="border-espresso/12 border-l-orange bg-ivory flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-l-4 p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <div className="border-l-orange flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-l-4 border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
             <div className="flex items-start gap-3">
-              <span className="bg-orange/15 text-espresso mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
+              <span className="bg-orange/15 text-orange mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
                 <Clock className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
-                <h2 className="text-espresso text-sm font-bold dark:text-white">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                   Follow-ups due
                 </h2>
-                <p className="text-espresso/75 mt-0.5 text-sm dark:text-slate-300">
+                <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-300">
                   {data.followUpsDue ??
                     data.newInquiries +
                       (data.byStatus.CONTACTED ?? 0) +
@@ -708,16 +735,16 @@ export function RoleDashboardWidgets({ role }: { role: AdminRole }) {
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <section className="border-espresso/12 bg-ivory rounded-2xl border p-6 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
-              <h2 className="text-espresso text-lg font-bold tracking-tight dark:text-white">
+            <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+              <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
                 Inquiry pipeline
               </h2>
               <InquiryPipelineBars byStatus={data.byStatus} />
             </section>
 
-            <section className="border-espresso/12 bg-ivory rounded-2xl border p-6 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+            <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-espresso text-lg font-bold tracking-tight dark:text-white">
+                <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
                   Upcoming events
                 </h2>
                 <Link
@@ -799,7 +826,6 @@ function KpiCard({
   value,
   sublabel,
   accent,
-  topLine = "gold",
   icon: Icon,
 }: {
   label: string;
@@ -811,20 +837,15 @@ function KpiCard({
 }) {
   const styles = KPI_ACCENTS[accent];
   return (
-    <div
-      className={cn(
-        "border-espresso/12 bg-ivory flex items-start justify-between gap-3 rounded-2xl border border-t-2 p-5 shadow-xs transition-shadow hover:shadow-sm dark:border-slate-700/80 dark:bg-slate-800",
-        topLine === "wine" ? "border-t-wine" : "border-t-gold"
-      )}
-    >
+    <div className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-shadow hover:shadow-sm dark:border-slate-700/80 dark:bg-slate-800">
       <div className="min-w-0">
-        <p className="text-espresso/65 text-[11px] font-semibold tracking-[0.05em] uppercase dark:text-slate-400">
+        <p className="text-[11px] font-semibold tracking-[0.05em] text-slate-500 uppercase dark:text-slate-400">
           {label}
         </p>
-        <p className="text-espresso mt-2 text-[28px] leading-none font-bold tracking-tight sm:text-[32px] dark:text-white">
+        <p className="mt-2 text-[28px] leading-none font-bold tracking-tight text-slate-900 sm:text-[32px] dark:text-white">
           {value}
         </p>
-        <p className="text-espresso/65 mt-2.5 truncate text-xs dark:text-slate-400">
+        <p className="mt-2.5 truncate text-xs text-slate-500 dark:text-slate-400">
           {sublabel}
         </p>
       </div>
@@ -855,6 +876,7 @@ function InquiryPipelineBars({
 }: {
   byStatus: Record<string, number>;
 }) {
+  const { t } = useAdminI18n();
   const maxVal = Math.max(1, ...PIPELINE_ROWS.map((r) => byStatus[r.key] ?? 0));
 
   return (
@@ -870,7 +892,7 @@ function InquiryPipelineBars({
             className="grid grid-cols-[11rem_1fr_2.5rem] items-center gap-3 text-sm"
           >
             <span className="text-espresso truncate font-medium dark:text-slate-200">
-              {row.label}
+              {t(`status.${row.key}`, row.label)}
             </span>
             <div className="border-espresso/25 bg-ivory h-2.5 w-full overflow-hidden rounded-full border dark:border-slate-600 dark:bg-slate-900">
               {pct > 0 && (

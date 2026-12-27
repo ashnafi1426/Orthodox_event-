@@ -6,14 +6,13 @@ import { useRouter } from "next/navigation";
 import {
   Filter,
   ImagePlus,
-  MoreHorizontal,
-  Pencil,
   Plus,
   RefreshCw,
   Search,
   Upload,
   X,
 } from "lucide-react";
+import { RowActionMenu } from "@/components/admin/RowActionMenu";
 import {
   saveInvitationTemplateAction,
   toggleInvitationTemplateActiveAction,
@@ -56,7 +55,6 @@ export function InvitationTemplatesTable({
   >("ALL");
   const [filterOpen, setFilterOpen] = React.useState(false);
   const [refreshing, setRefreshing] = React.useState(false);
-  const [openMenuId, setOpenMenuId] = React.useState<string | null>(null);
 
   const [uploadOpen, setUploadOpen] = React.useState(false);
   const uploadFileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -186,16 +184,8 @@ export function InvitationTemplatesTable({
     }
   };
 
-  React.useEffect(() => {
-    if (!openMenuId) return;
-    const close = () => setOpenMenuId(null);
-    window.addEventListener("click", close);
-    return () => window.removeEventListener("click", close);
-  }, [openMenuId]);
-
   const handleToggle = async (tpl: AdminTemplateRow) => {
     setBusyId(tpl.id);
-    setOpenMenuId(null);
     setActionError(null);
     try {
       await toggleInvitationTemplateActiveAction(tpl.id, !tpl.isActive);
@@ -309,11 +299,11 @@ export function InvitationTemplatesTable({
 
       {/* Collapsible Filter Panel */}
       {filterOpen && (
-        <div className="border-espresso/12 bg-ivory grid grid-cols-1 items-end gap-4 rounded-2xl border p-4 shadow-xs sm:grid-cols-2 dark:border-slate-700/80 dark:bg-slate-800">
+        <div className="grid grid-cols-1 items-end gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:grid-cols-2 dark:border-slate-700/80 dark:bg-slate-800">
           <div className="space-y-1.5">
             <label
               htmlFor="templates-filter-status"
-              className="text-espresso/80 block text-xs font-semibold dark:text-slate-300"
+              className="block text-xs font-semibold text-slate-600 dark:text-slate-300"
             >
               Status
             </label>
@@ -323,7 +313,7 @@ export function InvitationTemplatesTable({
               onChange={(e) =>
                 setStatusFilter(e.target.value as "ALL" | "ACTIVE" | "INACTIVE")
               }
-              className="border-espresso/20 bg-ivory text-espresso focus:border-wine h-10 w-full cursor-pointer rounded-xl border px-3 text-xs font-medium focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              className="focus:border-wine h-10 w-full cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
             >
               <option value="ALL">All Statuses</option>
               <option value="ACTIVE">Active</option>
@@ -337,7 +327,7 @@ export function InvitationTemplatesTable({
               setSearch("");
               setStatusFilter("ALL");
             }}
-            className="border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 text-xs font-semibold transition-colors dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+            className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Reset Filters</span>
@@ -346,10 +336,10 @@ export function InvitationTemplatesTable({
       )}
 
       {/* Templates Table Card */}
-      <section className="border-espresso/12 bg-ivory overflow-hidden rounded-2xl border shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+      <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="border-espresso/12 bg-espresso/[0.03] text-espresso/65 border-b text-[11px] font-semibold tracking-[0.04em] uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
+            <thead className="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-semibold tracking-[0.04em] text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
               <tr>
                 <th className="px-5 py-3.5">Template</th>
                 <th className="px-4 py-3.5">Category</th>
@@ -358,11 +348,11 @@ export function InvitationTemplatesTable({
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-espresso/10 divide-y dark:divide-slate-700/70">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700/70">
               {filtered.map((tpl) => (
                 <tr
                   key={tpl.id}
-                  className="hover:bg-espresso/[0.03] transition-colors dark:hover:bg-slate-700/30"
+                  className="bg-white transition-colors hover:bg-slate-50/70 dark:bg-slate-800 dark:hover:bg-slate-700/30"
                 >
                   <td className="px-5 py-3.5">
                     <Link
@@ -395,55 +385,26 @@ export function InvitationTemplatesTable({
                     )}
                   </td>
                   <td className="px-5 py-3.5 text-right">
-                    <div className="relative inline-flex items-center gap-1.5">
-                      {canEdit && (
-                        <>
-                          <Link
-                            href={`/admin/invitations/templates/${tpl.id}`}
-                            className="border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
-                          >
-                            <Pencil
-                              className="h-3.5 w-3.5"
-                              aria-hidden="true"
-                            />
-                            <span>Edit</span>
-                          </Link>
-                          <button
-                            type="button"
-                            disabled={busyId === tpl.id}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setOpenMenuId((cur) =>
-                                cur === tpl.id ? null : tpl.id
-                              );
-                            }}
-                            aria-label={`More actions for ${tpl.title}`}
-                            aria-expanded={openMenuId === tpl.id}
-                            className="text-espresso/70 hover:bg-espresso/5 hover:text-espresso inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors dark:text-slate-300 dark:hover:bg-slate-700"
-                          >
-                            <MoreHorizontal
-                              className="h-4 w-4"
-                              aria-hidden="true"
-                            />
-                          </button>
-                          {openMenuId === tpl.id && (
-                            <div
-                              onClick={(e) => e.stopPropagation()}
-                              className="border-espresso/15 bg-ivory absolute top-9 right-0 z-20 min-w-[140px] rounded-xl border p-1 text-left shadow-lg dark:border-slate-700 dark:bg-slate-900"
-                            >
-                              <button
-                                type="button"
-                                disabled={busyId === tpl.id}
-                                onClick={() => handleToggle(tpl)}
-                                className="text-espresso hover:bg-espresso/5 flex w-full cursor-pointer items-center rounded-lg px-3 py-1.5 text-xs font-medium transition-colors dark:text-slate-200 dark:hover:bg-slate-800"
-                              >
-                                {tpl.isActive ? "Deactivate" : "Activate"}
-                              </button>
-                            </div>
-                          )}
-                        </>
-                      )}
-                    </div>
+                    {canEdit && (
+                      <RowActionMenu
+                        label={`Actions for ${tpl.title}`}
+                        items={[
+                          {
+                            label: "Edit",
+                            icon: "edit",
+                            href: `/admin/invitations/templates/${tpl.id}`,
+                            tone: "warning",
+                          },
+                          {
+                            label: tpl.isActive ? "Deactivate" : "Activate",
+                            icon: "power",
+                            onClick: () => handleToggle(tpl),
+                            disabled: busyId === tpl.id,
+                            tone: tpl.isActive ? "danger" : "primary",
+                          },
+                        ]}
+                      />
+                    )}
                   </td>
                 </tr>
               ))}

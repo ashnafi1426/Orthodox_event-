@@ -13,6 +13,7 @@ import {
 import { db } from "@/lib/db";
 import { requireAdminPage } from "@/modules/auth/guard";
 import { PORTFOLIO_CATEGORY_LABELS } from "@/modules/portfolio/categories";
+import { getServerAdminI18n } from "@/lib/admin-i18n-server";
 import { Badge } from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
 import { SephImage } from "@/components/ui/SephImage";
@@ -28,6 +29,7 @@ export default async function PortfolioManagerDashboardPage() {
   if (!authorized) {
     return <ForbiddenView />;
   }
+  const { t } = await getServerAdminI18n();
 
   const [projects, mediaStats] = await Promise.all([
     db.portfolioProject.findMany({
@@ -107,9 +109,12 @@ export default async function PortfolioManagerDashboardPage() {
   return (
     <div className="space-y-6">
       <RoleDashboardHeaderCard
-        title="Selected Projects & Media Galleries"
-        roleBadge="Portfolio Mgr"
-        subtitle="Curate Orthodox wedding celebrations, verify written client consent, and manage media assets."
+        title={t("dash.portfolioMgrTitle", "Selected Projects & Media Galleries")}
+        roleBadge={t("role.PORTFOLIO_MANAGER.short", "Portfolio Mgr")}
+        subtitle={t(
+          "dash.portfolioMgrSubtitle",
+          "Curate Orthodox wedding celebrations, verify written client consent, and manage media assets."
+        )}
         actions={
           <>
             <Link
@@ -117,7 +122,7 @@ export default async function PortfolioManagerDashboardPage() {
               className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <ImageIcon className="h-4 w-4" aria-hidden="true" />
-              <span>Photo &amp; Media Library</span>
+              <span>{t("gallery.title", "Photo & Media Library")}</span>
             </Link>
             <Link
               href="/admin/portfolio/new"

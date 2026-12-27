@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Filter, KeyRound, RefreshCw, Search, Shield } from "lucide-react";
 import type { AdminRole, PermissionAction } from "@/generated/prisma/client";
 import { cn } from "@/lib/cn";
+import { useAdminI18n } from "./AdminI18nContext";
 
 export interface PermissionMatrixRole {
   id: string;
@@ -55,6 +56,7 @@ export function PermissionsMatrixEditor({
   permissions: PermissionItem[];
 }) {
   const router = useRouter();
+  const { t } = useAdminI18n();
   const [groupQuery, setGroupQuery] = React.useState("");
   const [permQuery, setPermQuery] = React.useState("");
   const [actionFilter, setActionFilter] = React.useState<
@@ -100,11 +102,14 @@ export function PermissionsMatrixEditor({
           </span>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Manage Permissions
+              {t("permissions.title", "Manage Permissions")}
             </h1>
             <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-              Browse permission groups and configure role privileges across{" "}
-              {roles.length} system roles.
+              {t(
+                "permissions.subtitle",
+                "Fine-tune read, create, update, and delete permissions per role."
+              )}{" "}
+              ({roles.length})
             </p>
           </div>
         </div>

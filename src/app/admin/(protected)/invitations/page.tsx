@@ -2,9 +2,11 @@ import Link from "next/link";
 import { ExternalLink, Plus, Search } from "lucide-react";
 import type { InvitationOrderStatus } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { getServerAdminI18n } from "@/lib/admin-i18n-server";
 import { hasDbPermission, requireAdminPage } from "@/modules/auth/guard";
 import type { AppLocale } from "@/modules/i18n/routing";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
+import { RowActionMenu } from "@/components/admin/RowActionMenu";
 import { CopyLinkButton } from "@/components/admin/invitations/CopyLinkButton";
 import { InvitationCategoryEditor } from "@/components/admin/invitations/InvitationCategoryEditor";
 import { InvitationTemplatesTable } from "@/components/admin/invitations/InvitationTemplatesTable";
@@ -28,6 +30,7 @@ export default async function AdminInvitationsHubPage({
 }) {
   const auth = await requireAdminPage("read", "invitations");
   if (!auth.authorized) return <ForbiddenView />;
+  const { t } = await getServerAdminI18n();
   const sp = await searchParams;
 
   const [canManageTemplates, canManageOrders] = await Promise.all([
@@ -132,13 +135,16 @@ export default async function AdminInvitationsHubPage({
         <div className="min-w-0 space-y-1">
           <h1 className="text-espresso text-2xl font-bold tracking-tight sm:text-[26px] dark:text-white">
             {tab === "categories"
-              ? "Invitation Categories"
-              : "Digital Invitations"}
+              ? t("invitations.tab.categories", "Invitation Categories")
+              : t("invitations.title", "Digital Invitations")}
           </h1>
           <p className="text-espresso/75 text-sm dark:text-slate-400">
             {tab === "categories"
               ? "Manage multilingual category labels and display order."
-              : "Manage invitation templates, categories, client design orders, and live RSVP invitations."}
+              : t(
+                  "invitations.subtitle",
+                  "Manage invitation templates, categories, client design orders, and live RSVP invitations."
+                )}
           </p>
         </div>
         {tab === "categories" && canManageTemplates ? (
@@ -157,7 +163,7 @@ export default async function AdminInvitationsHubPage({
             className="border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 focus-visible:outline-wine inline-flex h-9 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Public Gallery</span>
+            <span>{t("invitations.publicGallery", "Public Gallery")}</span>
           </Link>
         )}
       </div>
@@ -173,46 +179,52 @@ export default async function AdminInvitationsHubPage({
           {(canManageTemplates
             ? [
                 {
-                  label: "Templates",
+                  label: t("invitations.kpi.templates", "Templates"),
                   value: templateRows.length,
                   href: "/admin/invitations?tab=templates",
                 },
                 {
-                  label: "Categories",
+                  label: t("invitations.kpi.categories", "Categories"),
                   value: categoryItems.length,
                   href: "/admin/invitations?tab=categories",
                 },
                 {
-                  label: "Design Orders",
+                  label: t("invitations.kpi.orders", "Design Orders"),
                   value: orders.length,
                   href: "/admin/invitations?tab=orders",
                 },
                 {
-                  label: "Client Invitations",
+                  label: t(
+                    "invitations.kpi.clientInvitations",
+                    "Client Invitations"
+                  ),
                   value: clientInvitations.length,
                   href: "/admin/invitations?tab=client-invitations",
                 },
               ]
             : [
                 {
-                  label: "Design Orders",
+                  label: t("invitations.kpi.orders", "Design Orders"),
                   value: orders.length,
                   href: "/admin/invitations?tab=orders",
                 },
                 {
-                  label: "Client Invitations",
+                  label: t(
+                    "invitations.kpi.clientInvitations",
+                    "Client Invitations"
+                  ),
                   value: clientInvitations.length,
                   href: "/admin/invitations?tab=client-invitations",
                 },
                 {
-                  label: "Published",
+                  label: t("common.published", "Published"),
                   value: clientInvitations.filter(
                     (inv) => inv.status === "PUBLISHED"
                   ).length,
                   href: "/admin/invitations?tab=client-invitations",
                 },
                 {
-                  label: "Drafts",
+                  label: t("common.drafts", "Drafts"),
                   value: clientInvitations.filter(
                     (inv) => inv.status === "DRAFT"
                   ).length,
@@ -223,12 +235,12 @@ export default async function AdminInvitationsHubPage({
             <Link
               key={card.label}
               href={card.href}
-              className="border-espresso/12 bg-ivory hover:border-espresso/25 block rounded-2xl border p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700/80 dark:bg-slate-800"
+              className="block rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700/80 dark:bg-slate-800"
             >
-              <p className="text-espresso/70 text-[11px] font-semibold tracking-[0.05em] uppercase dark:text-slate-400">
+              <p className="text-[11px] font-semibold tracking-[0.05em] text-slate-500 uppercase dark:text-slate-400">
                 {card.label}
               </p>
-              <p className="text-espresso mt-2.5 text-[28px] leading-none font-bold tracking-tight tabular-nums sm:text-[32px] dark:text-white">
+              <p className="mt-2.5 text-[28px] leading-none font-bold tracking-tight text-slate-900 tabular-nums sm:text-[32px] dark:text-white">
                 {card.value}
               </p>
             </Link>
@@ -249,7 +261,7 @@ export default async function AdminInvitationsHubPage({
                   : "text-espresso/70 hover:text-espresso border-transparent font-medium dark:text-slate-300"
               )}
             >
-              <span>Templates</span>
+              <span>{t("invitations.tab.templates", "Templates")}</span>
               <span
                 className={cn(
                   "inline-flex min-w-[22px] items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
@@ -331,10 +343,10 @@ export default async function AdminInvitationsHubPage({
       </div>
 
       {tab === "client-invitations" && (
-        <section className="border-espresso/12 bg-ivory overflow-hidden rounded-2xl border shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+        <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] text-left text-sm">
-              <thead className="border-espresso/12 bg-espresso/[0.03] text-espresso/65 border-b text-[11px] font-semibold tracking-[0.04em] uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
+              <thead className="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-semibold tracking-[0.04em] text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
                 <tr>
                   <th className="px-5 py-3.5">Invitation</th>
                   <th className="px-4 py-3.5">Template</th>
@@ -400,12 +412,24 @@ export default async function AdminInvitationsHubPage({
                           <CopyLinkButton
                             url={`${siteUrl}/${inv.locale}/invite/${inv.slug}`}
                           />
-                          <Link
-                            href={`/admin/invitations/${inv.id}`}
-                            className="border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 inline-flex h-8 items-center rounded-lg border px-3 text-xs font-semibold transition-colors dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
-                          >
-                            Edit &amp; RSVPs
-                          </Link>
+                          <RowActionMenu
+                            label={`Actions for ${invData.names || inv.slug}`}
+                            items={[
+                              {
+                                label: "Edit & RSVPs",
+                                icon: "edit",
+                                href: `/admin/invitations/${inv.id}`,
+                                tone: "warning",
+                              },
+                              {
+                                label: "View Public Page",
+                                icon: "external",
+                                href: `/${inv.locale}/invite/${inv.slug}`,
+                                target: "_blank",
+                                tone: "primary",
+                              },
+                            ]}
+                          />
                         </div>
                       </td>
                     </tr>
@@ -480,10 +504,10 @@ export default async function AdminInvitationsHubPage({
             </button>
           </form>
 
-          <section className="border-espresso/12 bg-ivory overflow-hidden rounded-2xl border shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+          <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] text-left text-sm">
-                <thead className="border-espresso/12 bg-espresso/[0.03] text-espresso/65 border-b text-[11px] font-semibold tracking-[0.04em] uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
+                <thead className="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-semibold tracking-[0.04em] text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
                   <tr>
                     <th className="px-5 py-3.5">Client</th>
                     <th className="px-4 py-3.5">Template</th>
@@ -538,12 +562,17 @@ export default async function AdminInvitationsHubPage({
                           {ord.createdAt.toISOString().slice(0, 10)}
                         </td>
                         <td className="px-5 py-3.5 text-right">
-                          <Link
-                            href={`/admin/invitations/orders/${ord.id}`}
-                            className="border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 inline-flex h-8 items-center rounded-lg border px-3 text-xs font-semibold transition-colors dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
-                          >
-                            Open
-                          </Link>
+                          <RowActionMenu
+                            label={`Actions for ${ord.clientName}`}
+                            items={[
+                              {
+                                label: "Open Order",
+                                icon: "view",
+                                href: `/admin/invitations/orders/${ord.id}`,
+                                tone: "primary",
+                              },
+                            ]}
+                          />
                         </td>
                       </tr>
                     );

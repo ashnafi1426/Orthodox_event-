@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { getServerAdminI18n } from "@/lib/admin-i18n-server";
 import { requireAdminPage } from "@/modules/auth/guard";
 import { parseListQuery } from "@/modules/content/pagination";
 import { deleteTeamMemberAction } from "@/modules/content/team-actions";
@@ -15,6 +16,7 @@ export default async function AdminTeamPage({
 }) {
   const { authorized } = await requireAdminPage("read", "pages");
   if (!authorized) return <ForbiddenView />;
+  const { t } = await getServerAdminI18n();
 
   const query = parseListQuery(
     await searchParams,
@@ -55,10 +57,10 @@ export default async function AdminTeamPage({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-dark-espresso font-serif text-3xl font-medium sm:text-4xl">
-            Team
+            {t("team.title", "Team")}
           </h1>
           <p className="text-dark-espresso-muted mt-1 text-sm">
-            Manage team members displayed on the About Us page.
+            {t("team.subtitle", "Manage team members displayed on the About Us page.")}
           </p>
         </div>
         <Link
@@ -68,7 +70,7 @@ export default async function AdminTeamPage({
             className: "rounded-lg",
           })}
         >
-          New Team Member
+          {t("team.new", "New Team Member")}
         </Link>
       </div>
 
@@ -88,7 +90,7 @@ export default async function AdminTeamPage({
           "use server";
           await deleteTeamMemberAction(id);
         }}
-        emptyTitle="No team members yet"
+        emptyTitle={t("team.emptyTitle", "No team members yet")}
         emptyDescription="Add team members to display them on the About Us page."
       />
     </div>

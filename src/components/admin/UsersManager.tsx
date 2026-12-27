@@ -35,6 +35,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { cn } from "@/lib/cn";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { useAdminI18n } from "./AdminI18nContext";
 import { useToast } from "./ToastContext";
 
 export interface AdminUserRow {
@@ -70,6 +71,7 @@ export function UsersManager({
   currentUserId: string;
 }) {
   const router = useRouter();
+  const { t } = useAdminI18n();
   const { addToast } = useToast();
   const [createModalOpen, setCreateModalOpen] = React.useState(false);
   const [createState, createAction, createPending] = React.useActionState(
@@ -250,19 +252,19 @@ export function UsersManager({
 
       {/* Search & Action Toolbar */}
       {/* Search & Filter Toolbar */}
-      <div className="border-espresso/12 bg-ivory flex flex-wrap items-center gap-3 rounded-2xl border p-3.5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
         <div className="relative min-w-[220px] flex-1">
           <Search
-            className="text-espresso/50 pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2"
+            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
             aria-hidden="true"
           />
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search staff by name or email..."
-            aria-label="Search users"
-            className="border-espresso/20 bg-ivory text-espresso placeholder:text-espresso/50 focus:border-wine h-10 w-full rounded-xl border pr-3 pl-9 text-sm focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+            placeholder={t("users.searchPlaceholder", "Search staff by name or email...")}
+            aria-label={t("users.searchPlaceholder", "Search users")}
+            className="focus:border-wine/50 h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-3 pl-9 text-sm text-slate-700 placeholder:text-slate-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
           />
         </div>
 
@@ -274,18 +276,18 @@ export function UsersManager({
             "inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-xs font-semibold transition-colors",
             filterOpen
               ? "border-wine/30 bg-wine/10 text-wine"
-              : "border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
           )}
         >
           {filterOpen ? (
             <>
               <X className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Hide Filter</span>
+              <span>{t("common.hideFilter", "Hide Filter")}</span>
             </>
           ) : (
             <>
               <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Filter</span>
+              <span>{t("common.filter", "Filter")}</span>
             </>
           )}
         </button>
@@ -309,7 +311,7 @@ export function UsersManager({
           className="bg-wine text-ivory hover:bg-espresso inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl px-4 text-xs font-semibold shadow-xs transition-colors"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Invite User</span>
+          <span>{t("users.inviteUser", "Invite User")}</span>
         </button>
       </div>
 
@@ -371,20 +373,20 @@ export function UsersManager({
       )}
 
       {/* Staff Table */}
-      <section className="border-espresso/12 bg-ivory overflow-hidden rounded-2xl border shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
+      <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="bg-espresso text-ivory text-[11px] font-semibold tracking-[0.04em] uppercase">
+            <thead className="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-semibold tracking-[0.04em] text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
               <tr>
-                <th className="px-5 py-3.5">Full Name</th>
-                <th className="px-4 py-3.5">Email Address</th>
-                <th className="px-4 py-3.5">Role</th>
-                <th className="px-4 py-3.5">Last Login</th>
-                <th className="px-4 py-3.5">Status</th>
-                <th className="px-5 py-3.5 text-right">Actions</th>
+                <th className="px-5 py-3.5">{t("users.col.fullName", "Full Name")}</th>
+                <th className="px-4 py-3.5">{t("users.col.email", "Email Address")}</th>
+                <th className="px-4 py-3.5">{t("users.col.role", "Role")}</th>
+                <th className="px-4 py-3.5">{t("users.col.lastLogin", "Last Login")}</th>
+                <th className="px-4 py-3.5">{t("common.status", "Status")}</th>
+                <th className="px-5 py-3.5 text-right">{t("common.actions", "Actions")}</th>
               </tr>
             </thead>
-            <tbody className="divide-espresso/10 divide-y dark:divide-slate-700/70">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700/70">
               {filteredUsers.map((u) => {
                 const isSelf = u.id === currentUserId;
                 const isBusy = busyId === u.id;
@@ -392,7 +394,7 @@ export function UsersManager({
                 return (
                   <tr
                     key={u.id}
-                    className="bg-ivory hover:bg-espresso/5 transition-colors dark:bg-slate-800 dark:hover:bg-slate-700/30"
+                    className="bg-white transition-colors hover:bg-slate-50/70 dark:bg-slate-800 dark:hover:bg-slate-700/30"
                   >
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">

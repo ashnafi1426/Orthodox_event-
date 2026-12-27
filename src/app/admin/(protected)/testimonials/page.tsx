@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { getServerAdminI18n } from "@/lib/admin-i18n-server";
 import { requireAdminPage } from "@/modules/auth/guard";
 import { parseListQuery } from "@/modules/content/pagination";
 import { deleteTestimonialAction } from "@/modules/content/actions";
@@ -13,6 +14,7 @@ export default async function AdminTestimonialsPage({
 }) {
   const { authorized } = await requireAdminPage("read", "testimonials");
   if (!authorized) return <ForbiddenView />;
+  const { t } = await getServerAdminI18n();
 
   const query = parseListQuery(
     await searchParams,
@@ -70,16 +72,19 @@ export default async function AdminTestimonialsPage({
   return (
     <div className="space-y-6">
       <RoleDashboardHeaderCard
-        title="Testimonials"
+        title={t("testimonials.title", "Testimonials")}
         roleBadge="Content"
-        subtitle="Only approved testimonials with verified client consent are shown publicly."
+        subtitle={t(
+          "testimonials.subtitle",
+          "Only approved testimonials with verified client consent are shown publicly."
+        )}
       />
 
       {/* 3 Summary KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
           <p className="text-[11px] font-semibold tracking-[0.05em] text-[#64748B] uppercase dark:text-slate-400">
-            Total Testimonials
+            {t("testimonials.kpi.total", "Total Testimonials")}
           </p>
           <p className="mt-2 text-3xl leading-none font-bold tracking-tight text-slate-900 dark:text-white">
             {approvedCount + pendingCount}
@@ -87,7 +92,7 @@ export default async function AdminTestimonialsPage({
         </div>
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
           <p className="text-[11px] font-semibold tracking-[0.05em] text-[#64748B] uppercase dark:text-slate-400">
-            Approved
+            {t("testimonials.kpi.approved", "Approved")}
           </p>
           <p className="mt-2 text-3xl leading-none font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
             {approvedCount}
@@ -95,7 +100,7 @@ export default async function AdminTestimonialsPage({
         </div>
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
           <p className="text-[11px] font-semibold tracking-[0.05em] text-[#64748B] uppercase dark:text-slate-400">
-            Pending Approval
+            {t("testimonials.kpi.pending", "Pending Approval")}
           </p>
           <p className="text-royal-wine mt-2 text-3xl leading-none font-bold tracking-tight dark:text-rose-400">
             {pendingCount}
@@ -128,7 +133,7 @@ export default async function AdminTestimonialsPage({
           "use server";
           await deleteTestimonialAction(id);
         }}
-        emptyTitle="No testimonials yet"
+        emptyTitle={t("testimonials.emptyTitle", "No testimonials yet")}
         emptyDescription="Add client testimonials with verified consent."
       />
     </div>

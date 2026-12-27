@@ -13,6 +13,7 @@ import { requireAdminPage } from "@/modules/auth/guard";
 import { Badge } from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
+import { getServerAdminI18n } from "@/lib/admin-i18n-server";
 import {
   RoleDashboardHeaderCard,
   RoleKpiCard,
@@ -38,6 +39,7 @@ export default async function InquiryManagerDashboardPage() {
   if (!authorized) {
     return <ForbiddenView />;
   }
+  const { t } = await getServerAdminI18n();
 
   const [
     newCount,
@@ -118,9 +120,12 @@ export default async function InquiryManagerDashboardPage() {
   return (
     <div className="space-y-6">
       <RoleDashboardHeaderCard
-        title="Consultation Requests & Client Leads"
-        roleBadge="Inquiry Mgr"
-        subtitle="Track incoming consultations, assign staff, follow up via WhatsApp, and manage invitation orders."
+        title={t("dash.inquiryMgrTitle", "Consultation Requests & Client Leads")}
+        roleBadge={t("role.INQUIRY_MANAGER.short", "Inquiry Mgr")}
+        subtitle={t(
+          "dash.inquiryMgrSubtitle",
+          "Track incoming consultations, assign staff, follow up via WhatsApp, and manage invitation orders."
+        )}
         actions={
           <>
             <a
@@ -129,7 +134,7 @@ export default async function InquiryManagerDashboardPage() {
               className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
-              <span>Export CSV</span>
+              <span>{t("inq.exportCsv", "Export CSV")}</span>
             </a>
             <Link
               href="/admin/inquiries"

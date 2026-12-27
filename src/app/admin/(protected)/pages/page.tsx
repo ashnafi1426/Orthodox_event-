@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { getServerAdminI18n } from "@/lib/admin-i18n-server";
 import { requireAdminPage } from "@/modules/auth/guard";
 import { parseListQuery } from "@/modules/content/pagination";
 import { deletePageAction } from "@/modules/content/actions";
@@ -18,6 +19,7 @@ export default async function AdminPagesListPage({
 }) {
   const { authorized } = await requireAdminPage("read", "pages");
   if (!authorized) return <ForbiddenView />;
+  const { t } = await getServerAdminI18n();
 
   const query = parseListQuery(await searchParams, [
     "slug",
@@ -90,11 +92,13 @@ export default async function AdminPagesListPage({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-dark-espresso font-serif text-3xl font-medium sm:text-4xl">
-            Pages
+            {t("pages.title", "Pages")}
           </h1>
           <p className="text-dark-espresso-muted mt-1 text-sm">
-            Edit the text and search engine details of every page, or create and
-            publish a new page.
+            {t(
+              "pages.subtitle",
+              "Manage public page copy, headings, and multilingual translations."
+            )}
           </p>
         </div>
         <Link
@@ -104,7 +108,7 @@ export default async function AdminPagesListPage({
             className: "rounded-lg",
           })}
         >
-          New Page
+          {t("pages.new", "New Page")}
         </Link>
       </div>
 
@@ -122,16 +126,16 @@ export default async function AdminPagesListPage({
           { value: "PUBLISHED", label: "Published" },
         ]}
         columns={[
-          { key: "title", label: "Title" },
-          { key: "slug", label: "Slug" },
-          { key: "locales", label: "Locales" },
-          { key: "status", label: "Status" },
+          { key: "title", label: t("common.title", "Title") },
+          { key: "slug", label: t("common.slug", "Slug") },
+          { key: "locales", label: t("common.locales", "Locales") },
+          { key: "status", label: t("common.status", "Status") },
         ]}
         onDelete={async (id) => {
           "use server";
           await deletePageAction(id);
         }}
-        emptyTitle="No pages found"
+        emptyTitle={t("pages.emptyTitle", "No pages found")}
         emptyDescription="Create a page to begin editing section content."
       />
     </div>
