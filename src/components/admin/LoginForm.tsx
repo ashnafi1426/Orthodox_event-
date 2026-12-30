@@ -39,6 +39,10 @@ export function LoginForm({ notice }: { notice?: string }) {
 
       router.push("/admin");
       router.refresh();
+    } catch {
+      setError(
+        "Unable to reach the sign-in service. Refresh the page and try again."
+      );
     } finally {
       setBusy(false);
     }

@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { getServerAdminI18n } from "@/lib/admin-i18n-server";
+import { pickLocalizedField } from "@/lib/admin-i18n";
 import { requireAdminPage } from "@/modules/auth/guard";
 import { parseListQuery } from "@/modules/content/pagination";
 import { isResourceReadable } from "@/modules/content/public-resources";
@@ -15,7 +16,7 @@ export default async function AdminBlogPage({
 }) {
   const { authorized } = await requireAdminPage("read", "blog");
   if (!authorized) return <ForbiddenView />;
-  const { t } = await getServerAdminI18n();
+  const { locale, t } = await getServerAdminI18n();
 
   const query = parseListQuery(await searchParams, [
     "slug",
@@ -55,32 +56,67 @@ export default async function AdminBlogPage({
     }),
   ]);
 
-  const rows = items.map((p) => ({
-    id: p.id,
-    cells: {
-      title: p.translations.find((t) => t.locale === "en")?.title ?? p.slug,
-      kind: { badge: p.kind, variant: "neutral" as const },
-      locales: {
-        badge: `${p.translations.length}/3`,
-        variant: "neutral" as const,
-      },
-      status: {
-        // Visitors do not see a published resource with unfinished text.
-        badge:
-          p.status === "PUBLISHED" && !isResourceReadable(p.translations)
-            ? "Hidden: text not finished"
-            : p.status,
-        variant:
-          p.status === "PUBLISHED" ? ("wine" as const) : ("neutral" as const),
-      },
-    },
-    editHref: `/admin/blog/${p.id}`,
-    // Drafts have no public page yet.
-    previewHref:
+  const rows = items.map((p) => {
+    const localizedTitle = pickLocalizedField(
+      p.translations,
+      locale,
+      (x) => x.title,
+      p.slug
+    );
+    const publicUrl =
       p.status === "PUBLISHED" && isResourceReadable(p.translations)
-        ? `/en/resources/${p.slug}`
-        : null,
-  }));
+        ? `/${locale}/resources/${p.slug}`
+        : null;
+
+    return {
+      id: p.id,
+      cells: {
+        title: localizedTitle,
+        kind: { badge: p.kind, variant: "neutral" as const },
+        locales: {
+          badge: `${p.translations.length}/3`,
+          variant: "neutral" as const,
+        },
+        status: {
+          badge:
+            p.status === "PUBLISHED" && !isResourceReadable(p.translations)
+              ? "Hidden: text not finished"
+              : p.status,
+          variant:
+            p.status === "PUBLISHED" ? ("wine" as const) : ("neutral" as const),
+        },
+      },
+      editHref: `/admin/blog/${p.id}`,
+      previewHref: publicUrl,
+      viewSummary: {
+        title: localizedTitle,
+        subtitle: `${p.kind} · ${p.status}`,
+        publicUrl,
+        fields: [
+          {
+            label: "English",
+            value:
+              p.translations.find((tr) => tr.locale === "en")?.title || "—",
+          },
+          {
+            label: "አማርኛ",
+            value:
+              p.translations.find((tr) => tr.locale === "am")?.title || "—",
+          },
+          {
+            label: "Afaan Oromoo",
+            value:
+              p.translations.find((tr) => tr.locale === "om")?.title || "—",
+          },
+          {
+            label: t("common.locales", "Locales"),
+            value: `${p.translations.length}/3`,
+          },
+          { label: t("common.status", "Status"), value: p.status },
+        ],
+      },
+    };
+  });
 
   return (
     <div className="space-y-6">
@@ -104,9 +140,9 @@ export default async function AdminBlogPage({
         q={query.q}
         statusFilter={query.status}
         statusOptions={[
-          { value: "ALL", label: "All Statuses" },
-          { value: "DRAFT", label: "Draft" },
-          { value: "PUBLISHED", label: "Published" },
+          { value: "ALL", label: t("table.allStatuses", "All Statuses") },
+          { value: "DRAFT", label: t("common.draft", "Draft") },
+          { value: "PUBLISHED", label: t("common.published", "Published") },
         ]}
         columns={[
           { key: "title", label: t("common.title", "Title") },

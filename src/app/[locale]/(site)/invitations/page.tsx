@@ -71,46 +71,51 @@ export default async function InvitationsCatalogPage({
     ? locale
     : routing.defaultLocale;
 
-  const tNav = await getTranslations({
-    locale: resolvedLocale,
-    namespace: "nav",
-  });
-  const tInv = await getTranslations({
-    locale: resolvedLocale,
-    namespace: "invitations",
-  });
-
   const activeCategory = sp.category?.trim() || "all";
   const activeLang =
-    sp.lang === "en" || sp.lang === "am" || sp.lang === "om"
-      ? sp.lang
-      : "all";
+    sp.lang === "en" || sp.lang === "am" || sp.lang === "om" ? sp.lang : "all";
   const activeStyle = sp.style?.trim() || "all";
   const currentPage = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
   const pageSize = 9;
 
-  const [cmsPage, siteImages, categories, allCategoryTemplates, filteredTemplates] =
-    await Promise.all([
-      getCmsPage("invitations", resolvedLocale),
-      getSiteImages(),
-      getPublicInvitationCategories(resolvedLocale),
-      getPublicInvitationTemplates({
-        locale: resolvedLocale,
-        categorySlug: activeCategory,
-      }),
-      getPublicInvitationTemplates({
-        locale: resolvedLocale,
-        categorySlug: activeCategory,
-        lang: activeLang,
-        style: activeStyle,
-      }),
-    ]);
+  const needsFilteredQuery = activeLang !== "all" || activeStyle !== "all";
+  const [
+    tNav,
+    tInv,
+    cmsPage,
+    siteImages,
+    categories,
+    allCategoryTemplates,
+    filteredTemplatesRaw,
+  ] = await Promise.all([
+    getTranslations({ locale: resolvedLocale, namespace: "nav" }),
+    getTranslations({ locale: resolvedLocale, namespace: "invitations" }),
+    getCmsPage("invitations", resolvedLocale),
+    getSiteImages(),
+    getPublicInvitationCategories(resolvedLocale),
+    getPublicInvitationTemplates({
+      locale: resolvedLocale,
+      categorySlug: activeCategory,
+    }),
+    needsFilteredQuery
+      ? getPublicInvitationTemplates({
+          locale: resolvedLocale,
+          categorySlug: activeCategory,
+          lang: activeLang,
+          style: activeStyle,
+        })
+      : Promise.resolve(null),
+  ]);
+  const filteredTemplates = filteredTemplatesRaw ?? allCategoryTemplates;
 
   const availableStyles = Array.from(
     new Set(allCategoryTemplates.flatMap((t) => t.styleTags))
   ).sort();
 
-  const totalPages = Math.max(1, Math.ceil(filteredTemplates.length / pageSize));
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredTemplates.length / pageSize)
+  );
   const safePage = Math.min(currentPage, totalPages);
   const templates = filteredTemplates.slice(
     (safePage - 1) * pageSize,
@@ -312,7 +317,9 @@ export default async function InvitationsCatalogPage({
                         : "border-espresso/30 bg-ivory text-espresso hover:border-wine"
                     )}
                   >
-                    {langOpt === "all" ? tInv("filterAll") : LOCALE_BADGE[langOpt]}
+                    {langOpt === "all"
+                      ? tInv("filterAll")
+                      : LOCALE_BADGE[langOpt]}
                   </Link>
                 );
               })}

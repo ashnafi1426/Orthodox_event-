@@ -17,7 +17,7 @@ export default async function AdminServiceEditPage({
 
   const { id } = await params;
 
-  const [categoriesRaw, mediaAssets] = await Promise.all([
+  const [categoriesRaw, mediaAssets, existingService] = await Promise.all([
     db.serviceCategory.findMany({
       where: { deletedAt: null },
       orderBy: { order: "asc" },
@@ -27,7 +27,14 @@ export default async function AdminServiceEditPage({
       where: { deletedAt: null, type: "IMAGE" },
       orderBy: { createdAt: "desc" },
       take: 50,
+      select: { id: true, url: true, caption: true, altText: true },
     }),
+    id !== "new"
+      ? db.service.findUnique({
+          where: { id },
+          include: { translations: true },
+        })
+      : Promise.resolve(null),
   ]);
 
   const categories = categoriesRaw.map((c) => ({
@@ -82,10 +89,7 @@ export default async function AdminServiceEditPage({
   };
 
   if (id !== "new") {
-    const svc = await db.service.findUnique({
-      where: { id },
-      include: { translations: true },
-    });
+    const svc = existingService;
     if (!svc || svc.deletedAt) notFound();
 
     const getTr = (loc: "en" | "am" | "om") => {

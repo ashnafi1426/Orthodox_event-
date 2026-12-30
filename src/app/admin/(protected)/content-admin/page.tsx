@@ -16,6 +16,7 @@ import {
 } from "@/modules/content/page-keys";
 import type { AppLocale } from "@/modules/i18n/routing";
 import { getServerAdminI18n } from "@/lib/admin-i18n-server";
+import { pickLocalizedField } from "@/lib/admin-i18n";
 import { Badge } from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
@@ -32,7 +33,7 @@ export default async function ContentAdminDashboardPage() {
   if (!authorized) {
     return <ForbiddenView />;
   }
-  const { t } = await getServerAdminI18n();
+  const { locale, t } = await getServerAdminI18n();
 
   const [pages, services, blogPosts, testimonialsCount, templatesCount] =
     await Promise.all([
@@ -105,7 +106,10 @@ export default async function ContentAdminDashboardPage() {
   return (
     <div className="space-y-6">
       <RoleDashboardHeaderCard
-        title={t("dash.contentAdminTitle", "Pages, Copy & Multilingual Content")}
+        title={t(
+          "dash.contentAdminTitle",
+          "Pages, Copy & Multilingual Content"
+        )}
         roleBadge={t("role.CONTENT_ADMIN.short", "Content Admin")}
         subtitle={t(
           "dash.contentAdminSubtitle",
@@ -188,8 +192,8 @@ export default async function ContentAdminDashboardPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
+        <div className="w-full overflow-x-auto">
+          <table className="w-full text-left text-sm [&_th]:whitespace-nowrap">
             <thead className="border-warm-ivory-border bg-warm-ivory text-dark-espresso-muted border-b text-xs font-semibold tracking-wider uppercase">
               <tr>
                 <th className="px-6 py-3.5">Page Key / Title</th>
@@ -211,13 +215,18 @@ export default async function ContentAdminDashboardPage() {
                 </tr>
               ) : (
                 pages.map((page) => {
-                  const enTr = page.translations.find((t) => t.locale === "en");
+                  const localizedTitle = pickLocalizedField(
+                    page.translations,
+                    locale,
+                    (x) => x.title,
+                    page.key
+                  );
                   const langs = new Set(page.translations.map((t) => t.locale));
                   return (
                     <tr key={page.id} className="hover:bg-warm-ivory/60">
                       <td className="px-6 py-4">
                         <p className="text-dark-espresso font-medium">
-                          {enTr?.title || page.key}
+                          {localizedTitle}
                         </p>
                         <p className="text-dark-espresso-muted text-xs">
                           /{page.slug}

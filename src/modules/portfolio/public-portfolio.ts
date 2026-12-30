@@ -1,3 +1,5 @@
+import { unstable_cache } from "next/cache";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 import { db } from "@/lib/db";
 import type { PortfolioCategory } from "@/generated/prisma/client";
 import { getLocalized } from "@/modules/i18n/localized";
@@ -34,7 +36,7 @@ export function parsePortfolioCategory(
   return VALID_CATEGORIES.has(upper) ? upper : null;
 }
 
-export async function getPublicPortfolioList(input: {
+async function computePublicPortfolioList(input: {
   locale: AppLocale;
   category?: PortfolioCategory | null;
   page?: number;
@@ -105,6 +107,43 @@ export async function getPublicPortfolioList(input: {
     pageSize,
     totalPages: Math.max(1, Math.ceil(total / pageSize)),
   };
+}
+
+const getCachedPublicPortfolioList = unstable_cache(
+  (
+    locale: AppLocale,
+    category: PortfolioCategory | null,
+    page: number,
+    pageSize: number
+  ) => computePublicPortfolioList({ locale, category, page, pageSize }),
+  ["public-portfolio-list"],
+  { revalidate: 120, tags: [CACHE_TAGS.portfolio] }
+);
+
+export async function getPublicPortfolioList(input: {
+  locale: AppLocale;
+  category?: PortfolioCategory | null;
+  page?: number;
+  pageSize?: number;
+}) {
+  const category = input.category ?? null;
+  const page = Math.max(1, input.page ?? 1);
+  const pageSize = input.pageSize ?? 9;
+  try {
+    return await getCachedPublicPortfolioList(
+      input.locale,
+      category,
+      page,
+      pageSize
+    );
+  } catch {
+    return computePublicPortfolioList({
+      locale: input.locale,
+      category,
+      page,
+      pageSize,
+    });
+  }
 }
 
 export async function getPublicPortfolioBySlug(

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   ADMIN_TRANSLATIONS,
   normalizeAdminLocale,
+  pickLocalizedField,
   translateAdmin,
 } from "./admin-i18n";
 
@@ -55,6 +56,35 @@ describe("admin-i18n", () => {
     expect(translateAdmin("om", "nav.inquiries")).toBe("Gaaffiiwwan");
     expect(translateAdmin("am", "unknown.key", "Fallback")).toBe("Fallback");
     expect(translateAdmin("om", "unknown.key")).toBe("unknown.key");
+  });
+
+  it("picks localized database fields for en, am, and om with en fallback", () => {
+    const rows = [
+      { locale: "en", title: "Wedding Planning" },
+      { locale: "am", title: "የሰርግ ዝግጅት" },
+      { locale: "om", title: "Qophii Cidhaa" },
+    ];
+    expect(pickLocalizedField(rows, "en", (r) => r.title, "slug")).toBe(
+      "Wedding Planning"
+    );
+    expect(pickLocalizedField(rows, "am", (r) => r.title, "slug")).toBe(
+      "የሰርግ ዝግጅት"
+    );
+    expect(pickLocalizedField(rows, "om", (r) => r.title, "slug")).toBe(
+      "Qophii Cidhaa"
+    );
+    expect(
+      pickLocalizedField(
+        [{ locale: "en", title: "Only English" }],
+        "am",
+        (r) => r.title,
+        "slug"
+      )
+    ).toBe("Only English");
+    const emptyRows: Array<{ locale: string; title: string }> = [];
+    expect(
+      pickLocalizedField(emptyRows, "om", (r) => r.title, "fallback-slug")
+    ).toBe("fallback-slug");
   });
 });
 

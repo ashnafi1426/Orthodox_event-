@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { unstable_cache } from "next/cache";
 import { hasLocale } from "next-intl";
 import { getTranslations } from "next-intl/server";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 import { db } from "@/lib/db";
 import { PageHero } from "@/components/sections/PageHero";
 import { PhotoFallback } from "@/components/ui/PhotoFallback";
@@ -17,6 +19,17 @@ import { buttonClasses } from "@/components/ui/Button";
 import { Section } from "@/components/ui/Section";
 import { SephImage } from "@/components/ui/SephImage";
 import { CtaBandSection } from "@/components/sections/home/CtaBandSection";
+
+const getCachedTeamMembers = unstable_cache(
+  async () =>
+    db.teamMember.findMany({
+      where: { visible: true, deletedAt: null },
+      orderBy: { order: "asc" },
+      include: { translations: true },
+    }),
+  ["public-about-team"],
+  { revalidate: 300, tags: [CACHE_TAGS.pages] }
+);
 
 export async function generateMetadata({
   params,
@@ -57,11 +70,7 @@ export default async function AboutPage({
       getTranslations({ locale: resolvedLocale, namespace: "about" }),
       getTranslations({ locale: resolvedLocale, namespace: "home" }),
       getCmsPage("about", resolvedLocale),
-      db.teamMember.findMany({
-        where: { visible: true, deletedAt: null },
-        orderBy: { order: "asc" },
-        include: { translations: true },
-      }),
+      getCachedTeamMembers().catch(() => []),
       getSiteImages(),
     ]);
 

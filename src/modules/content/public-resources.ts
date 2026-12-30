@@ -1,3 +1,5 @@
+import { unstable_cache } from "next/cache";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 import { db } from "@/lib/db";
 import type { BlogKind } from "@/generated/prisma/client";
 import { getLocalized } from "@/modules/i18n/localized";
@@ -93,22 +95,52 @@ export function extractFaqsFromHtml(
   return faqs;
 }
 
+function formatIsoDate(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  return typeof value === "string"
+    ? value.slice(0, 10)
+    : value.toISOString().slice(0, 10);
+}
+
+const fetchCachedResourcesPosts = unstable_cache(
+  async (kind: BlogKind | null) =>
+    db.blogPost.findMany({
+      where: {
+        deletedAt: null,
+        status: "PUBLISHED",
+        ...(kind ? { kind } : {}),
+      },
+      orderBy: [{ publishedAt: "desc" }, { createdAt: "asc" }],
+      include: {
+        translations: true,
+        category: { include: { translations: true } },
+      },
+    }),
+  ["public-resources-list"],
+  { revalidate: 120, tags: [CACHE_TAGS.blog] }
+);
+
 export async function getPublicResourcesList(
   locale: AppLocale,
   kind?: BlogKind | null
 ) {
-  const posts = await db.blogPost.findMany({
-    where: {
-      deletedAt: null,
-      status: "PUBLISHED",
-      ...(kind ? { kind } : {}),
-    },
-    orderBy: [{ publishedAt: "desc" }, { createdAt: "asc" }],
-    include: {
-      translations: true,
-      category: { include: { translations: true } },
-    },
-  });
+  let posts;
+  try {
+    posts = await fetchCachedResourcesPosts(kind ?? null);
+  } catch {
+    posts = await db.blogPost.findMany({
+      where: {
+        deletedAt: null,
+        status: "PUBLISHED",
+        ...(kind ? { kind } : {}),
+      },
+      orderBy: [{ publishedAt: "desc" }, { createdAt: "asc" }],
+      include: {
+        translations: true,
+        category: { include: { translations: true } },
+      },
+    });
+  }
 
   return posts.flatMap((post) => {
     const ready = readyTranslations(post.translations);
@@ -123,9 +155,7 @@ export async function getPublicResourcesList(
       slug: post.slug,
       kind: post.kind,
       coverImage: post.coverImage,
-      publishedAt: post.publishedAt
-        ? post.publishedAt.toISOString().slice(0, 10)
-        : null,
+      publishedAt: formatIsoDate(post.publishedAt),
       categoryTitle: catTr?.title ?? post.category.slug,
       title: tr?.title ?? post.slug,
       excerpt: tr?.excerpt ?? "",
@@ -133,19 +163,66 @@ export async function getPublicResourcesList(
   });
 }
 
-export async function getPublicResourceBySlug(slug: string, locale: AppLocale) {
-  const post = await db.blogPost.findFirst({
-    where: {
-      slug,
-      deletedAt: null,
-      status: "PUBLISHED",
-    },
-    include: {
-      translations: true,
-      category: { include: { translations: true } },
-    },
-  });
+const fetchCachedResourceBySlug = unstable_cache(
+  async (slug: string) => {
+    const post = await db.blogPost.findFirst({
+      where: {
+        slug,
+        deletedAt: null,
+        status: "PUBLISHED",
+      },
+      include: {
+        translations: true,
+        category: { include: { translations: true } },
+      },
+    });
+    if (!post) return null;
+    const relatedRaw = await db.blogPost.findMany({
+      where: {
+        id: { not: post.id },
+        deletedAt: null,
+        status: "PUBLISHED",
+      },
+      orderBy: { publishedAt: "desc" },
+      include: { translations: true },
+    });
+    return { post, relatedRaw };
+  },
+  ["public-resource-by-slug"],
+  { revalidate: 120, tags: [CACHE_TAGS.blog] }
+);
 
+export async function getPublicResourceBySlug(slug: string, locale: AppLocale) {
+  let fetched = null;
+  try {
+    fetched = await fetchCachedResourceBySlug(slug);
+  } catch {
+    const post = await db.blogPost.findFirst({
+      where: {
+        slug,
+        deletedAt: null,
+        status: "PUBLISHED",
+      },
+      include: {
+        translations: true,
+        category: { include: { translations: true } },
+      },
+    });
+    if (post) {
+      const relatedRaw = await db.blogPost.findMany({
+        where: {
+          id: { not: post.id },
+          deletedAt: null,
+          status: "PUBLISHED",
+        },
+        orderBy: { publishedAt: "desc" },
+        include: { translations: true },
+      });
+      fetched = { post, relatedRaw };
+    }
+  }
+
+  const post = fetched?.post ?? null;
   const ready = post ? readyTranslations(post.translations) : [];
   if (!post || ready.length === 0) return null;
 
@@ -161,24 +238,14 @@ export async function getPublicResourceBySlug(slug: string, locale: AppLocale) {
     extractTocAndReadingTime(sanitizedHtml);
   const faqs = post.kind === "FAQ" ? extractFaqsFromHtml(sanitizedHtml) : [];
 
-  const relatedRaw = await db.blogPost.findMany({
-    where: {
-      id: { not: post.id },
-      deletedAt: null,
-      status: "PUBLISHED",
-    },
-    orderBy: { publishedAt: "desc" },
-    include: { translations: true },
-  });
+  const relatedRaw = fetched?.relatedRaw ?? [];
 
   return {
     id: post.id,
     slug: post.slug,
     kind: post.kind,
     coverImage: post.coverImage,
-    publishedAt: post.publishedAt
-      ? post.publishedAt.toISOString().slice(0, 10)
-      : null,
+    publishedAt: formatIsoDate(post.publishedAt),
     categoryTitle: catTr?.title ?? post.category.slug,
     title: tr?.title ?? post.slug,
     excerpt: tr?.excerpt ?? "",

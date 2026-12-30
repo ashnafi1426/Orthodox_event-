@@ -117,7 +117,7 @@ export default async function OrthodoxCelebrationsPage({
       >
         <Container>
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-8">
-            {categories.map((cat) => {
+            {categories.map((cat, idx) => {
               const imgSrc =
                 getServiceCategoryImage(cat.slug, cat.image) ||
                 siteImages.celebrationsHero;
@@ -131,6 +131,7 @@ export default async function OrthodoxCelebrationsPage({
                       src={imgSrc}
                       alt={cat.title}
                       fill
+                      priority={idx === 0}
                       className="object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
                       sizes="(max-width: 768px) 100vw, 33vw"
                     />

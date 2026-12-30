@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 import { db } from "@/lib/db";
 import { isUsableImageUrl } from "@/lib/image-url";
 import type { AppLocale } from "@/modules/i18n/routing";
@@ -67,15 +69,44 @@ export function toPublicCmsPage(
   };
 }
 
-/** Published CMS content for a built-in page, or null. Deduplicated per request. */
-export const getCmsPage = cache(
-  async (key: string, locale: AppLocale): Promise<PublicCmsPage | null> => {
-    const page = await db.page
+const fetchCachedPageByKey = unstable_cache(
+  async (key: string) =>
+    db.page
       .findFirst({
         where: { key, status: "PUBLISHED", deletedAt: null },
         include: { translations: true },
       })
-      .catch(() => null);
+      .catch(() => null),
+  ["public-cms-page-by-key"],
+  { revalidate: 300, tags: [CACHE_TAGS.pages] }
+);
+
+const fetchCachedPageBySlug = unstable_cache(
+  async (slug: string) =>
+    db.page
+      .findFirst({
+        where: { slug, status: "PUBLISHED", deletedAt: null },
+        include: { translations: true },
+      })
+      .catch(() => null),
+  ["public-cms-page-by-slug"],
+  { revalidate: 300, tags: [CACHE_TAGS.pages] }
+);
+
+/** Published CMS content for a built-in page, or null. Deduplicated per request. */
+export const getCmsPage = cache(
+  async (key: string, locale: AppLocale): Promise<PublicCmsPage | null> => {
+    let page = null;
+    try {
+      page = await fetchCachedPageByKey(key);
+    } catch {
+      page = await db.page
+        .findFirst({
+          where: { key, status: "PUBLISHED", deletedAt: null },
+          include: { translations: true },
+        })
+        .catch(() => null);
+    }
     return page ? toPublicCmsPage(page, locale) : null;
   }
 );
@@ -84,10 +115,15 @@ export const getCmsPage = cache(
 export const getCustomPageBySlug = cache(
   async (slug: string, locale: AppLocale): Promise<PublicCmsPage | null> => {
     if (RESERVED_PAGE_SLUGS.has(slug)) return null;
-    const page = await db.page.findFirst({
-      where: { slug, status: "PUBLISHED", deletedAt: null },
-      include: { translations: true },
-    });
+    let page = null;
+    try {
+      page = await fetchCachedPageBySlug(slug);
+    } catch {
+      page = await db.page.findFirst({
+        where: { slug, status: "PUBLISHED", deletedAt: null },
+        include: { translations: true },
+      });
+    }
     if (!page || isBuiltInPageKey(page.key)) return null;
     const result = toPublicCmsPage(page, locale);
     return result.title && result.html ? result : null;

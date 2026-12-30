@@ -13,6 +13,7 @@ import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
+import { useAdminI18n } from "@/components/admin/AdminI18nContext";
 import { useToast } from "@/components/admin/ToastContext";
 
 export interface TranslationGapRow {
@@ -77,6 +78,7 @@ function InterfaceTextEditor({
   onClose: () => void;
 }) {
   const router = useRouter();
+  const { t } = useAdminI18n();
   const { addToast } = useToast();
   const [saving, setSaving] = React.useState(false);
   const [values, setValues] = React.useState<Record<AppLocale, string>>({
@@ -132,7 +134,7 @@ function InterfaceTextEditor({
       </div>
       <div className="flex flex-wrap justify-end gap-3">
         <Button type="button" variant="ghost" onClick={onClose}>
-          Cancel
+          {t("common.cancel", "Cancel")}
         </Button>
         {canEdit && Object.keys(row.edited).length > 0 && (
           <Button
@@ -141,12 +143,14 @@ function InterfaceTextEditor({
             disabled={saving}
             onClick={() => void save({ en: "", am: "", om: "" })}
           >
-            Restore Original
+            {t("langDash.restoreOriginal", "Restore Original")}
           </Button>
         )}
         {canEdit && (
           <Button type="submit" variant="primary" disabled={saving}>
-            {saving ? "Saving..." : "Save Text"}
+            {saving
+              ? t("common.saving", "Saving...")
+              : t("langDash.saveText", "Save Text")}
           </Button>
         )}
       </div>
@@ -163,6 +167,7 @@ export function LanguagesDashboard({
   texts: InterfaceTextRow[];
   canEdit: boolean;
 }) {
+  const { locale, t } = useAdminI18n();
   const [localeFilter, setLocaleFilter] = React.useState<"ALL" | AppLocale>(
     "ALL"
   );
@@ -208,11 +213,13 @@ export function LanguagesDashboard({
             id="texts-heading"
             className="text-dark-espresso text-xl font-medium dark:text-white"
           >
-            Website Texts
+            {t("langDash.textsTitle", "Website Texts")}
           </h2>
           <p className="text-dark-espresso-muted mt-1 text-sm dark:text-slate-300">
-            Search for any menu item, button, heading or sentence on the website
-            and change it in all three languages.
+            {t(
+              "langDash.textsSubtitle",
+              "Search for any menu item, button, heading or sentence on the website and change it in all three languages."
+            )}
           </p>
         </div>
 
@@ -224,8 +231,11 @@ export function LanguagesDashboard({
             />
             <Input
               type="search"
-              aria-label="Search website texts"
-              placeholder="Type part of the text you see on the website"
+              aria-label={t("langDash.textsTitle", "Search website texts")}
+              placeholder={t(
+                "langDash.searchPlaceholder",
+                "Type part of the text you see on the website"
+              )}
               className="pl-9"
               value={query}
               onChange={(e) => {
@@ -243,11 +253,15 @@ export function LanguagesDashboard({
               setLimit(PAGE_SIZE);
             }}
           >
-            <option value="ALL">All sections</option>
-            <option value="EDITED">Only texts you changed</option>
+            <option value="ALL">
+              {t("langDash.allSections", "All sections")}
+            </option>
+            <option value="EDITED">
+              {t("langDash.onlyEdited", "Only texts you changed")}
+            </option>
             {sections.map((s) => (
               <option key={s} value={s}>
-                {SECTION_LABELS[s] ?? s}
+                {t(`langDash.section.${s}`, SECTION_LABELS[s] ?? s)}
               </option>
             ))}
           </Select>
@@ -257,7 +271,7 @@ export function LanguagesDashboard({
           role="status"
           className="text-dark-espresso-muted text-xs dark:text-slate-400"
         >
-          {matches.length} {matches.length === 1 ? "text" : "texts"} found
+          {matches.length} {t("langDash.textsFound", "texts found")}
         </p>
 
         <ul className="divide-warm-ivory-border border-warm-ivory-border divide-y border-y dark:divide-slate-700 dark:border-slate-700">
@@ -274,15 +288,25 @@ export function LanguagesDashboard({
                 >
                   <span className="min-w-0">
                     <span className="text-dark-espresso-muted block text-xs dark:text-slate-400">
-                      {SECTION_LABELS[sectionOf(row.key)] ?? sectionOf(row.key)}
+                      {t(
+                        `langDash.section.${sectionOf(row.key)}`,
+                        SECTION_LABELS[sectionOf(row.key)] ?? sectionOf(row.key)
+                      )}
                       {" · "}
                       {readableName(row.key)}
                     </span>
                     <span className="text-dark-espresso mt-0.5 line-clamp-2 block text-sm font-medium dark:text-white">
-                      {row.edited.en ?? row.original.en}
+                      {row.edited[locale] ??
+                        row.original[locale] ??
+                        row.edited.en ??
+                        row.original.en}
                     </span>
                   </span>
-                  {edited && <Badge variant="gold">Changed</Badge>}
+                  {edited && (
+                    <Badge variant="gold">
+                      {t("langDash.changed", "Changed")}
+                    </Badge>
+                  )}
                 </button>
                 {open && (
                   <div className="px-2">
@@ -303,7 +327,7 @@ export function LanguagesDashboard({
             variant="secondary"
             onClick={() => setLimit(limit + PAGE_SIZE)}
           >
-            Show More
+            {t("langDash.showMore", "Show More")}
           </Button>
         )}
       </section>
@@ -318,10 +342,13 @@ export function LanguagesDashboard({
               id="gaps-heading"
               className="text-dark-espresso text-xl font-medium dark:text-white"
             >
-              Missing Translations
+              {t("langDash.missingTitle", "Missing Translations")}
             </h2>
             <p className="text-dark-espresso-muted text-xs dark:text-slate-400">
-              Visitors see English for content that is not translated yet.
+              {t(
+                "langDash.missingSubtitle",
+                "Visitors see English for content that is not translated yet."
+              )}
             </p>
           </div>
           <Select
@@ -332,26 +359,38 @@ export function LanguagesDashboard({
             }
             className="w-52"
           >
-            <option value="ALL">All languages</option>
-            <option value="en">Missing English</option>
-            <option value="am">Missing አማርኛ</option>
-            <option value="om">Missing Afaan Oromoo</option>
+            <option value="ALL">
+              {t("langDash.allLanguages", "All languages")}
+            </option>
+            <option value="en">
+              {t("langDash.missingEn", "Missing English")}
+            </option>
+            <option value="am">
+              {t("langDash.missingAm", "Missing አማርኛ")}
+            </option>
+            <option value="om">
+              {t("langDash.missingOm", "Missing Afaan Oromoo")}
+            </option>
           </Select>
         </div>
 
         {filteredGaps.length === 0 ? (
           <p className="text-dark-espresso-muted text-sm dark:text-slate-300">
-            Everything is translated.
+            {t("langDash.allTranslated", "Everything is translated.")}
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <div className="w-full overflow-x-auto">
+            <table className="w-full text-left text-sm [&_th]:whitespace-nowrap">
               <thead>
                 <tr className="border-warm-ivory-border text-dark-espresso-muted border-b text-xs uppercase dark:border-slate-700 dark:text-slate-400">
-                  <th className="py-2 pr-4">Type</th>
-                  <th className="py-2 pr-4">Item</th>
-                  <th className="py-2 pr-4">Missing</th>
-                  <th className="py-2 text-right">Action</th>
+                  <th className="py-2 pr-4">{t("langDash.colType", "Type")}</th>
+                  <th className="py-2 pr-4">{t("langDash.colItem", "Item")}</th>
+                  <th className="py-2 pr-4">
+                    {t("langDash.colMissing", "Missing")}
+                  </th>
+                  <th className="py-2 text-right">
+                    {t("langDash.colAction", "Action")}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-warm-ivory-muted divide-y dark:divide-slate-700">
@@ -377,7 +416,7 @@ export function LanguagesDashboard({
                         label={`Actions for ${row.label}`}
                         items={[
                           {
-                            label: "Translate",
+                            label: t("langDash.translate", "Translate"),
                             icon: "edit",
                             href: row.editHref,
                             tone: "warning",

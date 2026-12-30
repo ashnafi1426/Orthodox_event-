@@ -238,6 +238,7 @@ export async function savePortfolioProjectAction(
   });
 
   revalidatePath("/admin/portfolio");
+  revalidatePath("/admin/portfolio-manager");
   revalidatePath("/sitemap.xml");
   for (const loc of ["en", "am", "om"] as const) {
     revalidatePath(`/${loc}`);
@@ -261,6 +262,7 @@ export async function deletePortfolioProjectAction(id: string) {
     entityId: id,
   });
   revalidatePath("/admin/portfolio");
+  revalidatePath("/admin/portfolio-manager");
   revalidatePath("/sitemap.xml");
   for (const loc of ["en", "am", "om"] as const) {
     revalidatePath(`/${loc}`);

@@ -14,6 +14,7 @@ import { db } from "@/lib/db";
 import { requireAdminPage } from "@/modules/auth/guard";
 import { PORTFOLIO_CATEGORY_LABELS } from "@/modules/portfolio/categories";
 import { getServerAdminI18n } from "@/lib/admin-i18n-server";
+import { pickLocalizedField } from "@/lib/admin-i18n";
 import { Badge } from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
 import { SephImage } from "@/components/ui/SephImage";
@@ -24,12 +25,14 @@ import {
   type KpiAccent,
 } from "@/components/admin/DashboardRolePrimitives";
 
+export const dynamic = "force-dynamic";
+
 export default async function PortfolioManagerDashboardPage() {
   const { authorized } = await requireAdminPage("read", "portfolio");
   if (!authorized) {
     return <ForbiddenView />;
   }
-  const { t } = await getServerAdminI18n();
+  const { locale, t } = await getServerAdminI18n();
 
   const [projects, mediaStats] = await Promise.all([
     db.portfolioProject.findMany({
@@ -109,7 +112,10 @@ export default async function PortfolioManagerDashboardPage() {
   return (
     <div className="space-y-6">
       <RoleDashboardHeaderCard
-        title={t("dash.portfolioMgrTitle", "Selected Projects & Media Galleries")}
+        title={t(
+          "dash.portfolioMgrTitle",
+          "Selected Projects & Media Galleries"
+        )}
         roleBadge={t("role.PORTFOLIO_MANAGER.short", "Portfolio Mgr")}
         subtitle={t(
           "dash.portfolioMgrSubtitle",
@@ -179,8 +185,12 @@ export default async function PortfolioManagerDashboardPage() {
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {projects.map((project) => {
-              const enTr = project.translations.find((t) => t.locale === "en");
-              const title = enTr?.title ?? project.slug;
+              const title = pickLocalizedField(
+                project.translations,
+                locale,
+                (x) => x.title,
+                project.slug
+              );
               const cover = project.media[0]?.media.url ?? null;
               const canPreviewPublic =
                 project.status === "PUBLISHED" &&

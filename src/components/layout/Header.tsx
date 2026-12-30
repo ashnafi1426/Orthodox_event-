@@ -131,6 +131,7 @@ export function Header() {
               <Link
                 key={item.key}
                 href={item.href}
+                prefetch={true}
                 aria-current={isActive ? "page" : undefined}
                 className={linkClass(isActive)}
               >
@@ -159,6 +160,7 @@ export function Header() {
               <Link
                 key={item.key}
                 href={item.href}
+                prefetch={true}
                 aria-current={isActive ? "page" : undefined}
                 className={linkClass(isActive)}
               >

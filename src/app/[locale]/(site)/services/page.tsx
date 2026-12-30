@@ -106,6 +106,7 @@ export default async function ServicesOverviewPage({
                         src={imgSrc}
                         alt={cat.title}
                         fill
+                        priority={idx === 0}
                         className="object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
                         sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
                       />

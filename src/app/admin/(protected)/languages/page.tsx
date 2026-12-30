@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { getServerAdminI18n } from "@/lib/admin-i18n-server";
+import { pickLocalizedField } from "@/lib/admin-i18n";
 import { hasDbPermission, requireAdminPage } from "@/modules/auth/guard";
 import { flattenMessages, isSafeOverride } from "@/modules/i18n/overrides";
 import { locales, type AppLocale } from "@/modules/i18n/routing";
@@ -67,7 +68,7 @@ async function loadInterfaceTexts(
 export default async function AdminLanguagesPage() {
   const { authorized, user } = await requireAdminPage("read", "languages");
   if (!authorized) return <ForbiddenView />;
-  const { t } = await getServerAdminI18n();
+  const { locale, t } = await getServerAdminI18n();
 
   const translations = { select: { locale: true, title: true } } as const;
   const where = { deletedAt: null };
@@ -108,7 +109,7 @@ export default async function AdminLanguagesPage() {
   const title = (
     item: { translations: Array<{ locale: AppLocale; title: string }> },
     fallback: string
-  ) => item.translations.find((t) => t.locale === "en")?.title ?? fallback;
+  ) => pickLocalizedField(item.translations, locale, (x) => x.title, fallback);
 
   const gaps = [
     ...pages.map((p) =>
@@ -154,7 +155,7 @@ export default async function AdminLanguagesPage() {
       gapRow(
         "Team member",
         m,
-        m.translations.find((t) => t.locale === "en")?.name ?? m.id,
+        pickLocalizedField(m.translations, locale, (x) => x.name, m.id),
         `/admin/team/${m.id}`
       )
     ),

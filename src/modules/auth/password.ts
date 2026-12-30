@@ -32,3 +32,26 @@ export function generateResetToken(): {
 export function hashResetToken(rawToken: string): string {
   return crypto.createHash("sha256").update(rawToken).digest("hex");
 }
+
+const UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+const LOWER = "abcdefghijkmnopqrstuvwxyz";
+const DIGITS = "23456789";
+const SYMBOLS = "!@#$%&*";
+const ALL_CHARS = UPPER + LOWER + DIGITS + SYMBOLS;
+
+export function generateTemporaryPassword(length = 14): string {
+  const chars = [
+    UPPER[crypto.randomInt(UPPER.length)]!,
+    LOWER[crypto.randomInt(LOWER.length)]!,
+    DIGITS[crypto.randomInt(DIGITS.length)]!,
+    SYMBOLS[crypto.randomInt(SYMBOLS.length)]!,
+  ];
+  while (chars.length < Math.max(12, length)) {
+    chars.push(ALL_CHARS[crypto.randomInt(ALL_CHARS.length)]!);
+  }
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [chars[i], chars[j]] = [chars[j]!, chars[i]!];
+  }
+  return chars.join("");
+}

@@ -16,6 +16,7 @@ import type { InquiryStatus, InquiryType } from "@/generated/prisma/client";
 import {
   addInquiryNoteAction,
   assignInquiryAction,
+  deleteInquiryAction,
   updateInquiryStatusAction,
 } from "@/modules/inquiries/admin-actions";
 import {
@@ -89,6 +90,7 @@ export function InquiriesWorkbench({
   canUpdate,
   canAssign,
   canExport,
+  canDelete = false,
 }: {
   items: InquiryWorkbenchRow[];
   staff: Array<{ id: string; name: string }>;
@@ -100,6 +102,7 @@ export function InquiriesWorkbench({
   canUpdate: boolean;
   canAssign: boolean;
   canExport: boolean;
+  canDelete?: boolean;
 }) {
   const router = useRouter();
   const { addToast } = useToast();
@@ -154,6 +157,9 @@ export function InquiriesWorkbench({
     items[0]?.id ?? null
   );
   const [detailModalOpen, setDetailModalOpen] = React.useState(false);
+  const [confirmDeleteInquiry, setConfirmDeleteInquiry] =
+    React.useState<InquiryWorkbenchRow | null>(null);
+  const [deletingInquiry, setDeletingInquiry] = React.useState(false);
   const selected =
     items.find((item) => item.id === selectedId) ?? items[0] ?? null;
 
@@ -578,17 +584,27 @@ export function InquiriesWorkbench({
         />
       ) : (
         <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[780px] text-left text-sm">
+          <div className="w-full overflow-x-auto">
+            <table className="w-full text-left text-sm [&_th]:whitespace-nowrap">
               <thead className="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-semibold tracking-[0.04em] text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
                 <tr>
-                  <th className="px-5 py-3.5">{t("inq.col.client", "Client")}</th>
+                  <th className="px-5 py-3.5">
+                    {t("inq.col.client", "Client")}
+                  </th>
                   <th className="px-4 py-3.5">{t("inq.col.event", "Event")}</th>
                   <th className="px-4 py-3.5">{t("inq.col.date", "Date")}</th>
-                  <th className="px-4 py-3.5">{t("inq.col.guests", "Guests")}</th>
-                  <th className="px-4 py-3.5">{t("inq.col.status", "Status")}</th>
-                  <th className="px-4 py-3.5">{t("inq.col.assigned", "Assigned")}</th>
-                  <th className="px-5 py-3.5 text-right">{t("inq.col.actions", "Actions")}</th>
+                  <th className="px-4 py-3.5">
+                    {t("inq.col.guests", "Guests")}
+                  </th>
+                  <th className="px-4 py-3.5">
+                    {t("inq.col.status", "Status")}
+                  </th>
+                  <th className="px-4 py-3.5">
+                    {t("inq.col.assigned", "Assigned")}
+                  </th>
+                  <th className="px-5 py-3.5 text-right">
+                    {t("inq.col.actions", "Actions")}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-700/70">
@@ -680,14 +696,18 @@ export function InquiriesWorkbench({
                           isUnread && "font-bold text-slate-900"
                         )}
                       >
-                        {item.assignedToName ?? t("inq.unassigned", "Unassigned")}
+                        {item.assignedToName ??
+                          t("inq.unassigned", "Unassigned")}
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <RowActionMenu
                           label={`Actions for ${item.fullName}`}
                           items={[
                             {
-                              label: t("inq.action.quickManage", "View & Quick Manage"),
+                              label: t(
+                                "inq.action.quickManage",
+                                "View & Quick Manage"
+                              ),
                               icon: "view",
                               onClick: () => {
                                 selectInquiry(item);
@@ -696,11 +716,25 @@ export function InquiriesWorkbench({
                               tone: "primary",
                             },
                             {
-                              label: t("inq.action.fullDetails", "Full Details & Reply"),
+                              label: t(
+                                "inq.action.fullDetails",
+                                "Full Details & Reply"
+                              ),
                               icon: "edit",
                               href: `/admin/inquiries/${item.id}`,
                               tone: "warning",
                             },
+                            ...(canDelete
+                              ? [
+                                  {
+                                    label: t("action.delete", "Delete"),
+                                    icon: "delete" as const,
+                                    onClick: () =>
+                                      setConfirmDeleteInquiry(item),
+                                    tone: "danger" as const,
+                                  },
+                                ]
+                              : []),
                           ]}
                         />
                       </td>
@@ -978,6 +1012,69 @@ export function InquiriesWorkbench({
             })}
           </div>
         </section>
+      )}
+
+      {/* Delete Inquiry Confirmation Modal */}
+      {confirmDeleteInquiry && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => !deletingInquiry && setConfirmDeleteInquiry(null)}
+        >
+          <div
+            className="border-espresso/15 bg-ivory w-full max-w-md rounded-2xl border p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-espresso text-lg font-bold">Delete Inquiry</h2>
+            <p className="text-espresso/75 mt-1.5 text-sm">
+              Are you sure you want to delete the inquiry from{" "}
+              <span className="font-semibold">
+                {confirmDeleteInquiry.fullName}
+              </span>
+              ?
+            </p>
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={deletingInquiry}
+                onClick={() => setConfirmDeleteInquiry(null)}
+                className="border-espresso/25 text-espresso hover:bg-espresso/5 h-9 cursor-pointer rounded-xl border px-4 text-xs font-semibold transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingInquiry}
+                onClick={async () => {
+                  setDeletingInquiry(true);
+                  try {
+                    const res = await deleteInquiryAction(
+                      confirmDeleteInquiry.id
+                    );
+                    if (!res.ok) {
+                      addToast(
+                        res.message ?? "Could not delete inquiry.",
+                        "error"
+                      );
+                      return;
+                    }
+                    addToast(res.message ?? "Inquiry deleted.", "success");
+                    setConfirmDeleteInquiry(null);
+                    router.refresh();
+                  } catch {
+                    addToast("Could not delete inquiry.", "error");
+                  } finally {
+                    setDeletingInquiry(false);
+                  }
+                }}
+                className="h-9 cursor-pointer rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-rose-700 disabled:opacity-60"
+              >
+                {deletingInquiry ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

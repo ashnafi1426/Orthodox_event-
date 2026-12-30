@@ -67,6 +67,32 @@ export default async function AdminTestimonialsPage({
       },
     },
     editHref: `/admin/testimonials/${r.id}`,
+    viewSummary: {
+      title: r.authorName,
+      subtitle: `${r.eventType} · ${r.approved ? "Approved" : "Pending"}`,
+      fields: [
+        {
+          label: "English Quote",
+          value: r.translations.find((tr) => tr.locale === "en")?.quote || "—",
+        },
+        {
+          label: "አማርኛ Quote",
+          value: r.translations.find((tr) => tr.locale === "am")?.quote || "—",
+        },
+        {
+          label: "Afaan Oromoo Quote",
+          value: r.translations.find((tr) => tr.locale === "om")?.quote || "—",
+        },
+        {
+          label: "Consent",
+          value: r.consentGiven ? "Consented" : "No Consent",
+        },
+        {
+          label: t("common.status", "Status"),
+          value: r.approved ? "Approved" : "Pending",
+        },
+      ],
+    },
   }));
 
   return (
@@ -119,9 +145,9 @@ export default async function AdminTestimonialsPage({
         q={query.q}
         statusFilter={query.status}
         statusOptions={[
-          { value: "ALL", label: "All Statuses" },
-          { value: "APPROVED", label: "Approved" },
-          { value: "PENDING", label: "Pending" },
+          { value: "ALL", label: t("table.allStatuses", "All Statuses") },
+          { value: "APPROVED", label: t("table.approved", "Approved") },
+          { value: "PENDING", label: t("table.pending", "Pending") },
         ]}
         columns={[
           { key: "authorName", label: "Author" },

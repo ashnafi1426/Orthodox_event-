@@ -1,0 +1,1213 @@
+{
+  "info": {
+    "_postman_id": "9f8c2a40-4e3b-4c9e-9a1b-202612290002",
+    "name": "SEPHÉLIA Orthodox Events — Complete End-to-End Backend API",
+    "description": "Complete end-to-end Postman Collection (v2.1) covering every public & admin REST endpoint in SEPHÉLIA Orthodox Events.\n\n### Quick Start\n1. Set `baseUrl` (`http://localhost:3000`), `adminEmail`, and `adminPassword` in Collection Variables.\n2. Run **01. Authentication -> 1. Get NextAuth CSRF Token**.\n3. Run **01. Authentication -> 2. Sign In (Credentials)**.\n4. Run any public or `/api/admin/**` endpoint.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000", "type": "string" },
+    { "key": "locale", "value": "en", "type": "string" },
+    {
+      "key": "adminEmail",
+      "value": "admin@sephelia-dev.local",
+      "type": "string"
+    },
+    { "key": "adminPassword", "value": "", "type": "string" },
+    { "key": "csrfToken", "value": "", "type": "string" },
+    {
+      "key": "inquiryId",
+      "value": "REPLACE_WITH_INQUIRY_ID",
+      "type": "string"
+    },
+    {
+      "key": "invitationId",
+      "value": "REPLACE_WITH_INVITATION_ID",
+      "type": "string"
+    },
+    {
+      "key": "invitationSlug",
+      "value": "REPLACE_WITH_INVITATION_SLUG",
+      "type": "string"
+    },
+    {
+      "key": "templateId",
+      "value": "REPLACE_WITH_TEMPLATE_ID",
+      "type": "string"
+    },
+    {
+      "key": "categoryId",
+      "value": "REPLACE_WITH_CATEGORY_ID",
+      "type": "string"
+    },
+    { "key": "orderId", "value": "REPLACE_WITH_ORDER_ID", "type": "string" },
+    { "key": "userId", "value": "REPLACE_WITH_USER_ID", "type": "string" },
+    { "key": "mediaId", "value": "REPLACE_WITH_MEDIA_ID", "type": "string" },
+    {
+      "key": "serviceId",
+      "value": "REPLACE_WITH_SERVICE_ID",
+      "type": "string"
+    },
+    {
+      "key": "portfolioId",
+      "value": "REPLACE_WITH_PORTFOLIO_ID",
+      "type": "string"
+    },
+    { "key": "teamId", "value": "REPLACE_WITH_TEAM_ID", "type": "string" },
+    { "key": "pageId", "value": "REPLACE_WITH_PAGE_ID", "type": "string" },
+    { "key": "blogId", "value": "REPLACE_WITH_BLOG_ID", "type": "string" },
+    {
+      "key": "testimonialId",
+      "value": "REPLACE_WITH_TESTIMONIAL_ID",
+      "type": "string"
+    },
+    { "key": "uploadFilename", "value": "example.jpg", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "01. Authentication (NextAuth)",
+      "item": [
+        {
+          "name": "1. Get NextAuth CSRF Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "if (data.csrfToken) pm.collectionVariables.set('csrfToken', data.csrfToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/csrf",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "csrf"]
+            }
+          }
+        },
+        {
+          "name": "2. Sign In (Credentials - Raw JSON)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Signed in', () => pm.expect(json.ok).to.eql(true));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "login"]
+            }
+          }
+        },
+        {
+          "name": "3. Get NextAuth Session",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/session",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "session"]
+            }
+          }
+        },
+        {
+          "name": "4. Get Current Admin User & Permissions",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "me"]
+            }
+          }
+        },
+        {
+          "name": "5. Sign Out",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "csrfToken", "value": "{{csrfToken}}", "type": "text" }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/signout",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "signout"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Admin Dashboard Widgets",
+      "item": [
+        {
+          "name": "Super Admin Widget Metrics",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/widgets/super-admin",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "widgets", "super-admin"]
+            }
+          }
+        },
+        {
+          "name": "Content Admin Widget Metrics",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/widgets/content-admin",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "widgets", "content-admin"]
+            }
+          }
+        },
+        {
+          "name": "Inquiry Manager Widget Metrics",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/widgets/inquiry-manager",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "widgets", "inquiry-manager"]
+            }
+          }
+        },
+        {
+          "name": "Portfolio Manager Widget Metrics",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/widgets/portfolio-manager",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "widgets", "portfolio-manager"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Inquiries (Public & Admin)",
+      "item": [
+        {
+          "name": "Submit General Inquiry (Public)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"GENERAL\",\n  \"fullName\": \"Hana Kebede\",\n  \"phone\": \"+251911223344\",\n  \"email\": \"hana@example.com\",\n  \"eventType\": \"Orthodox Baptism (Kristinna)\",\n  \"eventDate\": \"2027-02-14\",\n  \"eventLocation\": \"Addis Ababa\",\n  \"guestCountRange\": \"80-120\",\n  \"services\": [\"Full Planning\", \"Decor\"],\n  \"budgetRange\": \"150,000 - 250,000 ETB\",\n  \"message\": \"Looking for traditional church & reception coordination.\",\n  \"locale\": \"en\",\n  \"consentPrivacy\": true,\n  \"honeypot\": \"\",\n  \"formLoadedAt\": 1700000000000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/inquiries",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "inquiries"]
+            }
+          }
+        },
+        {
+          "name": "Submit Wedding Inquiry (Public)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"WEDDING\",\n  \"fullName\": \"Dawit & Selam\",\n  \"phone\": \"+251911998877\",\n  \"email\": \"dawit.selam@example.com\",\n  \"eventDate\": \"2027-05-22\",\n  \"preferredVenue\": \"Bole Medhanialem & Skylight Hotel\",\n  \"guestCountRange\": \"300-400\",\n  \"ceremonyType\": \"Teklil (Holy Matrimony)\",\n  \"services\": [\"Full Wedding Planning\", \"Digital Invitations\"],\n  \"budgetRange\": \"500,000+ ETB\",\n  \"message\": \"Full Teklil ceremony and reception coordination.\",\n  \"locale\": \"en\",\n  \"consentPrivacy\": true,\n  \"honeypot\": \"\",\n  \"formLoadedAt\": 1700000000000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/inquiries",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "inquiries"]
+            }
+          }
+        },
+        {
+          "name": "List Inquiries (Admin)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/inquiries?status=ALL&type=ALL&page=1&pageSize=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "inquiries"],
+              "query": [
+                { "key": "status", "value": "ALL" },
+                { "key": "type", "value": "ALL" },
+                { "key": "page", "value": "1" },
+                { "key": "pageSize", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Single Inquiry Detail (Admin)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/inquiries/{{inquiryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "inquiries", "{{inquiryId}}"]
+            }
+          }
+        },
+        {
+          "name": "Update Inquiry Status (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"status\",\n  \"toStatus\": \"CONTACTED\",\n  \"note\": \"Called client and confirmed consultation time.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/inquiries/{{inquiryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "inquiries", "{{inquiryId}}"]
+            }
+          }
+        },
+        {
+          "name": "Assign Inquiry to Staff (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"assign\",\n  \"assignedToId\": \"{{userId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/inquiries/{{inquiryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "inquiries", "{{inquiryId}}"]
+            }
+          }
+        },
+        {
+          "name": "Add Internal Inquiry Note (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"note\",\n  \"note\": \"Client prefers Amharic & English invitations.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/inquiries/{{inquiryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "inquiries", "{{inquiryId}}"]
+            }
+          }
+        },
+        {
+          "name": "Send Email Reply to Inquiry (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"reply\",\n  \"subject\": \"SEPHÉLIA Consultation Confirmation\",\n  \"message\": \"Dear client, thank you for reaching out to SEPHÉLIA Orthodox Events.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/inquiries/{{inquiryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "inquiries", "{{inquiryId}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Inquiry (Admin)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/inquiries/{{inquiryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "inquiries", "{{inquiryId}}"]
+            }
+          }
+        },
+        {
+          "name": "Export Inquiries CSV",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/inquiries/export?status=ALL&type=ALL&sort=newest",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "inquiries", "export"],
+              "query": [
+                { "key": "status", "value": "ALL" },
+                { "key": "type", "value": "ALL" },
+                { "key": "sort", "value": "newest" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Digital Invitations (Public & Admin)",
+      "item": [
+        {
+          "name": "Public - Upload Order Photo",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [{ "key": "file", "type": "file", "src": "" }]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/invitations/order-upload",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "invitations", "order-upload"]
+            }
+          }
+        },
+        {
+          "name": "Public - Create Invitation Order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"templateId\": \"{{templateId}}\",\n  \"clientName\": \"Hana & Dawit\",\n  \"email\": \"hana@example.com\",\n  \"phone\": \"+251911223344\",\n  \"eventDate\": \"2027-06-15\",\n  \"preferredLocales\": [\"en\", \"am\"],\n  \"customizationNotes\": \"Royal Wine & Ivory theme with Teklil blessing verse.\",\n  \"attachedFiles\": [],\n  \"honeypot\": \"\",\n  \"formStartedAt\": 1700000000000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/invitations/orders",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "invitations", "orders"]
+            }
+          }
+        },
+        {
+          "name": "Public - Submit Guest RSVP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"guestName\": \"Abebe Bikila\",\n  \"phone\": \"+251911000111\",\n  \"email\": \"abebe@example.com\",\n  \"attending\": \"YES\",\n  \"partySize\": 2,\n  \"message\": \"God bless your union!\",\n  \"honeypot\": \"\",\n  \"formStartedAt\": 1700000000000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/invite/{{invitationSlug}}/rsvp",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "invite", "{{invitationSlug}}", "rsvp"]
+            }
+          }
+        },
+        {
+          "name": "Public - Download Calendar (.ics)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/invite/{{invitationSlug}}/ics",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "invite", "{{invitationSlug}}", "ics"]
+            }
+          }
+        },
+        {
+          "name": "Admin - List Templates",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/invitations/templates",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "invitations", "templates"]
+            }
+          }
+        },
+        {
+          "name": "Admin - Create/Update Template",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": \"{{categoryId}}\",\n  \"slug\": \"teklil-ivory-royal\",\n  \"previewImage\": \"/uploads/sample.jpg\",\n  \"supportedLocales\": [\"en\", \"am\", \"om\"],\n  \"styleTags\": [\"Teklil\", \"Royal Wine\"],\n  \"isActive\": true,\n  \"translations\": {\n    \"en\": { \"title\": \"Teklil Ivory Royal\", \"description\": \"Editorial Orthodox wedding suite.\" },\n    \"am\": { \"title\": \"ተክሊል ሮያል\", \"description\": \"የኦርቶዶክስ ሰርግ ጥሪ።\" },\n    \"om\": { \"title\": \"Teklil Rooyaalii\", \"description\": \"Affeerraa cidhaa.\" }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/invitations/templates",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "invitations", "templates"]
+            }
+          }
+        },
+        {
+          "name": "Admin - Toggle Template Active",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"toggleActive\",\n  \"isActive\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/invitations/templates/{{templateId}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "admin",
+                "invitations",
+                "templates",
+                "{{templateId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin - Delete Template",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/invitations/templates/{{templateId}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "admin",
+                "invitations",
+                "templates",
+                "{{templateId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin - List Categories",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/invitations/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "invitations", "categories"]
+            }
+          }
+        },
+        {
+          "name": "Admin - Create/Update Category",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"orthodox-wedding\",\n  \"order\": 1,\n  \"translations\": {\n    \"en\": { \"title\": \"Orthodox Wedding (Teklil)\", \"description\": \"\" },\n    \"am\": { \"title\": \"የኦርቶዶክስ ሰርግ (ተክሊል)\", \"description\": \"\" },\n    \"om\": { \"title\": \"Cidha Ortodoksii\", \"description\": \"\" }\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/invitations/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "invitations", "categories"]
+            }
+          }
+        },
+        {
+          "name": "Admin - Delete Category",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/invitations/categories/{{categoryId}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "admin",
+                "invitations",
+                "categories",
+                "{{categoryId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin - List Orders",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/invitations/orders?status=ALL",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "invitations", "orders"],
+              "query": [{ "key": "status", "value": "ALL" }]
+            }
+          }
+        },
+        {
+          "name": "Admin - Get Order Detail",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/invitations/orders/{{orderId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "invitations", "orders", "{{orderId}}"]
+            }
+          }
+        },
+        {
+          "name": "Admin - Update Order (Create Invitation / Status / Assign)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"createInvitation\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/invitations/orders/{{orderId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "invitations", "orders", "{{orderId}}"]
+            }
+          }
+        },
+        {
+          "name": "Admin - Delete Order",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/invitations/orders/{{orderId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "invitations", "orders", "{{orderId}}"]
+            }
+          }
+        },
+        {
+          "name": "Admin - List Client Invitations",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/invitations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "invitations"]
+            }
+          }
+        },
+        {
+          "name": "Admin - Get Client Invitation & RSVPs",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/invitations/{{invitationId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "invitations", "{{invitationId}}"]
+            }
+          }
+        },
+        {
+          "name": "Admin - Delete Client Invitation",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/invitations/{{invitationId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "invitations", "{{invitationId}}"]
+            }
+          }
+        },
+        {
+          "name": "Admin - Download QR Code (SVG)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/invitations/{{invitationId}}/qr?format=svg",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "invitations", "{{invitationId}}", "qr"],
+              "query": [{ "key": "format", "value": "svg" }]
+            }
+          }
+        },
+        {
+          "name": "Admin - Download QR Code (PNG)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/invitations/{{invitationId}}/qr?format=png",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "invitations", "{{invitationId}}", "qr"],
+              "query": [{ "key": "format", "value": "png" }]
+            }
+          }
+        },
+        {
+          "name": "Admin - Export RSVPs CSV",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/invitations/{{invitationId}}/rsvps/export",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "api",
+                "admin",
+                "invitations",
+                "{{invitationId}}",
+                "rsvps",
+                "export"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05. Users, Roles & Permissions (Admin)",
+      "item": [
+        {
+          "name": "List Staff Users",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users"]
+            }
+          }
+        },
+        {
+          "name": "Create Staff User (Auto-generates Password & Sends Email)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sara Tadesse\",\n  \"email\": \"sara@example.com\",\n  \"role\": \"INQUIRY_MANAGER\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users"]
+            }
+          }
+        },
+        {
+          "name": "Update Staff User",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sara Tadesse\",\n  \"email\": \"sara@example.com\",\n  \"role\": \"CONTENT_ADMIN\",\n  \"isActive\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users", "{{userId}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Staff User",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users", "{{userId}}"]
+            }
+          }
+        },
+        {
+          "name": "List Roles & Permissions",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/roles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "roles"]
+            }
+          }
+        },
+        {
+          "name": "Update Role Permissions",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleKey\": \"INQUIRY_MANAGER\",\n  \"permissionIds\": []\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/roles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "roles"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "06. CMS & Media (Services, Portfolio, Team, Pages, Blog, Testimonials)",
+      "item": [
+        {
+          "name": "Media - List Gallery Assets",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/media",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "media"]
+            }
+          }
+        },
+        {
+          "name": "Media - Get Signed Upload Params",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resourceType\": \"image\",\n  \"folder\": \"sephelia/gallery\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/media/sign",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "media", "sign"]
+            }
+          }
+        },
+        {
+          "name": "Media - Upload File",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "file", "type": "file", "src": "" },
+                {
+                  "key": "folder",
+                  "value": "sephelia/gallery",
+                  "type": "text"
+                },
+                { "key": "tags", "value": "wedding,teklil", "type": "text" },
+                { "key": "clientApproved", "value": "false", "type": "text" }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/media/upload",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "media", "upload"]
+            }
+          }
+        },
+        {
+          "name": "Media - Approve Client Permission",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"approve\",\n  \"approved\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/media/{{mediaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "media", "{{mediaId}}"]
+            }
+          }
+        },
+        {
+          "name": "Media - Delete Asset",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/media/{{mediaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "media", "{{mediaId}}"]
+            }
+          }
+        },
+        {
+          "name": "Serve Local Upload File",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/uploads/{{uploadFilename}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["uploads", "{{uploadFilename}}"]
+            }
+          }
+        },
+        {
+          "name": "Services - List",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/services",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "services"]
+            }
+          }
+        },
+        {
+          "name": "Services - Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/services/{{serviceId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "services", "{{serviceId}}"]
+            }
+          }
+        },
+        {
+          "name": "Portfolio - List",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/portfolio",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "portfolio"]
+            }
+          }
+        },
+        {
+          "name": "Portfolio - Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/portfolio/{{portfolioId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "portfolio", "{{portfolioId}}"]
+            }
+          }
+        },
+        {
+          "name": "Team - List",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/team",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "team"]
+            }
+          }
+        },
+        {
+          "name": "Team - Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/team/{{teamId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "team", "{{teamId}}"]
+            }
+          }
+        },
+        {
+          "name": "Pages - List",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/pages",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "pages"]
+            }
+          }
+        },
+        {
+          "name": "Pages - Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/pages/{{pageId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "pages", "{{pageId}}"]
+            }
+          }
+        },
+        {
+          "name": "Blog - List",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/blog",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "blog"]
+            }
+          }
+        },
+        {
+          "name": "Blog - Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/blog/{{blogId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "blog", "{{blogId}}"]
+            }
+          }
+        },
+        {
+          "name": "Testimonials - List",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/testimonials",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "testimonials"]
+            }
+          }
+        },
+        {
+          "name": "Testimonials - Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Origin", "value": "{{baseUrl}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/testimonials/{{testimonialId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "testimonials", "{{testimonialId}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "07. SEO, Sitemap & OpenGraph Images",
+      "item": [
+        {
+          "name": "Get robots.txt",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/robots.txt",
+              "host": ["{{baseUrl}}"],
+              "path": ["robots.txt"]
+            }
+          }
+        },
+        {
+          "name": "Get sitemap.xml",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/sitemap.xml",
+              "host": ["{{baseUrl}}"],
+              "path": ["sitemap.xml"]
+            }
+          }
+        },
+        {
+          "name": "Get Site OpenGraph Image",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/{{locale}}/opengraph-image",
+              "host": ["{{baseUrl}}"],
+              "path": ["{{locale}}", "opengraph-image"]
+            }
+          }
+        },
+        {
+          "name": "Get Invitation OpenGraph Image",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/{{locale}}/invite/{{invitationSlug}}/opengraph-image",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "{{locale}}",
+                "invite",
+                "{{invitationSlug}}",
+                "opengraph-image"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+import { unstable_cache } from "next/cache";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 import { db } from "@/lib/db";
 import type { AppLocale } from "@/modules/i18n/routing";
 
@@ -39,14 +41,30 @@ export interface PublicInvitationTemplate {
   description: string | null;
 }
 
+const fetchCachedInvitationCategories = unstable_cache(
+  async () =>
+    db.invitationCategory.findMany({
+      where: { deletedAt: null },
+      orderBy: { order: "asc" },
+      include: { translations: true },
+    }),
+  ["public-invitation-categories"],
+  { revalidate: 120, tags: [CACHE_TAGS.invitations] }
+);
+
 export async function getPublicInvitationCategories(
   locale: AppLocale
 ): Promise<PublicInvitationCategory[]> {
-  const categories = await db.invitationCategory.findMany({
-    where: { deletedAt: null },
-    orderBy: { order: "asc" },
-    include: { translations: true },
-  });
+  let categories;
+  try {
+    categories = await fetchCachedInvitationCategories();
+  } catch {
+    categories = await db.invitationCategory.findMany({
+      where: { deletedAt: null },
+      orderBy: { order: "asc" },
+      include: { translations: true },
+    });
+  }
 
   return categories.map((cat) => {
     const tr = pickTranslation(cat.translations, locale);
@@ -60,6 +78,37 @@ export async function getPublicInvitationCategories(
   });
 }
 
+const fetchCachedInvitationTemplates = unstable_cache(
+  async (
+    categorySlug: string | null,
+    lang: AppLocale | "all" | null,
+    style: string | null
+  ) =>
+    db.invitationTemplate.findMany({
+      where: {
+        isActive: true,
+        deletedAt: null,
+        ...(lang && lang !== "all" ? { supportedLocales: { has: lang } } : {}),
+        ...(style && style !== "all" ? { styleTags: { has: style } } : {}),
+        category: {
+          deletedAt: null,
+          ...(categorySlug && categorySlug !== "all"
+            ? { slug: categorySlug }
+            : {}),
+        },
+      },
+      orderBy: [{ order: "asc" }, { createdAt: "desc" }],
+      include: {
+        translations: true,
+        category: {
+          include: { translations: true },
+        },
+      },
+    }),
+  ["public-invitation-templates"],
+  { revalidate: 120, tags: [CACHE_TAGS.invitations] }
+);
+
 export async function getPublicInvitationTemplates(options: {
   locale: AppLocale;
   categorySlug?: string;
@@ -68,31 +117,36 @@ export async function getPublicInvitationTemplates(options: {
 }): Promise<PublicInvitationTemplate[]> {
   const { locale, categorySlug, lang, style } = options;
 
-  const templates = await db.invitationTemplate.findMany({
-    where: {
-      isActive: true,
-      deletedAt: null,
-      ...(lang && lang !== "all"
-        ? { supportedLocales: { has: lang } }
-        : {}),
-      ...(style && style !== "all"
-        ? { styleTags: { has: style } }
-        : {}),
-      category: {
+  let templates;
+  try {
+    templates = await fetchCachedInvitationTemplates(
+      categorySlug ?? null,
+      lang ?? null,
+      style ?? null
+    );
+  } catch {
+    templates = await db.invitationTemplate.findMany({
+      where: {
+        isActive: true,
         deletedAt: null,
-        ...(categorySlug && categorySlug !== "all"
-          ? { slug: categorySlug }
-          : {}),
+        ...(lang && lang !== "all" ? { supportedLocales: { has: lang } } : {}),
+        ...(style && style !== "all" ? { styleTags: { has: style } } : {}),
+        category: {
+          deletedAt: null,
+          ...(categorySlug && categorySlug !== "all"
+            ? { slug: categorySlug }
+            : {}),
+        },
       },
-    },
-    orderBy: [{ order: "asc" }, { createdAt: "desc" }],
-    include: {
-      translations: true,
-      category: {
-        include: { translations: true },
+      orderBy: [{ order: "asc" }, { createdAt: "desc" }],
+      include: {
+        translations: true,
+        category: {
+          include: { translations: true },
+        },
       },
-    },
-  });
+    });
+  }
 
   return templates.map((tpl) => {
     const tr = pickTranslation(tpl.translations, locale);

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { unstable_cache } from "next/cache";
 import { hasLocale } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import type { PortfolioCategory } from "@/generated/prisma/client";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 import { db } from "@/lib/db";
 import { routing, type AppLocale } from "@/modules/i18n/routing";
 import { Link } from "@/modules/i18n/navigation";
@@ -31,6 +33,21 @@ const CATEGORIES: PortfolioCategory[] = [
   "CHURCH_EVENT",
   "CORPORATE_INSTITUTIONAL",
 ];
+
+const getCachedUnpermittedCount = unstable_cache(
+  async () =>
+    db.portfolioProject
+      .count({
+        where: {
+          deletedAt: null,
+          status: "PUBLISHED",
+          clientPermissionGranted: false,
+        },
+      })
+      .catch(() => 0),
+  ["public-portfolio-unpermitted-count"],
+  { revalidate: 120, tags: [CACHE_TAGS.portfolio] }
+);
 
 export async function generateMetadata({
   params,
@@ -94,15 +111,7 @@ export default async function PortfolioListPage({
     }),
     getSiteImages(),
     getCmsPage("portfolio", resolvedLocale),
-    db.portfolioProject
-      .count({
-        where: {
-          deletedAt: null,
-          status: "PUBLISHED",
-          clientPermissionGranted: false,
-        },
-      })
-      .catch(() => 0),
+    getCachedUnpermittedCount(),
   ]);
 
   const allPublishedHavePermission =

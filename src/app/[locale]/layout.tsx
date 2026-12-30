@@ -106,12 +106,13 @@ export default async function LocaleLayout({
   ]);
   const dir = getLocaleDirection(locale);
 
+  const fontVars =
+    locale === "am"
+      ? `${cormorantGaramond.variable} ${inter.variable} ${notoSerifEthiopic.variable} ${notoSansEthiopic.variable}`
+      : `${cormorantGaramond.variable} ${inter.variable}`;
+
   return (
-    <html
-      lang={locale}
-      dir={dir}
-      className={`${cormorantGaramond.variable} ${inter.variable} ${notoSerifEthiopic.variable} ${notoSansEthiopic.variable} h-full antialiased`}
-    >
+    <html lang={locale} dir={dir} className={`${fontVars} h-full antialiased`}>
       <body className="bg-warm-ivory text-dark-espresso flex min-h-full flex-col">
         <NextIntlClientProvider messages={messages}>
           {children}

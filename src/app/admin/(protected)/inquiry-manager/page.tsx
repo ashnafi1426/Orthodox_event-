@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
 import { getServerAdminI18n } from "@/lib/admin-i18n-server";
+import { pickLocalizedField } from "@/lib/admin-i18n";
 import {
   RoleDashboardHeaderCard,
   RoleKpiCard,
@@ -39,7 +40,7 @@ export default async function InquiryManagerDashboardPage() {
   if (!authorized) {
     return <ForbiddenView />;
   }
-  const { t } = await getServerAdminI18n();
+  const { locale, t } = await getServerAdminI18n();
 
   const [
     newCount,
@@ -120,7 +121,10 @@ export default async function InquiryManagerDashboardPage() {
   return (
     <div className="space-y-6">
       <RoleDashboardHeaderCard
-        title={t("dash.inquiryMgrTitle", "Consultation Requests & Client Leads")}
+        title={t(
+          "dash.inquiryMgrTitle",
+          "Consultation Requests & Client Leads"
+        )}
         roleBadge={t("role.INQUIRY_MANAGER.short", "Inquiry Mgr")}
         subtitle={t(
           "dash.inquiryMgrSubtitle",
@@ -174,8 +178,8 @@ export default async function InquiryManagerDashboardPage() {
           </Link>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px] text-left text-sm">
+        <div className="w-full overflow-x-auto">
+          <table className="w-full text-left text-sm [&_th]:whitespace-nowrap">
             <thead className="border-warm-ivory-border bg-warm-ivory text-dark-espresso-muted border-b text-xs font-semibold tracking-wider uppercase">
               <tr>
                 <th className="px-6 py-3.5">Client Name</th>
@@ -292,9 +296,12 @@ export default async function InquiryManagerDashboardPage() {
             </p>
           ) : (
             recentOrders.map((order) => {
-              const tplTitle =
-                order.template.translations.find((t) => t.locale === "en")
-                  ?.title ?? order.template.slug;
+              const tplTitle = pickLocalizedField(
+                order.template.translations,
+                locale,
+                (x) => x.title,
+                order.template.slug
+              );
               return (
                 <div
                   key={order.id}

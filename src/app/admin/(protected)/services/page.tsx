@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { getServerAdminI18n } from "@/lib/admin-i18n-server";
+import { pickLocalizedField } from "@/lib/admin-i18n";
 import { hasDbPermission, requireAdminPage } from "@/modules/auth/guard";
 import { parseListQuery } from "@/modules/content/pagination";
 import { deleteServiceAction } from "@/modules/services/actions";
@@ -28,7 +29,7 @@ export default async function AdminServicesPage({
 }) {
   const { authorized, user } = await requireAdminPage("read", "services");
   if (!authorized) return <ForbiddenView />;
-  const { t } = await getServerAdminI18n();
+  const { locale, t } = await getServerAdminI18n();
 
   const sp = await searchParams;
   const query = parseListQuery(sp, ["order", "slug"], "order", "asc");
@@ -104,7 +105,7 @@ export default async function AdminServicesPage({
   const categoryCards = serviceCategories.map((c) => ({
     id: c.id,
     slug: c.slug,
-    title: c.translations.find((t) => t.locale === "en")?.title ?? c.slug,
+    title: pickLocalizedField(c.translations, locale, (x) => x.title, c.slug),
     order: c.order,
     image: c.image,
     defaultImage: getServiceCategoryImage(c.slug),
@@ -123,31 +124,72 @@ export default async function AdminServicesPage({
     altText: (m.altText as { en?: string; am?: string; om?: string }) ?? {},
   }));
 
-  const rows = items.map((s) => ({
-    id: s.id,
-    cells: {
-      title: s.translations.find((t) => t.locale === "en")?.title ?? s.slug,
-      category:
-        s.category.translations.find((t) => t.locale === "en")?.title ??
-        s.category.slug,
-      locales: {
-        badge: `${s.translations.length}/3`,
-        variant: "neutral" as const,
-      },
-      status: {
-        badge: s.status,
-        variant:
-          s.status === "PUBLISHED" ? ("wine" as const) : ("neutral" as const),
-      },
-    },
-    editHref: `/admin/services/${s.id}`,
-    // Drafts have no public page yet.
-    previewHref:
+  const rows = items.map((s) => {
+    const localizedTitle = pickLocalizedField(
+      s.translations,
+      locale,
+      (x) => x.title,
+      s.slug
+    );
+    const categoryTitle = pickLocalizedField(
+      s.category.translations,
+      locale,
+      (x) => x.title,
+      s.category.slug
+    );
+    const publicUrl =
       s.status === "PUBLISHED"
-        ? `/en/services/${s.category.slug}/${s.slug}`
-        : null,
-    canDelete,
-  }));
+        ? `/${locale}/services/${s.category.slug}/${s.slug}`
+        : null;
+
+    return {
+      id: s.id,
+      cells: {
+        title: localizedTitle,
+        category: categoryTitle,
+        locales: {
+          badge: `${s.translations.length}/3`,
+          variant: "neutral" as const,
+        },
+        status: {
+          badge: s.status,
+          variant:
+            s.status === "PUBLISHED" ? ("wine" as const) : ("neutral" as const),
+        },
+      },
+      editHref: `/admin/services/${s.id}`,
+      previewHref: publicUrl,
+      viewSummary: {
+        title: localizedTitle,
+        subtitle: `${categoryTitle} · ${s.status}`,
+        publicUrl,
+        fields: [
+          {
+            label: "English",
+            value:
+              s.translations.find((tr) => tr.locale === "en")?.title || "—",
+          },
+          {
+            label: "አማርኛ",
+            value:
+              s.translations.find((tr) => tr.locale === "am")?.title || "—",
+          },
+          {
+            label: "Afaan Oromoo",
+            value:
+              s.translations.find((tr) => tr.locale === "om")?.title || "—",
+          },
+          { label: t("common.category", "Category"), value: categoryTitle },
+          {
+            label: t("common.locales", "Locales"),
+            value: `${s.translations.length}/3`,
+          },
+          { label: t("common.status", "Status"), value: s.status },
+        ],
+      },
+      canDelete,
+    };
+  });
 
   return (
     <div className="space-y-6">
@@ -212,9 +254,9 @@ export default async function AdminServicesPage({
           q: query.q,
           statusFilter: query.status,
           statusOptions: [
-            { value: "ALL", label: "All Statuses" },
-            { value: "DRAFT", label: "Draft" },
-            { value: "PUBLISHED", label: "Published" },
+            { value: "ALL", label: t("table.allStatuses", "All Statuses") },
+            { value: "DRAFT", label: t("common.draft", "Draft") },
+            { value: "PUBLISHED", label: t("common.published", "Published") },
           ],
           columns: [
             { key: "title", label: t("services.col.service", "Service") },

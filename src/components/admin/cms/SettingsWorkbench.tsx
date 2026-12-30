@@ -97,9 +97,21 @@ export function SettingsWorkbench({
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
-    { id: "general", label: t("settings.title", "Contact & General"), icon: Building2 },
-    { id: "language", label: t("languages.title", "Language & Localization"), icon: Globe },
-    { id: "images", label: t("gallery.title", "Page & Hero Images"), icon: ImageIcon },
+    {
+      id: "general",
+      label: t("settings.title", "Contact & General"),
+      icon: Building2,
+    },
+    {
+      id: "language",
+      label: t("languages.title", "Language & Localization"),
+      icon: Globe,
+    },
+    {
+      id: "images",
+      label: t("gallery.title", "Page & Hero Images"),
+      icon: ImageIcon,
+    },
   ];
 
   const localeLabel =
@@ -192,7 +204,7 @@ export function SettingsWorkbench({
             <dl className="space-y-4 text-xs">
               <div className="flex items-start gap-3">
                 <Building2
-                  className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500"
+                  className="text-royal-wine mt-0.5 h-4 w-4 shrink-0"
                   aria-hidden="true"
                 />
                 <div className="min-w-0">
@@ -207,7 +219,7 @@ export function SettingsWorkbench({
 
               <div className="flex items-start gap-3">
                 <Globe
-                  className="mt-0.5 h-4 w-4 shrink-0 text-amber-500"
+                  className="text-antique-gold mt-0.5 h-4 w-4 shrink-0"
                   aria-hidden="true"
                 />
                 <div className="min-w-0">

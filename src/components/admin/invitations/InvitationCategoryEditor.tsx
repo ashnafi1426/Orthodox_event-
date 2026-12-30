@@ -2,16 +2,13 @@
 
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  Filter,
-  GripVertical,
-  RefreshCw,
-  Search,
-  X,
-} from "lucide-react";
+import { Filter, GripVertical, RefreshCw, Search, X } from "lucide-react";
 import { RowActionMenu } from "@/components/admin/RowActionMenu";
 import type { AppLocale } from "@/modules/i18n/routing";
-import { saveInvitationCategoryAction } from "@/modules/invitations/admin-actions";
+import {
+  deleteInvitationCategoryAction,
+  saveInvitationCategoryAction,
+} from "@/modules/invitations/admin-actions";
 import { cn } from "@/lib/cn";
 
 export interface AdminCategoryItem {
@@ -44,8 +41,10 @@ function emptyCategory(nextOrder: number): AdminCategoryItem {
 
 export function InvitationCategoryEditor({
   categories,
+  canDelete = true,
 }: {
   categories: AdminCategoryItem[];
+  canDelete?: boolean;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -61,6 +60,11 @@ export function InvitationCategoryEditor({
     "ALL" | "COMPLETE" | "MISSING"
   >("ALL");
   const [refreshing, setRefreshing] = React.useState(false);
+  const [viewCategory, setViewCategory] =
+    React.useState<AdminCategoryItem | null>(null);
+  const [confirmDeleteCategory, setConfirmDeleteCategory] =
+    React.useState<AdminCategoryItem | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
   const [editing, setEditing] = React.useState<AdminCategoryItem | null>(null);
   const [newDraft, setNewDraft] = React.useState<AdminCategoryItem>(() =>
     emptyCategory(nextOrder)
@@ -272,8 +276,8 @@ export function InvitationCategoryEditor({
         )}
 
         {/* Categories Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-left text-sm">
+        <div className="w-full overflow-x-auto">
+          <table className="w-full text-left text-sm [&_th]:whitespace-nowrap">
             <thead className="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-semibold tracking-[0.04em] text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
               <tr>
                 <th className="px-5 py-3.5">Order</th>
@@ -324,6 +328,11 @@ export function InvitationCategoryEditor({
                       label={`Actions for ${cat.translations.en.title || cat.slug}`}
                       items={[
                         {
+                          label: "View",
+                          icon: "view",
+                          onClick: () => setViewCategory(cat),
+                        },
+                        {
                           label: "Edit",
                           icon: "edit",
                           onClick: () => setEditing(cat),
@@ -339,6 +348,16 @@ export function InvitationCategoryEditor({
                           icon: "down",
                           onClick: () => handleMoveOrder(cat, 1),
                         },
+                        ...(canDelete
+                          ? [
+                              {
+                                label: "Delete",
+                                icon: "delete" as const,
+                                onClick: () => setConfirmDeleteCategory(cat),
+                                tone: "danger" as const,
+                              },
+                            ]
+                          : []),
                       ]}
                     />
                   </td>
@@ -497,6 +516,165 @@ export function InvitationCategoryEditor({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* View Category Details Modal */}
+      {viewCategory && (
+        <div
+          className="bg-espresso/60 fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="view-category-modal-title"
+          onClick={() => setViewCategory(null)}
+        >
+          <div
+            className="border-espresso/15 bg-ivory max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2
+                  id="view-category-modal-title"
+                  className="text-espresso text-lg font-bold"
+                >
+                  {viewCategory.translations.en.title || viewCategory.slug}
+                </h2>
+                <div className="mt-1 flex items-center gap-2">
+                  <span className="text-espresso/65 font-mono text-xs">
+                    /{viewCategory.slug}
+                  </span>
+                  <span className="bg-espresso/8 text-espresso/85 rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums">
+                    #{viewCategory.order}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewCategory(null)}
+                aria-label="Close"
+                className="text-espresso/60 hover:text-espresso cursor-pointer rounded-lg p-1"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-3">
+              {(
+                [
+                  { loc: "en", label: "English (EN)" },
+                  { loc: "am", label: "Amharic (አማርኛ)" },
+                  { loc: "om", label: "Afaan Oromoo (OM)" },
+                ] as const
+              ).map(({ loc, label }) => {
+                const entry = viewCategory.translations[loc];
+                return (
+                  <div
+                    key={loc}
+                    lang={loc}
+                    className="border-espresso/12 rounded-xl border bg-white p-3.5"
+                  >
+                    <p className="text-espresso/55 text-[11px] font-semibold uppercase">
+                      {label}
+                    </p>
+                    <p className="text-espresso mt-1 text-sm font-semibold">
+                      {entry.title || "—"}
+                    </p>
+                    {entry.description && (
+                      <p className="text-espresso/75 mt-1 text-xs">
+                        {entry.description}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setViewCategory(null)}
+                className="border-espresso/25 text-espresso hover:bg-espresso/5 h-9 cursor-pointer rounded-xl border px-4 text-xs font-semibold transition-colors"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = viewCategory;
+                  setViewCategory(null);
+                  setEditing(target);
+                }}
+                className="bg-wine text-ivory hover:bg-wine/90 h-9 cursor-pointer rounded-xl px-4 text-xs font-semibold transition-colors"
+              >
+                Edit Category
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Category Confirmation Modal */}
+      {confirmDeleteCategory && (
+        <div
+          className="bg-espresso/60 fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => !deleting && setConfirmDeleteCategory(null)}
+        >
+          <div
+            className="border-espresso/15 bg-ivory w-full max-w-md rounded-2xl border p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-espresso text-lg font-bold">Delete Category</h2>
+            <p className="text-espresso/75 mt-1.5 text-sm">
+              Are you sure you want to delete{" "}
+              <span className="font-semibold">
+                {confirmDeleteCategory.translations.en.title ||
+                  confirmDeleteCategory.slug}
+              </span>
+              ? Categories with active templates cannot be deleted until those
+              templates are removed.
+            </p>
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setConfirmDeleteCategory(null)}
+                className="border-espresso/25 text-espresso hover:bg-espresso/5 h-9 cursor-pointer rounded-xl border px-4 text-xs font-semibold transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={async () => {
+                  setDeleting(true);
+                  setFeedback(null);
+                  try {
+                    const res = await deleteInvitationCategoryAction(
+                      confirmDeleteCategory.id
+                    );
+                    setFeedback({ ok: res.ok, message: res.message });
+                    if (res.ok) {
+                      setConfirmDeleteCategory(null);
+                      router.refresh();
+                    }
+                  } catch {
+                    setFeedback({
+                      ok: false,
+                      message: "Could not delete category.",
+                    });
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+                className="h-9 cursor-pointer rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-rose-700 disabled:opacity-60"
+              >
+                {deleting ? "Deleting..." : "Delete"}
+              </button>
+            </div>
           </div>
         </div>
       )}

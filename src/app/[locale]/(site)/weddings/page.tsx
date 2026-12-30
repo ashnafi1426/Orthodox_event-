@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { unstable_cache } from "next/cache";
 import { hasLocale } from "next-intl";
 import { getTranslations } from "next-intl/server";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 import { db } from "@/lib/db";
 import { getLocalized } from "@/modules/i18n/localized";
 import { routing, type AppLocale } from "@/modules/i18n/routing";
@@ -25,6 +27,31 @@ import { PhotoFallback } from "@/components/ui/PhotoFallback";
 import { Section } from "@/components/ui/Section";
 import { SephImage } from "@/components/ui/SephImage";
 import { WeddingInquiryForm } from "@/components/forms/WeddingInquiryForm";
+
+const getCachedWeddingProjects = unstable_cache(
+  async () =>
+    db.portfolioProject.findMany({
+      where: {
+        deletedAt: null,
+        status: "PUBLISHED",
+        clientPermissionGranted: true,
+        category: "ORTHODOX_WEDDING",
+      },
+      orderBy: [{ isFeatured: "desc" }, { updatedAt: "desc" }],
+      take: 6,
+      include: {
+        translations: true,
+        media: {
+          where: { media: PUBLIC_COVER_MEDIA },
+          orderBy: { order: "asc" },
+          take: 1,
+          include: { media: true },
+        },
+      },
+    }),
+  ["public-weddings-projects"],
+  { revalidate: 120, tags: [CACHE_TAGS.portfolio] }
+);
 
 export async function generateMetadata({
   params,
@@ -73,25 +100,7 @@ export default async function WeddingsPage({
     getTranslations({ locale: resolvedLocale, namespace: "weddings" }),
     getCmsPage("weddings", resolvedLocale),
     getPublicSiteSettings(resolvedLocale),
-    db.portfolioProject.findMany({
-      where: {
-        deletedAt: null,
-        status: "PUBLISHED",
-        clientPermissionGranted: true,
-        category: "ORTHODOX_WEDDING",
-      },
-      orderBy: [{ isFeatured: "desc" }, { updatedAt: "desc" }],
-      take: 6,
-      include: {
-        translations: true,
-        media: {
-          where: { media: PUBLIC_COVER_MEDIA },
-          orderBy: { order: "asc" },
-          take: 1,
-          include: { media: true },
-        },
-      },
-    }),
+    getCachedWeddingProjects().catch(() => []),
     getSiteImages(),
   ]);
 

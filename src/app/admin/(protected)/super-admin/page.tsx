@@ -206,8 +206,8 @@ export default async function SuperAdminDashboardPage() {
           </Link>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px] text-left text-sm">
+        <div className="w-full overflow-x-auto">
+          <table className="w-full text-left text-sm [&_th]:whitespace-nowrap">
             <thead className="border-warm-ivory-border bg-warm-ivory text-dark-espresso-muted border-b text-xs font-semibold tracking-wider uppercase">
               <tr>
                 <th className="px-6 py-3.5">Role</th>

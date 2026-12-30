@@ -39,7 +39,7 @@ export const createAdminUserSchema = z.object({
     .email()
     .transform((v) => v.toLowerCase()),
   role: adminRoleSchema,
-  temporaryPassword: strongPasswordSchema,
+  temporaryPassword: z.union([strongPasswordSchema, z.literal("")]).optional(),
 });
 
 export const updateAdminUserRoleSchema = z.object({

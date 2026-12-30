@@ -74,6 +74,11 @@ export function UsersManager({
   const { t } = useAdminI18n();
   const { addToast } = useToast();
   const [createModalOpen, setCreateModalOpen] = React.useState(false);
+  const [oneTimeCredential, setOneTimeCredential] = React.useState<{
+    title: string;
+    subtitle: string;
+    value: string;
+  } | null>(null);
   const [createState, createAction, createPending] = React.useActionState(
     async (
       prev: Awaited<ReturnType<typeof createAdminUserAction>> | null,
@@ -82,6 +87,15 @@ export function UsersManager({
       const res = await createAdminUserAction(prev, formData);
       if (res.ok) {
         setCreateModalOpen(false);
+        if (res.generatedPassword) {
+          setOneTimeCredential({
+            title: "Generated Temporary Password",
+            subtitle:
+              res.message ||
+              "Copy and share this one-time password securely with the user (they will be required to change it on first sign-in):",
+            value: res.generatedPassword,
+          });
+        }
       }
       return res;
     },
@@ -98,6 +112,12 @@ export function UsersManager({
   );
   const [editName, setEditName] = React.useState("");
   const [editEmail, setEditEmail] = React.useState("");
+  const [editRole, setEditRole] = React.useState<AdminRole>("CONTENT_ADMIN");
+  const [editIsActive, setEditIsActive] = React.useState(true);
+  const [editMustChangePassword, setEditMustChangePassword] =
+    React.useState(false);
+  const [editRegeneratePassword, setEditRegeneratePassword] =
+    React.useState(false);
   const [openMenuId, setOpenMenuId] = React.useState<string | null>(null);
   const [filterOpen, setFilterOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
@@ -153,6 +173,15 @@ export function UsersManager({
     try {
       const res = await sendUserPasswordResetAction(userId);
       addToast({ title: res.message, tone: res.ok ? "success" : "error" });
+      if (res.ok && res.resetUrl) {
+        setOneTimeCredential({
+          title: "One-Time Password Reset Link",
+          subtitle:
+            res.message ||
+            "Copy and share this single-use reset link (valid for 1 hour):",
+          value: res.resetUrl,
+        });
+      }
     } finally {
       setBusyId(null);
     }
@@ -190,9 +219,24 @@ export function UsersManager({
         userId: editingUser.id,
         name: editName,
         email: editEmail,
+        role: editRole,
+        isActive: editIsActive,
+        mustChangePassword: editMustChangePassword,
+        regeneratePassword: editRegeneratePassword,
       });
       addToast({ title: res.message, tone: res.ok ? "success" : "error" });
-      if (res.ok) setEditingUser(null);
+      if (res.ok) {
+        setEditingUser(null);
+        if (res.generatedPassword) {
+          setOneTimeCredential({
+            title: "Generated Temporary Password",
+            subtitle:
+              res.message ||
+              "Copy and share this one-time password securely with the user:",
+            value: res.generatedPassword,
+          });
+        }
+      }
     } finally {
       setBusyId(null);
     }
@@ -262,7 +306,10 @@ export function UsersManager({
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t("users.searchPlaceholder", "Search staff by name or email...")}
+            placeholder={t(
+              "users.searchPlaceholder",
+              "Search staff by name or email..."
+            )}
             aria-label={t("users.searchPlaceholder", "Search users")}
             className="focus:border-wine/50 h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-3 pl-9 text-sm text-slate-700 placeholder:text-slate-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
           />
@@ -374,16 +421,24 @@ export function UsersManager({
 
       {/* Staff Table */}
       <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-sm">
+        <div className="w-full overflow-x-auto">
+          <table className="w-full text-left text-sm [&_th]:whitespace-nowrap">
             <thead className="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-semibold tracking-[0.04em] text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
               <tr>
-                <th className="px-5 py-3.5">{t("users.col.fullName", "Full Name")}</th>
-                <th className="px-4 py-3.5">{t("users.col.email", "Email Address")}</th>
+                <th className="px-5 py-3.5">
+                  {t("users.col.fullName", "Full Name")}
+                </th>
+                <th className="px-4 py-3.5">
+                  {t("users.col.email", "Email Address")}
+                </th>
                 <th className="px-4 py-3.5">{t("users.col.role", "Role")}</th>
-                <th className="px-4 py-3.5">{t("users.col.lastLogin", "Last Login")}</th>
+                <th className="px-4 py-3.5">
+                  {t("users.col.lastLogin", "Last Login")}
+                </th>
                 <th className="px-4 py-3.5">{t("common.status", "Status")}</th>
-                <th className="px-5 py-3.5 text-right">{t("common.actions", "Actions")}</th>
+                <th className="px-5 py-3.5 text-right">
+                  {t("common.actions", "Actions")}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-700/70">
@@ -495,6 +550,10 @@ export function UsersManager({
                               setEditingUser(u);
                               setEditName(u.name);
                               setEditEmail(u.email);
+                              setEditRole(u.role);
+                              setEditIsActive(u.isActive);
+                              setEditMustChangePassword(u.mustChangePassword);
+                              setEditRegeneratePassword(false);
                             }}
                             className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700"
                           >
@@ -518,40 +577,49 @@ export function UsersManager({
                             <span>Revoke Sessions</span>
                           </button>
                           {!isSelf && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setOpenMenuId(null);
-                                  setConfirmToggle(u);
-                                }}
-                                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700"
-                              >
-                                {u.isActive ? (
-                                  <>
-                                    <UserX className="h-3.5 w-3.5 text-amber-500" />
-                                    <span>Disable Account</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <UserCheck className="h-3.5 w-3.5 text-emerald-500" />
-                                    <span>Enable Account</span>
-                                  </>
-                                )}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setOpenMenuId(null);
-                                  setConfirmDelete(u);
-                                }}
-                                className="text-royal-wine flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                                <span>Delete User</span>
-                              </button>
-                            </>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                setConfirmToggle(u);
+                              }}
+                              className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700"
+                            >
+                              {u.isActive ? (
+                                <>
+                                  <UserX className="h-3.5 w-3.5 text-amber-500" />
+                                  <span>Disable Account</span>
+                                </>
+                              ) : (
+                                <>
+                                  <UserCheck className="h-3.5 w-3.5 text-emerald-500" />
+                                  <span>Enable Account</span>
+                                </>
+                              )}
+                            </button>
                           )}
+                          <button
+                            type="button"
+                            disabled={isSelf}
+                            title={
+                              isSelf
+                                ? "You cannot delete your own account"
+                                : undefined
+                            }
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setConfirmDelete(u);
+                            }}
+                            className={cn(
+                              "text-royal-wine flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium dark:text-rose-400",
+                              isSelf
+                                ? "cursor-not-allowed opacity-45"
+                                : "cursor-pointer hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                            )}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Delete User</span>
+                          </button>
                         </div>
                       )}
                     </td>
@@ -638,21 +706,11 @@ export function UsersManager({
                 )}
               </FormField>
 
-              <FormField
-                id="new-password"
-                label="Temporary Password"
-                hint="Min 12 chars, upper/lower/number."
-                required
-              >
-                {(props) => (
-                  <Input
-                    {...props}
-                    name="password"
-                    type="password"
-                    autoComplete="new-password"
-                  />
-                )}
-              </FormField>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300">
+                A strong temporary password will be automatically generated and
+                sent to the user&apos;s email address. They will be required to
+                change it on their first sign-in.
+              </div>
 
               <div className="flex justify-end gap-2 pt-2">
                 <Button
@@ -683,33 +741,142 @@ export function UsersManager({
           <form
             onSubmit={handleEditSave}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800"
+            className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800"
           >
-            <h2
-              id="edit-user-title"
-              className="text-lg font-bold text-slate-900 dark:text-white"
-            >
-              Edit Administrator
-            </h2>
-            <FormField id="edit-user-name" label="Full Name" required>
-              {(props) => (
-                <Input
-                  {...props}
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="edit-user-title"
+                  className="text-lg font-bold text-slate-900 dark:text-white"
+                >
+                  Edit Administrator
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Update profile details, role, account status, and security
+                  options.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingUser(null)}
+                aria-label="Close modal"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FormField id="edit-user-name" label="Full Name" required>
+                {(props) => (
+                  <Input
+                    {...props}
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                  />
+                )}
+              </FormField>
+              <FormField id="edit-user-email" label="Email Address" required>
+                {(props) => (
+                  <Input
+                    {...props}
+                    type="email"
+                    value={editEmail}
+                    onChange={(e) => setEditEmail(e.target.value)}
+                  />
+                )}
+              </FormField>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FormField
+                id="edit-user-role"
+                label="Role"
+                hint={
+                  editingUser.id === currentUserId
+                    ? "You cannot change your own role."
+                    : undefined
+                }
+              >
+                {(props) => (
+                  <Select
+                    {...props}
+                    value={editRole}
+                    disabled={editingUser.id === currentUserId}
+                    onChange={(e) => setEditRole(e.target.value as AdminRole)}
+                  >
+                    {ROLES.map((r) => (
+                      <option key={r} value={r}>
+                        {ROLE_LABELS[r]}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </FormField>
+
+              <FormField
+                id="edit-user-status"
+                label="Account Status"
+                hint={
+                  editingUser.id === currentUserId
+                    ? "You cannot disable your own account."
+                    : undefined
+                }
+              >
+                {(props) => (
+                  <Select
+                    {...props}
+                    value={editIsActive ? "ACTIVE" : "INACTIVE"}
+                    disabled={editingUser.id === currentUserId}
+                    onChange={(e) =>
+                      setEditIsActive(e.target.value === "ACTIVE")
+                    }
+                  >
+                    <option value="ACTIVE">Active</option>
+                    <option value="INACTIVE">Suspended / Disabled</option>
+                  </Select>
+                )}
+              </FormField>
+            </div>
+
+            <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-900/50">
+              <label className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={editMustChangePassword || editRegeneratePassword}
+                  disabled={editRegeneratePassword}
+                  onChange={(e) => setEditMustChangePassword(e.target.checked)}
+                  className="accent-wine mt-0.5 h-4 w-4 rounded"
                 />
-              )}
-            </FormField>
-            <FormField id="edit-user-email" label="Email Address" required>
-              {(props) => (
-                <Input
-                  {...props}
-                  type="email"
-                  value={editEmail}
-                  onChange={(e) => setEditEmail(e.target.value)}
+                <span>
+                  <span className="block font-semibold">
+                    Require password change on next sign-in
+                  </span>
+                  <span className="text-slate-500 dark:text-slate-400">
+                    Forces the user to set a new password after logging in.
+                  </span>
+                </span>
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={editRegeneratePassword}
+                  onChange={(e) => setEditRegeneratePassword(e.target.checked)}
+                  className="accent-wine mt-0.5 h-4 w-4 rounded"
                 />
-              )}
-            </FormField>
+                <span>
+                  <span className="block font-semibold">
+                    Generate new temporary password &amp; send by email
+                  </span>
+                  <span className="text-slate-500 dark:text-slate-400">
+                    Creates a fresh temporary password and emails it to the
+                    address above.
+                  </span>
+                </span>
+              </label>
+            </div>
+
             <div className="flex justify-end gap-2 pt-2">
               <Button
                 type="button"
@@ -719,7 +886,7 @@ export function UsersManager({
                 Cancel
               </Button>
               <Button type="submit" disabled={busyId === editingUser.id}>
-                Save Changes
+                {busyId === editingUser.id ? "Saving..." : "Save Changes"}
               </Button>
             </div>
           </form>
@@ -753,6 +920,63 @@ export function UsersManager({
         onConfirm={handleDeleteConfirm}
         onClose={() => setConfirmDelete(null)}
       />
+
+      {oneTimeCredential && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="credential-modal-title"
+          onClick={() => setOneTimeCredential(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-700 dark:bg-slate-800"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="credential-modal-title"
+                  className="text-lg font-bold text-slate-900 dark:text-white"
+                >
+                  {oneTimeCredential.title}
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {oneTimeCredential.subtitle}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOneTimeCredential(null)}
+                aria-label="Close modal"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono text-xs break-all text-slate-800 select-all dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+              {oneTimeCredential.value}
+            </div>
+
+            <div className="mt-4 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  navigator.clipboard?.writeText(oneTimeCredential.value);
+                  addToast({ title: "Copied to clipboard.", tone: "success" });
+                }}
+              >
+                Copy
+              </Button>
+              <Button type="button" onClick={() => setOneTimeCredential(null)}>
+                Done
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

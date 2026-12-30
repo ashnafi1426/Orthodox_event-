@@ -17,23 +17,59 @@ export default async function AdminPortfolioEditPage({
 
   const { id } = await params;
 
-  const [recent, linked, save, publish, approveClient, upload, approveMedia] =
-    await Promise.all([
-      db.mediaAsset.findMany({
-        where: { deletedAt: null },
-        orderBy: { createdAt: "desc" },
-        take: 200,
-      }),
-      // This project's own files must show even when they are older than that.
-      db.mediaAsset.findMany({
-        where: { deletedAt: null, projectMedia: { some: { projectId: id } } },
-      }),
-      hasDbPermission(user, "portfolio", id === "new" ? "create" : "update"),
-      hasDbPermission(user, "portfolio", "publish"),
-      hasDbPermission(user, "portfolio", "approve_client"),
-      hasDbPermission(user, "gallery", "create"),
-      hasDbPermission(user, "gallery", "approve_client"),
-    ]);
+  const [
+    recent,
+    linked,
+    existingProject,
+    save,
+    publish,
+    approveClient,
+    upload,
+    approveMedia,
+  ] = await Promise.all([
+    db.mediaAsset.findMany({
+      where: { deletedAt: null },
+      orderBy: { createdAt: "desc" },
+      take: 60,
+      select: {
+        id: true,
+        url: true,
+        type: true,
+        clientApproved: true,
+        caption: true,
+        altText: true,
+      },
+    }),
+    // This project's own files must show even when they are older than that.
+    db.mediaAsset.findMany({
+      where: { deletedAt: null, projectMedia: { some: { projectId: id } } },
+      select: {
+        id: true,
+        url: true,
+        type: true,
+        clientApproved: true,
+        caption: true,
+        altText: true,
+      },
+    }),
+    id !== "new"
+      ? db.portfolioProject.findUnique({
+          where: { id },
+          include: {
+            translations: true,
+            media: {
+              where: { media: { deletedAt: null } },
+              orderBy: { order: "asc" },
+            },
+          },
+        })
+      : Promise.resolve(null),
+    hasDbPermission(user, "portfolio", id === "new" ? "create" : "update"),
+    hasDbPermission(user, "portfolio", "publish"),
+    hasDbPermission(user, "portfolio", "approve_client"),
+    hasDbPermission(user, "gallery", "create"),
+    hasDbPermission(user, "gallery", "approve_client"),
+  ]);
   const mediaAssets = [
     ...new Map([...linked, ...recent].map((m) => [m.id, m])).values(),
   ];
@@ -80,16 +116,7 @@ export default async function AdminPortfolioEditPage({
   };
 
   if (id !== "new") {
-    const project = await db.portfolioProject.findUnique({
-      where: { id },
-      include: {
-        translations: true,
-        media: {
-          where: { media: { deletedAt: null } },
-          orderBy: { order: "asc" },
-        },
-      },
-    });
+    const project = existingProject;
     if (!project || project.deletedAt) notFound();
 
     const getTr = (loc: "en" | "am" | "om") => {

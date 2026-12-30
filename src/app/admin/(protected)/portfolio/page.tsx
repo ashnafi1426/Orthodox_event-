@@ -1,6 +1,7 @@
 import { CheckCircle2, FolderKanban, ShieldCheck } from "lucide-react";
 import { db } from "@/lib/db";
 import { getServerAdminI18n } from "@/lib/admin-i18n-server";
+import { pickLocalizedField } from "@/lib/admin-i18n";
 import { hasDbPermission, requireAdminPage } from "@/modules/auth/guard";
 import { parseListQuery } from "@/modules/content/pagination";
 import { deletePortfolioProjectAction } from "@/modules/portfolio/actions";
@@ -19,6 +20,8 @@ import {
 } from "@/components/admin/DashboardRolePrimitives";
 import { AdminDataTable } from "@/components/admin/cms/AdminDataTable";
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminPortfolioPage({
   searchParams,
 }: {
@@ -26,7 +29,7 @@ export default async function AdminPortfolioPage({
 }) {
   const { authorized, user } = await requireAdminPage("read", "portfolio");
   if (!authorized) return <ForbiddenView />;
-  const { t } = await getServerAdminI18n();
+  const { locale, t } = await getServerAdminI18n();
 
   const params = await searchParams;
   const query = parseListQuery(params, []);
@@ -82,41 +85,78 @@ export default async function AdminPortfolioPage({
       db.portfolioProject.count({ where: { deletedAt: null } }),
     ]);
 
-  const rows = items.map((p) => ({
-    id: p.id,
-    cells: {
-      title: p.translations.find((t) => t.locale === "en")?.title ?? p.slug,
-      category: PORTFOLIO_CATEGORY_LABELS[p.category],
-      date: p.eventDate
-        ? p.eventDate.toLocaleDateString("en-GB", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-            timeZone: "UTC",
-          })
-        : "—",
-      location: p.location || "—",
-      media: String(p._count.media),
-      permission: {
-        badge: p.clientPermissionGranted ? "Granted" : "Missing",
-        variant: p.clientPermissionGranted
-          ? ("gold" as const)
-          : ("neutral" as const),
-      },
-      status: {
-        badge: p.status,
-        variant:
-          p.status === "PUBLISHED" ? ("wine" as const) : ("neutral" as const),
-      },
-    },
-    editHref: `/admin/portfolio/${p.id}`,
-    // Drafts have no public page yet.
-    previewHref:
+  const rows = items.map((p) => {
+    const localizedTitle = pickLocalizedField(
+      p.translations,
+      locale,
+      (x) => x.title,
+      p.slug
+    );
+    const publicUrl =
       p.status === "PUBLISHED" && p.clientPermissionGranted
-        ? `/en/portfolio/${p.slug}`
-        : null,
-    canDelete,
-  }));
+        ? `/${locale}/portfolio/${p.slug}`
+        : null;
+
+    return {
+      id: p.id,
+      cells: {
+        title: localizedTitle,
+        category: PORTFOLIO_CATEGORY_LABELS[p.category],
+        date: p.eventDate
+          ? p.eventDate.toLocaleDateString("en-GB", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+              timeZone: "UTC",
+            })
+          : "—",
+        location: p.location || "—",
+        media: String(p._count.media),
+        permission: {
+          badge: p.clientPermissionGranted ? "Granted" : "Missing",
+          variant: p.clientPermissionGranted
+            ? ("gold" as const)
+            : ("neutral" as const),
+        },
+        status: {
+          badge: p.status,
+          variant:
+            p.status === "PUBLISHED" ? ("wine" as const) : ("neutral" as const),
+        },
+      },
+      editHref: `/admin/portfolio/${p.id}`,
+      previewHref: publicUrl,
+      viewSummary: {
+        title: localizedTitle,
+        subtitle: `${PORTFOLIO_CATEGORY_LABELS[p.category]} · ${p.status}`,
+        publicUrl,
+        fields: [
+          {
+            label: "English",
+            value:
+              p.translations.find((tr) => tr.locale === "en")?.title || "—",
+          },
+          {
+            label: "አማርኛ",
+            value:
+              p.translations.find((tr) => tr.locale === "am")?.title || "—",
+          },
+          {
+            label: "Afaan Oromoo",
+            value:
+              p.translations.find((tr) => tr.locale === "om")?.title || "—",
+          },
+          { label: "Location", value: p.location || "—" },
+          {
+            label: "Client Permission",
+            value: p.clientPermissionGranted ? "Granted" : "Missing",
+          },
+          { label: t("common.status", "Status"), value: p.status },
+        ],
+      },
+      canDelete,
+    };
+  });
 
   return (
     <div className="space-y-6">
@@ -167,9 +207,9 @@ export default async function AdminPortfolioPage({
         q={query.q}
         statusFilter={query.status}
         statusOptions={[
-          { value: "ALL", label: "All Statuses" },
-          { value: "DRAFT", label: "Draft" },
-          { value: "PUBLISHED", label: "Published" },
+          { value: "ALL", label: t("table.allStatuses", "All Statuses") },
+          { value: "DRAFT", label: t("common.draft", "Draft") },
+          { value: "PUBLISHED", label: t("common.published", "Published") },
         ]}
         filters={[
           {

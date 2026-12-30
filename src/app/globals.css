@@ -294,8 +294,7 @@ h6 {
     sans-serif;
 }
 
-/* Admin on phones and small tablets: finger-size buttons, and the Actions
-   column of wide tables stays visible while the table scrolls sideways. */
+/* Admin on phones and small tablets: finger-size buttons. */
 @media (width < 48rem) {
   [data-admin-shell="true"] main {
     & :is(button, select, a[class*="inline-flex"]):not([role="switch"]) {
@@ -311,32 +310,6 @@ h6 {
       align-items: center;
       min-height: 2.75rem;
     }
-
-    & table:has(thead th.text-right:last-child) {
-      & :is(th, td):last-child {
-        position: sticky;
-        right: 0;
-        z-index: 1;
-        padding-inline: 0.75rem;
-        background-color: var(--color-warm-ivory-soft);
-        box-shadow: -8px 0 12px -8px rgb(51 34 31 / 0.25);
-      }
-
-      & td:last-child:has([aria-expanded="true"]) {
-        z-index: 5;
-      }
-
-      & thead.bg-espresso th:last-child {
-        background-color: var(--color-dark-espresso);
-      }
-    }
-  }
-
-  .admin-dark
-    main
-    table:has(thead th.text-right:last-child)
-    :is(th, td):last-child {
-    background-color: #1e293b;
   }
 }
 

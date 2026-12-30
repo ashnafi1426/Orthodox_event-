@@ -315,3 +315,29 @@ export async function anonymizeExpiredInquiriesAction() {
     message: `${expired.length} old inquiries anonymized.`,
   };
 }
+
+export async function deleteInquiryAction(inquiryId: string) {
+  const actor = await requireAdminAction("delete", "inquiries");
+
+  const existing = await db.inquiry.findUnique({ where: { id: inquiryId } });
+  if (!existing || existing.deletedAt) {
+    return { ok: false, message: "Inquiry not found." };
+  }
+
+  await db.inquiry.update({
+    where: { id: inquiryId },
+    data: { deletedAt: new Date() },
+  });
+
+  await writeAuditLog({
+    actorId: actor.id,
+    action: "INQUIRY_DELETED",
+    entity: "Inquiry",
+    entityId: inquiryId,
+    before: { fullName: existing.fullName, status: existing.status },
+  });
+
+  revalidatePath("/admin/inquiries");
+  revalidatePath("/admin");
+  return { ok: true, message: "Inquiry deleted." };
+}

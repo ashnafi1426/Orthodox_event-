@@ -206,24 +206,25 @@ export function PortfolioEditorForm({
           )}
         </FormField>
 
-        <FormField id="proj-status" label="Status">
+        <FormField
+          id="proj-status"
+          label="Status"
+          hint={publishBlocked ?? undefined}
+        >
           {(props) => (
             <Select
               {...props}
               value={values.status}
               onChange={(e) =>
-                form.setValue("status", e.target.value as "DRAFT" | "PUBLISHED")
+                form.setValue(
+                  "status",
+                  e.target.value as "DRAFT" | "PUBLISHED",
+                  { shouldDirty: true, shouldValidate: true }
+                )
               }
             >
               <option value="DRAFT">Draft</option>
-              <option
-                value="PUBLISHED"
-                disabled={
-                  Boolean(publishBlocked) && values.status !== "PUBLISHED"
-                }
-              >
-                Published
-              </option>
+              <option value="PUBLISHED">Published</option>
             </Select>
           )}
         </FormField>

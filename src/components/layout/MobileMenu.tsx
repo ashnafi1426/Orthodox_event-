@@ -110,6 +110,7 @@ export function MobileMenu({
       <Link
         key={item.key}
         href={item.href}
+        prefetch={true}
         onClick={onClose}
         aria-current={isActive ? "page" : undefined}
         className={cn(

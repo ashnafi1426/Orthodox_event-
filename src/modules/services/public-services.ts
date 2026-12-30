@@ -1,3 +1,5 @@
+import { unstable_cache } from "next/cache";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 import { db } from "@/lib/db";
 import { getLocalized } from "@/modules/i18n/localized";
 import type { AppLocale } from "@/modules/i18n/routing";
@@ -36,19 +38,42 @@ export async function getServiceCategorySlug(
   return service?.category.slug ?? null;
 }
 
-export async function getServicesOverview(locale: AppLocale) {
-  const categories = await db.serviceCategory.findMany({
-    where: { deletedAt: null },
-    orderBy: { order: "asc" },
-    include: {
-      translations: true,
-      services: {
-        where: { deletedAt: null, status: "PUBLISHED" },
-        orderBy: { order: "asc" },
-        include: { translations: true },
+const fetchCachedServiceCategories = unstable_cache(
+  async () =>
+    db.serviceCategory.findMany({
+      where: { deletedAt: null },
+      orderBy: { order: "asc" },
+      include: {
+        translations: true,
+        services: {
+          where: { deletedAt: null, status: "PUBLISHED" },
+          orderBy: { order: "asc" },
+          include: { translations: true },
+        },
       },
-    },
-  });
+    }),
+  ["public-services-overview"],
+  { revalidate: 300, tags: [CACHE_TAGS.services] }
+);
+
+export async function getServicesOverview(locale: AppLocale) {
+  let categories;
+  try {
+    categories = await fetchCachedServiceCategories();
+  } catch {
+    categories = await db.serviceCategory.findMany({
+      where: { deletedAt: null },
+      orderBy: { order: "asc" },
+      include: {
+        translations: true,
+        services: {
+          where: { deletedAt: null, status: "PUBLISHED" },
+          orderBy: { order: "asc" },
+          include: { translations: true },
+        },
+      },
+    });
+  }
 
   return categories.map((cat) => {
     const catTr = getLocalized(toLocaleMap(cat.translations), locale).value;
@@ -147,28 +172,60 @@ export async function getPublishedServiceParams() {
   }));
 }
 
+const fetchCachedCelebrationCategories = unstable_cache(
+  async () =>
+    db.serviceCategory.findMany({
+      where: {
+        deletedAt: null,
+        slug: {
+          in: [
+            "religious-celebrations",
+            "family-private-events",
+            "orthodox-institutional-events",
+          ],
+        },
+      },
+      orderBy: { order: "asc" },
+      include: {
+        translations: true,
+        services: {
+          where: { deletedAt: null, status: "PUBLISHED" },
+          orderBy: { order: "asc" },
+          include: { translations: true },
+        },
+      },
+    }),
+  ["public-celebrations-services"],
+  { revalidate: 300, tags: [CACHE_TAGS.services] }
+);
+
 export async function getOrthodoxCelebrationsServices(locale: AppLocale) {
-  const categories = await db.serviceCategory.findMany({
-    where: {
-      deletedAt: null,
-      slug: {
-        in: [
-          "religious-celebrations",
-          "family-private-events",
-          "orthodox-institutional-events",
-        ],
+  let categories;
+  try {
+    categories = await fetchCachedCelebrationCategories();
+  } catch {
+    categories = await db.serviceCategory.findMany({
+      where: {
+        deletedAt: null,
+        slug: {
+          in: [
+            "religious-celebrations",
+            "family-private-events",
+            "orthodox-institutional-events",
+          ],
+        },
       },
-    },
-    orderBy: { order: "asc" },
-    include: {
-      translations: true,
-      services: {
-        where: { deletedAt: null, status: "PUBLISHED" },
-        orderBy: { order: "asc" },
-        include: { translations: true },
+      orderBy: { order: "asc" },
+      include: {
+        translations: true,
+        services: {
+          where: { deletedAt: null, status: "PUBLISHED" },
+          orderBy: { order: "asc" },
+          include: { translations: true },
+        },
       },
-    },
-  });
+    });
+  }
 
   return categories.map((cat) => {
     const catTr = getLocalized(toLocaleMap(cat.translations), locale).value;

@@ -1,3 +1,5 @@
+import { unstable_cache } from "next/cache";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 import { db } from "@/lib/db";
 import { getLocalized } from "@/modules/i18n/localized";
 import type { AppLocale } from "@/modules/i18n/routing";
@@ -17,7 +19,7 @@ function toLocaleMap<T extends { locale: AppLocale }>(
   return map;
 }
 
-export async function getHomepageData(locale: AppLocale) {
+async function computeHomepageData(locale: AppLocale) {
   const [
     homePage,
     serviceCategories,
@@ -180,4 +182,28 @@ export async function getHomepageData(locale: AppLocale) {
       settingsMap.get("site_images") as Record<string, unknown> | undefined
     ),
   };
+}
+
+const getCachedHomepageData = unstable_cache(
+  computeHomepageData,
+  ["public-homepage-data"],
+  {
+    revalidate: 120,
+    tags: [
+      CACHE_TAGS.pages,
+      CACHE_TAGS.services,
+      CACHE_TAGS.portfolio,
+      CACHE_TAGS.invitations,
+      CACHE_TAGS.testimonials,
+      CACHE_TAGS.settings,
+    ],
+  }
+);
+
+export async function getHomepageData(locale: AppLocale) {
+  try {
+    return await getCachedHomepageData(locale);
+  } catch {
+    return computeHomepageData(locale);
+  }
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { getServerAdminI18n } from "@/lib/admin-i18n-server";
+import { pickLocalizedField } from "@/lib/admin-i18n";
 import { requireAdminPage } from "@/modules/auth/guard";
 import { parseListQuery } from "@/modules/content/pagination";
 import { deletePageAction } from "@/modules/content/actions";
@@ -19,7 +20,7 @@ export default async function AdminPagesListPage({
 }) {
   const { authorized } = await requireAdminPage("read", "pages");
   if (!authorized) return <ForbiddenView />;
-  const { t } = await getServerAdminI18n();
+  const { locale, t } = await getServerAdminI18n();
 
   const query = parseListQuery(await searchParams, [
     "slug",
@@ -61,12 +62,27 @@ export default async function AdminPagesListPage({
   ]);
 
   const rows = items.map((p) => {
+    const localizedTitle = pickLocalizedField(
+      p.translations,
+      locale,
+      (x) => x.title,
+      p.key
+    );
     const enTitle =
-      p.translations.find((t) => t.locale === "en")?.title ?? p.key;
+      p.translations.find((tr) => tr.locale === "en")?.title ?? "";
+    const amTitle =
+      p.translations.find((tr) => tr.locale === "am")?.title ?? "";
+    const omTitle =
+      p.translations.find((tr) => tr.locale === "om")?.title ?? "";
+    const publicUrl =
+      p.status === "PUBLISHED" || isBuiltInPageKey(p.key)
+        ? `/${locale}${publicPathForPage(p)}`
+        : null;
+
     return {
       id: p.id,
       cells: {
-        title: enTitle,
+        title: localizedTitle,
         slug: `/${p.slug}`,
         locales: {
           badge: `${p.translations.length}/3`,
@@ -79,10 +95,23 @@ export default async function AdminPagesListPage({
         },
       },
       editHref: `/admin/pages/${p.id}`,
-      previewHref:
-        p.status === "PUBLISHED" || isBuiltInPageKey(p.key)
-          ? `/en${publicPathForPage(p)}`
-          : null,
+      previewHref: publicUrl,
+      viewSummary: {
+        title: localizedTitle,
+        subtitle: `/${p.slug} · ${p.status}`,
+        publicUrl,
+        fields: [
+          { label: "English", value: enTitle || "—" },
+          { label: "አማርኛ", value: amTitle || "—" },
+          { label: "Afaan Oromoo", value: omTitle || "—" },
+          {
+            label: t("common.locales", "Locales"),
+            value: `${p.translations.length}/3`,
+          },
+          { label: t("common.status", "Status"), value: p.status },
+          { label: "Page Key", value: p.key },
+        ],
+      },
       canDelete: !isBuiltInPageKey(p.key),
     };
   });
@@ -121,9 +150,9 @@ export default async function AdminPagesListPage({
         q={query.q}
         statusFilter={query.status}
         statusOptions={[
-          { value: "ALL", label: "All Statuses" },
-          { value: "DRAFT", label: "Draft" },
-          { value: "PUBLISHED", label: "Published" },
+          { value: "ALL", label: t("table.allStatuses", "All Statuses") },
+          { value: "DRAFT", label: t("common.draft", "Draft") },
+          { value: "PUBLISHED", label: t("common.published", "Published") },
         ]}
         columns={[
           { key: "title", label: t("common.title", "Title") },

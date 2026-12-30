@@ -466,11 +466,11 @@ export function AdminShell({
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col border-r border-slate-200/80 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
+    <div className="border-warm-ivory-border bg-warm-ivory-card text-dark-espresso flex h-full flex-col border-r dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
       {/* Brand Header */}
       <div
         className={cn(
-          "flex h-16 items-center border-b border-slate-200/80 dark:border-slate-800",
+          "border-warm-ivory-border flex h-16 items-center border-b dark:border-slate-800",
           collapsed ? "justify-center px-2" : "justify-between px-4"
         )}
       >
@@ -483,7 +483,7 @@ export function AdminShell({
               <Crown className="h-4 w-4" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <span className="block truncate text-sm font-bold tracking-[0.08em] text-slate-900 uppercase dark:text-white">
+              <span className="text-dark-espresso block truncate text-sm font-bold tracking-[0.08em] uppercase dark:text-white">
                 SEPHÉLIA
               </span>
               <span className="text-wine block text-[10px] font-semibold tracking-wider uppercase dark:text-rose-300">
@@ -641,7 +641,7 @@ export function AdminShell({
     <div
       data-admin-shell="true"
       className={cn(
-        "flex min-h-screen bg-slate-50/70 text-slate-900",
+        "bg-warm-ivory text-dark-espresso flex min-h-screen",
         darkMode && "admin-dark bg-slate-950 text-slate-100"
       )}
     >
@@ -681,22 +681,22 @@ export function AdminShell({
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Header Bar (64px) */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur sm:px-6 dark:border-slate-800 dark:bg-slate-900/95">
+        <header className="border-warm-ivory-border bg-warm-ivory-card/95 sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b px-4 backdrop-blur sm:px-6 dark:border-slate-800 dark:bg-slate-900/95">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open sidebar"
-              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 lg:hidden dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="border-warm-ivory-border text-dark-espresso hover:bg-warm-ivory-soft inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border lg:hidden dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
 
-            <h2 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-lg dark:text-white">
+            <h2 className="text-dark-espresso truncate text-base font-bold tracking-tight sm:text-lg dark:text-white">
               {pageTitle}
             </h2>
 
-            <span className="border-royal-wine/20 bg-royal-wine/5 text-royal-wine hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold sm:inline-flex dark:border-rose-400/20 dark:bg-rose-950/40 dark:text-rose-300">
+            <span className="border-royal-wine/20 bg-royal-wine-tint text-royal-wine hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold sm:inline-flex dark:border-rose-400/20 dark:bg-rose-950/40 dark:text-rose-300">
               <span className="bg-royal-wine h-1.5 w-1.5 rounded-full dark:bg-rose-400" />
               <span>SEPHÉLIA CMS</span>
             </span>
@@ -709,7 +709,7 @@ export function AdminShell({
               className="relative hidden md:block"
             >
               <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                className="text-dark-espresso-muted pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"
                 aria-hidden="true"
               />
               <input
@@ -717,8 +717,11 @@ export function AdminShell({
                 value={headerQuery}
                 onChange={(e) => setHeaderQuery(e.target.value)}
                 placeholder={t("shell.searchPlaceholder", "Search...")}
-                aria-label={t("shell.searchPlaceholder", "Jump to admin module")}
-                className="focus:border-royal-wine/40 h-9 w-44 rounded-full border border-slate-200 bg-slate-50/70 pr-3 pl-8 text-xs text-slate-700 placeholder:text-slate-400 focus:bg-white focus:outline-none lg:w-56 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:bg-slate-800"
+                aria-label={t(
+                  "shell.searchPlaceholder",
+                  "Jump to admin module"
+                )}
+                className="border-warm-ivory-border bg-warm-ivory-soft text-dark-espresso placeholder:text-dark-espresso-muted/70 focus:border-royal-wine/40 h-9 w-44 rounded-full border pr-3 pl-8 text-xs focus:bg-white focus:outline-none lg:w-56 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:bg-slate-800"
               />
             </form>
 
@@ -729,7 +732,7 @@ export function AdminShell({
                 onClick={() => setLangMenuOpen((v) => !v)}
                 aria-expanded={langMenuOpen}
                 aria-haspopup="menu"
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                className="border-warm-ivory-border bg-warm-ivory-card text-dark-espresso hover:bg-warm-ivory-soft inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 <Globe
                   className="h-3.5 w-3.5 text-slate-400"
@@ -882,12 +885,15 @@ export function AdminShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="min-w-0 flex-1 overflow-x-hidden p-4 sm:p-6 lg:p-8">
+          {children}
+        </main>
 
         {/* Slim Bottom Status Bar */}
         <footer className="flex h-10 items-center justify-between border-t border-slate-200/80 bg-white px-4 text-[11.5px] text-slate-500 sm:px-6 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
           <p>
-            © {new Date().getFullYear()} SEPHÉLIA {t("brand.subtitle", "Orthodox Events")} •{" "}
+            © {new Date().getFullYear()} SEPHÉLIA{" "}
+            {t("brand.subtitle", "Orthodox Events")} •{" "}
             {t("shell.allRightsReserved", "All rights reserved")}
           </p>
           <div className="flex items-center gap-4">

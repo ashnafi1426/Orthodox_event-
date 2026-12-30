@@ -3,6 +3,7 @@ import type * as React from "react";
 import { Cormorant_Garamond, Inter } from "next/font/google";
 import { ToastProvider } from "@/components/admin/ToastContext";
 import { AdminI18nProvider } from "@/components/admin/AdminI18nContext";
+import { NavigationProgressBar } from "@/components/layout/NavigationProgressBar";
 
 const cormorantGaramond = Cormorant_Garamond({
   subsets: ["latin"],
@@ -40,6 +41,7 @@ export default function AdminRootLayout({
       className={`${cormorantGaramond.variable} ${inter.variable} h-full antialiased`}
     >
       <body className="bg-warm-ivory/60 text-dark-espresso min-h-full font-sans">
+        <NavigationProgressBar />
         <AdminI18nProvider>
           <ToastProvider>{children}</ToastProvider>
         </AdminI18nProvider>

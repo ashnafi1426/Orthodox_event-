@@ -812,3 +812,119 @@ async function deleteOrderFiles(files: unknown): Promise<number> {
   }
   return failed;
 }
+
+export async function deleteInvitationTemplateAction(id: string) {
+  const actor = await requireAdminAction("delete", "invitation_templates");
+  const existing = await db.invitationTemplate.findUnique({ where: { id } });
+  if (!existing || existing.deletedAt) {
+    return { ok: false, message: "Template not found." };
+  }
+
+  await db.invitationTemplate.update({
+    where: { id },
+    data: { deletedAt: new Date(), isActive: false },
+  });
+
+  await writeAuditLog({
+    actorId: actor.id,
+    action: "INVITATION_TEMPLATE_DELETED",
+    entity: "InvitationTemplate",
+    entityId: id,
+    before: { slug: existing.slug },
+  });
+
+  revalidatePath("/admin/invitations");
+  revalidateContentTag(CACHE_TAGS.invitations);
+  return { ok: true, message: "Template deleted." };
+}
+
+export async function deleteInvitationCategoryAction(id: string) {
+  const actor = await requireAdminAction("delete", "invitation_templates");
+  const existing = await db.invitationCategory.findUnique({ where: { id } });
+  if (!existing || existing.deletedAt) {
+    return { ok: false, message: "Category not found." };
+  }
+
+  const activeTemplates = await db.invitationTemplate.count({
+    where: { categoryId: id, deletedAt: null },
+  });
+  if (activeTemplates > 0) {
+    return {
+      ok: false,
+      message: `Cannot delete category with ${activeTemplates} active template(s). Reassign or delete them first.`,
+    };
+  }
+
+  await db.invitationCategory.update({
+    where: { id },
+    data: { deletedAt: new Date() },
+  });
+
+  await writeAuditLog({
+    actorId: actor.id,
+    action: "INVITATION_CATEGORY_DELETED",
+    entity: "InvitationCategory",
+    entityId: id,
+    before: { slug: existing.slug },
+  });
+
+  revalidatePath("/admin/invitations");
+  revalidateContentTag(CACHE_TAGS.invitations);
+  return { ok: true, message: "Category deleted." };
+}
+
+export async function deleteInvitationOrderAction(orderId: string) {
+  const actor = await requireAdminAction("delete", "invitation_orders");
+  const existing = await db.invitationOrder.findUnique({
+    where: { id: orderId },
+  });
+  if (!existing || existing.deletedAt) {
+    return { ok: false, message: "Order not found." };
+  }
+
+  await db.invitationOrder.update({
+    where: { id: orderId },
+    data: { deletedAt: new Date() },
+  });
+
+  await writeAuditLog({
+    actorId: actor.id,
+    action: "INVITATION_ORDER_DELETED",
+    entity: "InvitationOrder",
+    entityId: orderId,
+    before: { clientName: existing.clientName, status: existing.status },
+  });
+
+  revalidatePath("/admin/invitations");
+  return { ok: true, message: "Invitation order deleted." };
+}
+
+export async function deleteClientInvitationAction(invitationId: string) {
+  const actor = await requireAdminAction("delete", "invitations");
+  const existing = await db.invitation.findUnique({
+    where: { id: invitationId },
+  });
+  if (!existing || existing.deletedAt) {
+    return { ok: false, message: "Invitation not found." };
+  }
+
+  await db.invitation.update({
+    where: { id: invitationId },
+    data: { deletedAt: new Date(), status: "DISABLED" },
+  });
+
+  await writeAuditLog({
+    actorId: actor.id,
+    action: "CLIENT_INVITATION_DELETED",
+    entity: "Invitation",
+    entityId: invitationId,
+    before: { slug: existing.slug, status: existing.status },
+  });
+
+  revalidatePath("/admin/invitations");
+  revalidateContentTag(CACHE_TAGS.invitations);
+  for (const locale of ["en", "am", "om"]) {
+    revalidatePath(`/${locale}/invite/${existing.slug}`);
+  }
+  return { ok: true, message: "Client invitation deleted." };
+}

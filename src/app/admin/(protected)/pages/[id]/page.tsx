@@ -17,11 +17,20 @@ export default async function AdminPageEditPage({
   if (!authorized) return <ForbiddenView />;
 
   const { id } = await params;
-  const mediaAssets = await db.mediaAsset.findMany({
-    where: { deletedAt: null, type: "IMAGE" },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-  });
+  const [mediaAssets, page] = await Promise.all([
+    db.mediaAsset.findMany({
+      where: { deletedAt: null, type: "IMAGE" },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: { id: true, url: true, caption: true, altText: true },
+    }),
+    id !== "new"
+      ? db.page.findUnique({
+          where: { id },
+          include: { translations: true },
+        })
+      : Promise.resolve(null),
+  ]);
 
   const mediaItems = mediaAssets.map((m) => ({
     id: m.id,
@@ -61,10 +70,6 @@ export default async function AdminPageEditPage({
   };
 
   if (id !== "new") {
-    const page = await db.page.findUnique({
-      where: { id },
-      include: { translations: true },
-    });
     if (!page || page.deletedAt) notFound();
 
     const getTr = (loc: "en" | "am" | "om") => {

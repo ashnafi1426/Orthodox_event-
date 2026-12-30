@@ -1,4 +1,6 @@
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
+import { CACHE_TAGS } from "@/lib/cache-tags";
 import { db } from "@/lib/db";
 import type { AppLocale } from "@/modules/i18n/routing";
 import { realTextOrEmpty, toExternalUrl } from "./placeholder";
@@ -71,9 +73,9 @@ export function toPublicSiteSettings(
   };
 }
 
-export const getPublicSiteSettings = cache(
-  async (locale: AppLocale): Promise<PublicSiteSettings> => {
-    const rows = await db.siteSetting
+const fetchCachedSiteSettingsRows = unstable_cache(
+  async () =>
+    db.siteSetting
       .findMany({
         where: {
           key: {
@@ -88,7 +90,34 @@ export const getPublicSiteSettings = cache(
           },
         },
       })
-      .catch(() => []);
+      .catch(() => []),
+  ["public-site-settings"],
+  { revalidate: 300, tags: [CACHE_TAGS.settings] }
+);
+
+export const getPublicSiteSettings = cache(
+  async (locale: AppLocale): Promise<PublicSiteSettings> => {
+    let rows: SettingRow[] = [];
+    try {
+      rows = await fetchCachedSiteSettingsRows();
+    } catch {
+      rows = await db.siteSetting
+        .findMany({
+          where: {
+            key: {
+              in: [
+                "contact",
+                "social",
+                "footer",
+                "analytics",
+                "seo",
+                "budget_ranges",
+              ],
+            },
+          },
+        })
+        .catch(() => []);
+    }
     return toPublicSiteSettings(rows, locale);
   }
 );

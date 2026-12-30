@@ -124,7 +124,8 @@ export const ADMIN_TRANSLATIONS: Record<AdminLocale, Record<string, string>> = {
 
     // Pages
     "pages.title": "Pages",
-    "pages.subtitle": "Manage public page copy, headings, and multilingual translations.",
+    "pages.subtitle":
+      "Manage public page copy, headings, and multilingual translations.",
     "pages.new": "New Page",
     "pages.emptyTitle": "No pages found",
 
@@ -192,7 +193,8 @@ export const ADMIN_TRANSLATIONS: Record<AdminLocale, Record<string, string>> = {
     "inq.all": "All",
     "inq.unassigned": "Unassigned",
     "inq.emptyTitle": "No inquiries match your filters",
-    "inq.emptySubtitle": "Submitted wedding and contact inquiries will appear here.",
+    "inq.emptySubtitle":
+      "Submitted wedding and contact inquiries will appear here.",
     "inq.col.client": "Client",
     "inq.col.event": "Event",
     "inq.col.date": "Date",
@@ -241,7 +243,8 @@ export const ADMIN_TRANSLATIONS: Record<AdminLocale, Record<string, string>> = {
 
     // Team
     "team.title": "Team Members",
-    "team.subtitle": "Manage leadership profiles, roles, and multilingual bios.",
+    "team.subtitle":
+      "Manage leadership profiles, roles, and multilingual bios.",
     "team.new": "Add Member",
     "team.emptyTitle": "No team members yet",
 
@@ -252,28 +255,35 @@ export const ADMIN_TRANSLATIONS: Record<AdminLocale, Record<string, string>> = {
 
     // SEO
     "seo.title": "SEO & Metadata",
-    "seo.subtitle": "Manage page titles, meta descriptions, and search visibility across locales.",
+    "seo.subtitle":
+      "Manage page titles, meta descriptions, and search visibility across locales.",
 
     // Import
     "import.title": "Import Content",
-    "import.subtitle": "Bulk import structured pages, services, and translations.",
+    "import.subtitle":
+      "Bulk import structured pages, services, and translations.",
 
     // Users, Roles, Permissions
     "users.title": "User & Role Management",
     "users.subtitle":
       "Manage administrator accounts, staff roles, sessions, and system access.",
     "roles.title": "Role Management",
-    "roles.subtitle": "Inspect role capabilities and assign permissions across admin teams.",
+    "roles.subtitle":
+      "Inspect role capabilities and assign permissions across admin teams.",
     "permissions.title": "Permissions Matrix",
-    "permissions.subtitle": "Fine-tune read, create, update, and delete permissions per role.",
+    "permissions.subtitle":
+      "Fine-tune read, create, update, and delete permissions per role.",
 
     // Settings, Launch, Audit
     "settings.title": "System Settings",
-    "settings.subtitle": "Configure site preferences, notifications, and security policies.",
+    "settings.subtitle":
+      "Configure site preferences, notifications, and security policies.",
     "launch.title": "Launch Readiness Check",
-    "launch.subtitle": "Verify content completeness, permissions, and production configuration.",
+    "launch.subtitle":
+      "Verify content completeness, permissions, and production configuration.",
     "audit.title": "Audit Log",
-    "audit.subtitle": "Immutable trail of administrative actions, logins, and content changes.",
+    "audit.subtitle":
+      "Immutable trail of administrative actions, logins, and content changes.",
 
     // Table & Actions
     "table.searchPlaceholder": "Search by title or slug...",
@@ -295,8 +305,68 @@ export const ADMIN_TRANSLATIONS: Record<AdminLocale, Record<string, string>> = {
     // Forbidden
     "forbidden.code": "403 — Access Denied",
     "forbidden.title": "You do not have permission to access this module.",
-    "forbidden.subtitle": "Contact a Super Admin if you believe your role requires access.",
+    "forbidden.subtitle":
+      "Contact a Super Admin if you believe your role requires access.",
     "forbidden.back": "Return to Dashboard",
+
+    // Languages Dashboard
+    "langDash.textsTitle": "Website Texts",
+    "langDash.textsSubtitle":
+      "Search for any menu item, button, heading or sentence on the website and change it in all three languages.",
+    "langDash.searchPlaceholder":
+      "Type part of the text you see on the website",
+    "langDash.allSections": "All sections",
+    "langDash.onlyEdited": "Only texts you changed",
+    "langDash.textsFound": "texts found",
+    "langDash.changed": "Changed",
+    "langDash.showMore": "Show More",
+    "langDash.restoreOriginal": "Restore Original",
+    "langDash.saveText": "Save Text",
+    "langDash.missingTitle": "Missing Translations",
+    "langDash.missingSubtitle":
+      "Visitors see English for content that is not translated yet.",
+    "langDash.allLanguages": "All languages",
+    "langDash.missingEn": "Missing English",
+    "langDash.missingAm": "Missing አማርኛ",
+    "langDash.missingOm": "Missing Afaan Oromoo",
+    "langDash.allTranslated": "Everything is translated.",
+    "langDash.colType": "Type",
+    "langDash.colItem": "Item",
+    "langDash.colMissing": "Missing",
+    "langDash.colAction": "Action",
+    "langDash.translate": "Translate",
+
+    // Invitations Templates
+    "invTpl.searchPlaceholder": "Search templates...",
+    "invTpl.uploadTemplate": "Upload Template",
+    "invTpl.newTemplate": "New Template",
+    "invTpl.colTemplate": "Template",
+    "invTpl.colLocales": "Locales",
+    "invTpl.colOrders": "Orders",
+    "invitations.col.invitation": "Invitation",
+    "invitations.col.rsvps": "RSVPs",
+    "invitations.col.assignee": "Assignee",
+    "invitations.applyFilter": "Apply Filter",
+    "invitations.searchOrders": "Search client name, email, or phone...",
+
+    // Language Dashboard Sections
+    "langDash.section.common": "Shared buttons & labels",
+    "langDash.section.nav": "Main menu",
+    "langDash.section.home": "Homepage",
+    "langDash.section.about": "About Us",
+    "langDash.section.services": "Our Services",
+    "langDash.section.celebrations": "Orthodox Celebrations",
+    "langDash.section.weddings": "Weddings",
+    "langDash.section.portfolio": "Our Portfolio",
+    "langDash.section.invitations": "Digital Invitations",
+    "langDash.section.invite": "Guest invitation page & RSVP",
+    "langDash.section.resources": "Resources",
+    "langDash.section.contact": "Contact Us",
+    "langDash.section.forms": "Inquiry forms",
+    "langDash.section.errors": "Error messages",
+    "langDash.section.footer": "Footer",
+    "langDash.section.consent": "Cookie notice",
+    "langDash.section.seo": "Search engine texts",
   },
   am: {
     // Brand & Shell
@@ -522,8 +592,7 @@ export const ADMIN_TRANSLATIONS: Record<AdminLocale, Record<string, string>> = {
 
     // Testimonials
     "testimonials.title": "ምስክርነቶች",
-    "testimonials.subtitle":
-      "በደንበኛ ፈቃድ የጸደቁ ምስክርነቶች ብቻ በይፋ ይታያሉ።",
+    "testimonials.subtitle": "በደንበኛ ፈቃድ የጸደቁ ምስክርነቶች ብቻ በይፋ ይታያሉ።",
     "testimonials.kpi.total": "ጠቅላላ ምስክርነቶች",
     "testimonials.kpi.approved": "የጸደቁ",
     "testimonials.kpi.pending": "ግምገማ የሚጠብቁ",
@@ -555,7 +624,8 @@ export const ADMIN_TRANSLATIONS: Record<AdminLocale, Record<string, string>> = {
     "roles.title": "የሚና አስተዳደር",
     "roles.subtitle": "በአስተዳደር ቡድኖች ውስጥ የሚና አቅሞችን እና ፈቃዶችን ያስተዳድሩ።",
     "permissions.title": "የፈቃዶች ሰንጠረዥ",
-    "permissions.subtitle": "ለእያንዳንዱ ሚና የንባብ፣ የመፍጠር፣ የማዘመን እና የመሰረዝ ፈቃዶችን ያስተካክሉ።",
+    "permissions.subtitle":
+      "ለእያንዳንዱ ሚና የንባብ፣ የመፍጠር፣ የማዘመን እና የመሰረዝ ፈቃዶችን ያስተካክሉ።",
 
     // Settings, Launch, Audit
     "settings.title": "የሲስተም ቅንብሮች",
@@ -587,6 +657,63 @@ export const ADMIN_TRANSLATIONS: Record<AdminLocale, Record<string, string>> = {
     "forbidden.title": "ይህን ክፍል ለመድረስ ፈቃድ የለዎትም።",
     "forbidden.subtitle": "ሚናዎ መዳረሻ የሚያስፈልገው ከሆነ ዋና አስተዳዳሪን ያነጋግሩ።",
     "forbidden.back": "ወደ ዳሽቦርድ ተመለስ",
+
+    // Languages Dashboard
+    "langDash.textsTitle": "የድረ-ገጽ ጽሑፎች",
+    "langDash.textsSubtitle":
+      "በድረ-ገጹ ላይ ያለውን ማንኛውንም ምናሌ፣ አዝራር፣ ርዕስ ወይም ዓረፍተ ነገር ይፈልጉ እና በሦስቱም ቋንቋዎች ይቀይሩ።",
+    "langDash.searchPlaceholder": "በድረ-ገጹ ላይ የሚያዩትን ጽሑፍ ክፍል ይጻፉ",
+    "langDash.allSections": "ሁሉም ክፍሎች",
+    "langDash.onlyEdited": "የቀየሩት ጽሑፎች ብቻ",
+    "langDash.textsFound": "ጽሑፎች ተገኝተዋል",
+    "langDash.changed": "ተቀይሯል",
+    "langDash.showMore": "ተጨማሪ አሳይ",
+    "langDash.restoreOriginal": "ወደ መጀመሪያው መልስ",
+    "langDash.saveText": "ጽሑፍ አስቀምጥ",
+    "langDash.missingTitle": "የጎደሉ ትርጉሞች",
+    "langDash.missingSubtitle": "ጎብኚዎች ገና ያልተተረጎመ ይዘት በእንግሊዝኛ ያያሉ።",
+    "langDash.allLanguages": "ሁሉም ቋንቋዎች",
+    "langDash.missingEn": "እንግሊዝኛ የጎደለው",
+    "langDash.missingAm": "አማርኛ የጎደለው",
+    "langDash.missingOm": "አፋን ኦሮሞ የጎደለው",
+    "langDash.allTranslated": "ሁሉም ተተርጉሟል።",
+    "langDash.colType": "ዓይነት",
+    "langDash.colItem": "ንጥል",
+    "langDash.colMissing": "የጎደለ",
+    "langDash.colAction": "ድርጊት",
+    "langDash.translate": "ተርጉም",
+
+    // Invitations Templates
+    "invTpl.searchPlaceholder": "ቅጾችን ይፈልጉ...",
+    "invTpl.uploadTemplate": "ቅጽ ስቀል",
+    "invTpl.newTemplate": "አዲስ ቅጽ",
+    "invTpl.colTemplate": "ቅጽ",
+    "invTpl.colLocales": "ቋንቋዎች",
+    "invTpl.colOrders": "ትዕዛዞች",
+    "invitations.col.invitation": "ጥሪ",
+    "invitations.col.rsvps": "RSVP መልሶች",
+    "invitations.col.assignee": "የተመደበ",
+    "invitations.applyFilter": "ማጣሪያ ተግብር",
+    "invitations.searchOrders": "በደንበኛ ስም፣ ኢሜይል ወይም ስልክ ይፈልጉ...",
+
+    // Language Dashboard Sections
+    "langDash.section.common": "የጋራ አዝራሮች እና መለያዎች",
+    "langDash.section.nav": "ዋና ምናሌ",
+    "langDash.section.home": "መነሻ ገጽ",
+    "langDash.section.about": "ስለ እኛ",
+    "langDash.section.services": "አገልግሎቶቻችን",
+    "langDash.section.celebrations": "የኦርቶዶክስ በዓላት",
+    "langDash.section.weddings": "ሰርጎች",
+    "langDash.section.portfolio": "ፖርትፎሊዮችን",
+    "langDash.section.invitations": "ዲጂታል ጥሪዎች",
+    "langDash.section.invite": "የእንግዳ ጥሪ ገጽ እና RSVP",
+    "langDash.section.resources": "መርጃዎች",
+    "langDash.section.contact": "ያግኙን",
+    "langDash.section.forms": "የጥያቄ ቅጾች",
+    "langDash.section.errors": "የስህተት መልእክቶች",
+    "langDash.section.footer": "ግርጌ (Footer)",
+    "langDash.section.consent": "የኩኪ ማስታወቂያ",
+    "langDash.section.seo": "የፍለጋ ሞተር ጽሑፎች",
   },
   om: {
     // Brand & Shell
@@ -704,7 +831,8 @@ export const ADMIN_TRANSLATIONS: Record<AdminLocale, Record<string, string>> = {
 
     // Pages
     "pages.title": "Fuulota",
-    "pages.subtitle": "Qabiyyee fuula uummataa, mata duree fi hiikkaa afaanota hedduu bulchi.",
+    "pages.subtitle":
+      "Qabiyyee fuula uummataa, mata duree fi hiikkaa afaanota hedduu bulchi.",
     "pages.new": "Fuula Haaraa",
     "pages.emptyTitle": "Fuulli tokkollee hin argamne",
 
@@ -750,7 +878,8 @@ export const ADMIN_TRANSLATIONS: Record<AdminLocale, Record<string, string>> = {
 
     // Blog
     "blog.title": "Biloogii & Qabeenya",
-    "blog.subtitle": "Barruulee, qajeelfama karooraa, tarree fi gaaffii fi deebii bulchi.",
+    "blog.subtitle":
+      "Barruulee, qajeelfama karooraa, tarree fi gaaffii fi deebii bulchi.",
     "blog.new": "Barruu Haaraa",
     "blog.emptyTitle": "Qabeenyi ammaaf hin jiru",
 
@@ -761,7 +890,8 @@ export const ADMIN_TRANSLATIONS: Record<AdminLocale, Record<string, string>> = {
     "inq.kpi.total": "Gaaffiiwwan Waliigalaa",
     "inq.kpi.new": "Gaaffiiwwan Haaraa",
     "inq.kpi.confirmed": "Qophiiwwan Mirkanoofan",
-    "inq.searchPlaceholder": "Maqaa, bilbila, imeelii, qophii, bakka barbaadi...",
+    "inq.searchPlaceholder":
+      "Maqaa, bilbila, imeelii, qophii, bakka barbaadi...",
     "inq.sortBy": "Tartiibessi",
     "inq.sort.newest": "Haaraa dura",
     "inq.sort.oldest": "Moofaa dura",
@@ -772,7 +902,8 @@ export const ADMIN_TRANSLATIONS: Record<AdminLocale, Record<string, string>> = {
     "inq.all": "Hunda",
     "inq.unassigned": "Hin ramadamne",
     "inq.emptyTitle": "Gaaffiin calaltuu keessaniin wal simu hin jiru",
-    "inq.emptySubtitle": "Gaaffiiwwan cidhaa fi quunnamtii ergaman asitti mul'atu.",
+    "inq.emptySubtitle":
+      "Gaaffiiwwan cidhaa fi quunnamtii ergaman asitti mul'atu.",
     "inq.col.client": "Maamila",
     "inq.col.event": "Qophii",
     "inq.col.date": "Guyyaa",
@@ -832,11 +963,13 @@ export const ADMIN_TRANSLATIONS: Record<AdminLocale, Record<string, string>> = {
 
     // SEO
     "seo.title": "SEO & Metadata",
-    "seo.subtitle": "Mata duree fuulaa, ibsa meetaa fi mul'ina barbaachaa afaanota hunda irratti bulchi.",
+    "seo.subtitle":
+      "Mata duree fuulaa, ibsa meetaa fi mul'ina barbaachaa afaanota hunda irratti bulchi.",
 
     // Import
     "import.title": "Qabiyyee Galchi",
-    "import.subtitle": "Fuulota, tajaajilootaa fi hiikkaawwan baay'inaan galchi.",
+    "import.subtitle":
+      "Fuulota, tajaajilootaa fi hiikkaawwan baay'inaan galchi.",
 
     // Users, Roles, Permissions
     "users.title": "Bulchiinsa Fayyadamtootaa & Gahee",
@@ -845,15 +978,19 @@ export const ADMIN_TRANSLATIONS: Record<AdminLocale, Record<string, string>> = {
     "roles.title": "Bulchiinsa Gahee",
     "roles.subtitle": "Dandeettii gahee fi hayyama garee bulchiinsaa qoradhu.",
     "permissions.title": "Gabatee Hayyamawwanii",
-    "permissions.subtitle": "Hayyama dubbisuu, uumuu, haaromsuu fi haquu gahee tokkoon tokkoon sirreessi.",
+    "permissions.subtitle":
+      "Hayyama dubbisuu, uumuu, haaromsuu fi haquu gahee tokkoon tokkoon sirreessi.",
 
     // Settings, Launch, Audit
     "settings.title": "Qindaa'ina Sirnaa",
-    "settings.subtitle": "Filannoo marsariitii, beeksisawwanii fi imaammata nageenyaa qindeessi.",
+    "settings.subtitle":
+      "Filannoo marsariitii, beeksisawwanii fi imaammata nageenyaa qindeessi.",
     "launch.title": "Sakatta'insa Qophii Jalqabaa",
-    "launch.subtitle": "Guutummaa qabiyyee, hayyamawwanii fi qindaa'ina oomishaa mirkaneessi.",
+    "launch.subtitle":
+      "Guutummaa qabiyyee, hayyamawwanii fi qindaa'ina oomishaa mirkaneessi.",
     "audit.title": "Galmee Odiitii",
-    "audit.subtitle": "Galmee gochaawwan bulchiinsaa, seenuu fi jijjiirama qabiyyee.",
+    "audit.subtitle":
+      "Galmee gochaawwan bulchiinsaa, seenuu fi jijjiirama qabiyyee.",
 
     // Table & Actions
     "table.searchPlaceholder": "Mata duree ykn slug barbaadi...",
@@ -875,8 +1012,69 @@ export const ADMIN_TRANSLATIONS: Record<AdminLocale, Record<string, string>> = {
     // Forbidden
     "forbidden.code": "403 — Hayyamni Dhoorkameera",
     "forbidden.title": "Kuta kana seenuuf hayyama hin qabdan.",
-    "forbidden.subtitle": "Gaheen keessan hayyama barbaada yoo ta'e Bulchaa Olaanaa quunnamaa.",
+    "forbidden.subtitle":
+      "Gaheen keessan hayyama barbaada yoo ta'e Bulchaa Olaanaa quunnamaa.",
     "forbidden.back": "Gara Daashboordiitti Deebi'i",
+
+    // Languages Dashboard
+    "langDash.textsTitle": "Barreeffamoota Marsariitii",
+    "langDash.textsSubtitle":
+      "Meenuu, qabduu, mata duree ykn hima marsariitii irra jiru kam iyyuu barbaadii afaanota sadaniinuu jijjiiri.",
+    "langDash.searchPlaceholder":
+      "Kutaa barreeffama marsariitii irratti argitan barreessaa",
+    "langDash.allSections": "Kutaalee hunda",
+    "langDash.onlyEdited": "Barreeffamoota jijjiirtan qofa",
+    "langDash.textsFound": "barreeffamoonni argamaniiru",
+    "langDash.changed": "Jijjiirameera",
+    "langDash.showMore": "Dabalata Agarsiisi",
+    "langDash.restoreOriginal": "Isa Duraatti Deebisi",
+    "langDash.saveText": "Barreeffama Olkaa'i",
+    "langDash.missingTitle": "Hiikkaawwan Hir'atan",
+    "langDash.missingSubtitle":
+      "Daawwattoonni qabiyyee ammaaf hin hiikamne Ingiliffaan argu.",
+    "langDash.allLanguages": "Afaanota hunda",
+    "langDash.missingEn": "Ingiliffi Hir'ate",
+    "langDash.missingAm": "Amaariffi Hir'ate",
+    "langDash.missingOm": "Afaan Oromoo Hir'ate",
+    "langDash.allTranslated": "Hundi hiikameera.",
+    "langDash.colType": "Gosa",
+    "langDash.colItem": "Waan",
+    "langDash.colMissing": "Kan Hir'ate",
+    "langDash.colAction": "Gocha",
+    "langDash.translate": "Hiiki",
+
+    // Invitations Templates
+    "invTpl.searchPlaceholder": "Qophiiwwan barbaadi...",
+    "invTpl.uploadTemplate": "Qophii Olkaa'i",
+    "invTpl.newTemplate": "Qophii Haaraa",
+    "invTpl.colTemplate": "Qophii",
+    "invTpl.colLocales": "Afaanota",
+    "invTpl.colOrders": "Ajajawwan",
+    "invitations.col.invitation": "Waamicha",
+    "invitations.col.rsvps": "Deebii RSVP",
+    "invitations.col.assignee": "Kan Ramadame",
+    "invitations.applyFilter": "Calaltuu Hojiirra Oolchi",
+    "invitations.searchOrders":
+      "Maqaa maamilaa, imeelii ykn bilbila barbaadi...",
+
+    // Language Dashboard Sections
+    "langDash.section.common": "Qabduuwwanii fi mallattoo waliinii",
+    "langDash.section.nav": "Meenuu ijoo",
+    "langDash.section.home": "Fuula jalqabaa",
+    "langDash.section.about": "Waa'ee Keenya",
+    "langDash.section.services": "Tajaajiloota Keenya",
+    "langDash.section.celebrations": "Ayyaanota Ortodoksii",
+    "langDash.section.weddings": "Cidhawwan",
+    "langDash.section.portfolio": "Poortifooliyoo Keenya",
+    "langDash.section.invitations": "Waamicha Dijitaalaa",
+    "langDash.section.invite": "Fuula waamicha keessummootaa fi RSVP",
+    "langDash.section.resources": "Qabeenya",
+    "langDash.section.contact": "Nu Quunnamaa",
+    "langDash.section.forms": "Unkaalee gaaffii",
+    "langDash.section.errors": "Ergaawwan dogoggoraa",
+    "langDash.section.footer": "Jala fuulaa (Footer)",
+    "langDash.section.consent": "Beeksisa kuukii",
+    "langDash.section.seo": "Barreeffamoota barbaachaa",
   },
 };
 
@@ -891,4 +1089,18 @@ export function translateAdmin(
     fallback ??
     key
   );
+}
+
+export function pickLocalizedField<T extends { locale: string }>(
+  translations: T[],
+  locale: AdminLocale,
+  pick: (item: T) => string | null | undefined,
+  fallback = ""
+): string {
+  const exact = translations.find((t) => t.locale === locale);
+  const exactVal = exact ? pick(exact)?.trim() : "";
+  if (exactVal) return exactVal;
+  const en = translations.find((t) => t.locale === "en");
+  const enVal = en ? pick(en)?.trim() : "";
+  return enVal || fallback;
 }

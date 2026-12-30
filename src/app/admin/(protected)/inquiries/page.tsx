@@ -55,6 +55,7 @@ export default async function AdminInquiriesPage({
     canUpdate,
     canAssign,
     canExport,
+    canDelete,
   ] = await Promise.all([
     db.inquiry.findMany({
       where,
@@ -79,6 +80,7 @@ export default async function AdminInquiriesPage({
     hasDbPermission(user, "inquiries", "update"),
     hasDbPermission(user, "inquiries", "assign"),
     hasDbPermission(user, "inquiries", "export"),
+    hasDbPermission(user, "inquiries", "delete"),
   ]);
   const expiredCount = await db.inquiry.count({
     where: buildExpiredInquiryWhere(retentionDays),
@@ -132,6 +134,7 @@ export default async function AdminInquiriesPage({
         canUpdate={canUpdate}
         canAssign={canAssign}
         canExport={canExport}
+        canDelete={canDelete}
       />
 
       <nav

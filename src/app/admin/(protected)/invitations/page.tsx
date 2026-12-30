@@ -3,6 +3,7 @@ import { ExternalLink, Plus, Search } from "lucide-react";
 import type { InvitationOrderStatus } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { getServerAdminI18n } from "@/lib/admin-i18n-server";
+import { pickLocalizedField } from "@/lib/admin-i18n";
 import { hasDbPermission, requireAdminPage } from "@/modules/auth/guard";
 import type { AppLocale } from "@/modules/i18n/routing";
 import { ForbiddenView } from "@/components/admin/ForbiddenView";
@@ -30,7 +31,7 @@ export default async function AdminInvitationsHubPage({
 }) {
   const auth = await requireAdminPage("read", "invitations");
   if (!auth.authorized) return <ForbiddenView />;
-  const { t } = await getServerAdminI18n();
+  const { locale, t } = await getServerAdminI18n();
   const sp = await searchParams;
 
   const [canManageTemplates, canManageOrders] = await Promise.all([
@@ -99,10 +100,18 @@ export default async function AdminInvitationsHubPage({
   const templateRows = templates.map((tpl) => ({
     id: tpl.id,
     slug: tpl.slug,
-    title: tpl.translations.find((t) => t.locale === "en")?.title ?? tpl.slug,
-    categoryTitle:
-      tpl.category.translations.find((t) => t.locale === "en")?.title ??
-      tpl.category.slug,
+    title: pickLocalizedField(
+      tpl.translations,
+      locale,
+      (x) => x.title,
+      tpl.slug
+    ),
+    categoryTitle: pickLocalizedField(
+      tpl.category.translations,
+      locale,
+      (x) => x.title,
+      tpl.category.slug
+    ),
     supportedLocales: tpl.supportedLocales,
     isActive: tpl.isActive,
     order: tpl.order,
@@ -282,7 +291,7 @@ export default async function AdminInvitationsHubPage({
                   : "text-espresso/70 hover:text-espresso border-transparent font-medium dark:text-slate-300"
               )}
             >
-              <span>Categories</span>
+              <span>{t("invitations.tab.categories", "Categories")}</span>
               <span
                 className={cn(
                   "inline-flex min-w-[22px] items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
@@ -306,7 +315,7 @@ export default async function AdminInvitationsHubPage({
                 : "text-espresso/70 hover:text-espresso border-transparent font-medium dark:text-slate-300"
             )}
           >
-            <span>Orders</span>
+            <span>{t("invitations.tab.orders", "Orders")}</span>
             <span
               className={cn(
                 "inline-flex min-w-[22px] items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
@@ -328,7 +337,9 @@ export default async function AdminInvitationsHubPage({
               : "text-espresso/70 hover:text-espresso border-transparent font-medium dark:text-slate-300"
           )}
         >
-          <span>Client Invitations</span>
+          <span>
+            {t("invitations.tab.clientInvitations", "Client Invitations")}
+          </span>
           <span
             className={cn(
               "inline-flex min-w-[22px] items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
@@ -344,23 +355,36 @@ export default async function AdminInvitationsHubPage({
 
       {tab === "client-invitations" && (
         <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] text-left text-sm">
+          <div className="w-full overflow-x-auto">
+            <table className="w-full text-left text-sm [&_th]:whitespace-nowrap">
               <thead className="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-semibold tracking-[0.04em] text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
                 <tr>
-                  <th className="px-5 py-3.5">Invitation</th>
-                  <th className="px-4 py-3.5">Template</th>
-                  <th className="px-4 py-3.5">Status</th>
-                  <th className="px-4 py-3.5">RSVPs</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="px-5 py-3.5">
+                    {t("invitations.col.invitation", "Invitation")}
+                  </th>
+                  <th className="px-4 py-3.5">
+                    {t("invTpl.colTemplate", "Template")}
+                  </th>
+                  <th className="px-4 py-3.5">
+                    {t("common.status", "Status")}
+                  </th>
+                  <th className="px-4 py-3.5">
+                    {t("invitations.col.rsvps", "RSVPs")}
+                  </th>
+                  <th className="px-5 py-3.5 text-right">
+                    {t("common.actions", "Actions")}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-espresso/10 divide-y dark:divide-slate-700/70">
                 {clientInvitations.map((inv) => {
                   const invData = inv.data as { names?: string };
-                  const tplTitle =
-                    inv.template.translations.find((t) => t.locale === "en")
-                      ?.title ?? inv.template.slug;
+                  const tplTitle = pickLocalizedField(
+                    inv.template.translations,
+                    locale,
+                    (x) => x.title,
+                    inv.template.slug
+                  );
                   return (
                     <tr
                       key={inv.id}
@@ -480,7 +504,10 @@ export default async function AdminInvitationsHubPage({
                 type="search"
                 name="q"
                 defaultValue={q}
-                placeholder="Search client name, email, or phone..."
+                placeholder={t(
+                  "invitations.searchOrders",
+                  "Search client name, email, or phone..."
+                )}
                 className="border-espresso/20 bg-ivory text-espresso placeholder:text-espresso/70 focus:border-wine focus:ring-wine h-10 w-full rounded-xl border pr-3.5 pl-9 text-sm focus:ring-1 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
               />
             </div>
@@ -489,7 +516,9 @@ export default async function AdminInvitationsHubPage({
               defaultValue={orderStatusFilter}
               className="border-espresso/20 bg-ivory text-espresso focus:border-wine h-10 cursor-pointer rounded-xl border px-3 text-xs font-semibold focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
             >
-              <option value="ALL">All Statuses</option>
+              <option value="ALL">
+                {t("table.allStatuses", "All Statuses")}
+              </option>
               {ORDER_STATUSES.map((st) => (
                 <option key={st} value={st}>
                   {st.replace("_", " ")}
@@ -500,28 +529,43 @@ export default async function AdminInvitationsHubPage({
               type="submit"
               className="bg-wine text-ivory hover:bg-wine/90 focus-visible:outline-wine h-10 cursor-pointer rounded-xl px-4 text-xs font-semibold shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
             >
-              Apply Filter
+              {t("invitations.applyFilter", "Apply Filter")}
             </button>
           </form>
 
           <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-left text-sm">
+            <div className="w-full overflow-x-auto">
+              <table className="w-full text-left text-sm [&_th]:whitespace-nowrap">
                 <thead className="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-semibold tracking-[0.04em] text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
                   <tr>
-                    <th className="px-5 py-3.5">Client</th>
-                    <th className="px-4 py-3.5">Template</th>
-                    <th className="px-4 py-3.5">Status</th>
-                    <th className="px-4 py-3.5">Assignee</th>
-                    <th className="px-4 py-3.5">Submitted</th>
-                    <th className="px-5 py-3.5 text-right">Actions</th>
+                    <th className="px-5 py-3.5">
+                      {t("inq.col.client", "Client")}
+                    </th>
+                    <th className="px-4 py-3.5">
+                      {t("invTpl.colTemplate", "Template")}
+                    </th>
+                    <th className="px-4 py-3.5">
+                      {t("common.status", "Status")}
+                    </th>
+                    <th className="px-4 py-3.5">
+                      {t("invitations.col.assignee", "Assignee")}
+                    </th>
+                    <th className="px-4 py-3.5">
+                      {t("inq.col.submitted", "Submitted")}
+                    </th>
+                    <th className="px-5 py-3.5 text-right">
+                      {t("common.actions", "Actions")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-espresso/10 divide-y dark:divide-slate-700/70">
                   {orders.map((ord) => {
-                    const tplTitle =
-                      ord.template.translations.find((t) => t.locale === "en")
-                        ?.title ?? ord.template.slug;
+                    const tplTitle = pickLocalizedField(
+                      ord.template.translations,
+                      locale,
+                      (x) => x.title,
+                      ord.template.slug
+                    );
                     return (
                       <tr
                         key={ord.id}

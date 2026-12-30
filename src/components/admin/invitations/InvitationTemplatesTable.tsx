@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ExternalLink,
   Filter,
   ImagePlus,
   Plus,
@@ -13,7 +14,9 @@ import {
   X,
 } from "lucide-react";
 import { RowActionMenu } from "@/components/admin/RowActionMenu";
+import { useAdminI18n } from "@/components/admin/AdminI18nContext";
 import {
+  deleteInvitationTemplateAction,
   saveInvitationTemplateAction,
   toggleInvitationTemplateActiveAction,
 } from "@/modules/invitations/admin-actions";
@@ -42,12 +45,15 @@ export function InvitationTemplatesTable({
   templates,
   categories = [],
   canEdit,
+  canDelete,
 }: {
   templates: AdminTemplateRow[];
   categories?: Array<{ id: string; title: string }>;
   canEdit: boolean;
+  canDelete?: boolean;
 }) {
   const router = useRouter();
+  const { t } = useAdminI18n();
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<
@@ -73,6 +79,33 @@ export function InvitationTemplatesTable({
   const [uploading, setUploading] = React.useState(false);
   const [uploadError, setUploadError] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
+  const [viewTemplate, setViewTemplate] =
+    React.useState<AdminTemplateRow | null>(null);
+  const [confirmDeleteTemplate, setConfirmDeleteTemplate] =
+    React.useState<AdminTemplateRow | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
+  const allowDelete = canDelete ?? canEdit;
+
+  const handleDeleteTemplate = async () => {
+    if (!confirmDeleteTemplate) return;
+    setDeleting(true);
+    setActionError(null);
+    try {
+      const res = await deleteInvitationTemplateAction(
+        confirmDeleteTemplate.id
+      );
+      if (!res.ok) {
+        setActionError(res.message ?? "Could not delete template.");
+        return;
+      }
+      setConfirmDeleteTemplate(null);
+      router.refresh();
+    } catch {
+      setActionError("Could not delete template.");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   React.useEffect(() => {
     return () => {
@@ -233,8 +266,11 @@ export function InvitationTemplatesTable({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search templates by title, category, or slug..."
-            aria-label="Search invitation templates"
+            placeholder={t("invTpl.searchPlaceholder", "Search templates...")}
+            aria-label={t(
+              "invTpl.searchPlaceholder",
+              "Search invitation templates"
+            )}
             className="border-espresso/20 bg-ivory text-espresso placeholder:text-espresso/70 focus:border-wine focus:ring-wine h-10 w-full rounded-xl border pr-3 pl-9 text-sm focus:ring-1 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
           />
         </div>
@@ -253,12 +289,12 @@ export function InvitationTemplatesTable({
           {filterOpen ? (
             <>
               <X className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Hide Filter</span>
+              <span>{t("common.hideFilter", "Hide Filter")}</span>
             </>
           ) : (
             <>
               <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Filter</span>
+              <span>{t("common.filter", "Filter")}</span>
             </>
           )}
         </button>
@@ -284,14 +320,14 @@ export function InvitationTemplatesTable({
               className="border-espresso/20 bg-ivory text-espresso hover:bg-espresso/5 focus-visible:outline-wine inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Upload Template</span>
+              <span>{t("invTpl.uploadTemplate", "Upload Template")}</span>
             </button>
             <Link
               href="/admin/invitations/templates/new"
               className="bg-wine text-ivory hover:bg-wine/90 focus-visible:outline-wine inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>New Template</span>
+              <span>{t("invTpl.newTemplate", "New Template")}</span>
             </Link>
           </>
         )}
@@ -337,15 +373,23 @@ export function InvitationTemplatesTable({
 
       {/* Templates Table Card */}
       <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-700/80 dark:bg-slate-800">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-sm">
+        <div className="w-full overflow-x-auto">
+          <table className="w-full text-left text-sm [&_th]:whitespace-nowrap">
             <thead className="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-semibold tracking-[0.04em] text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-400">
               <tr>
-                <th className="px-5 py-3.5">Template</th>
-                <th className="px-4 py-3.5">Category</th>
-                <th className="px-4 py-3.5">Orders</th>
-                <th className="px-4 py-3.5">Status</th>
-                <th className="px-5 py-3.5 text-right">Actions</th>
+                <th className="px-5 py-3.5">
+                  {t("invTpl.colTemplate", "Template")}
+                </th>
+                <th className="px-4 py-3.5">
+                  {t("common.category", "Category")}
+                </th>
+                <th className="px-4 py-3.5">
+                  {t("invTpl.colOrders", "Orders")}
+                </th>
+                <th className="px-4 py-3.5">{t("common.status", "Status")}</th>
+                <th className="px-5 py-3.5 text-right">
+                  {t("common.actions", "Actions")}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-700/70">
@@ -375,36 +419,56 @@ export function InvitationTemplatesTable({
                     {tpl.isActive ? (
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                        <span>Active</span>
+                        <span>{t("common.active", "Active")}</span>
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
                         <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
-                        <span>Inactive</span>
+                        <span>{t("common.inactive", "Inactive")}</span>
                       </span>
                     )}
                   </td>
                   <td className="px-5 py-3.5 text-right">
-                    {canEdit && (
-                      <RowActionMenu
-                        label={`Actions for ${tpl.title}`}
-                        items={[
-                          {
-                            label: "Edit",
-                            icon: "edit",
-                            href: `/admin/invitations/templates/${tpl.id}`,
-                            tone: "warning",
-                          },
-                          {
-                            label: tpl.isActive ? "Deactivate" : "Activate",
-                            icon: "power",
-                            onClick: () => handleToggle(tpl),
-                            disabled: busyId === tpl.id,
-                            tone: tpl.isActive ? "danger" : "primary",
-                          },
-                        ]}
-                      />
-                    )}
+                    <RowActionMenu
+                      label={`Actions for ${tpl.title}`}
+                      items={[
+                        {
+                          label: "View",
+                          icon: "view",
+                          onClick: () => setViewTemplate(tpl),
+                        },
+                        ...(canEdit
+                          ? [
+                              {
+                                label: "Edit",
+                                icon: "edit" as const,
+                                href: `/admin/invitations/templates/${tpl.id}`,
+                                tone: "warning" as const,
+                              },
+                              {
+                                label: tpl.isActive ? "Deactivate" : "Activate",
+                                icon: "power" as const,
+                                onClick: () => handleToggle(tpl),
+                                disabled: busyId === tpl.id,
+                                tone: tpl.isActive
+                                  ? ("danger" as const)
+                                  : ("primary" as const),
+                              },
+                            ]
+                          : []),
+                        ...(allowDelete
+                          ? [
+                              {
+                                label: "Delete",
+                                icon: "delete" as const,
+                                onClick: () => setConfirmDeleteTemplate(tpl),
+                                disabled: busyId === tpl.id,
+                                tone: "danger" as const,
+                              },
+                            ]
+                          : []),
+                      ]}
+                    />
                   </td>
                 </tr>
               ))}
@@ -670,6 +734,180 @@ export function InvitationTemplatesTable({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Template Details Modal */}
+      {viewTemplate && (
+        <div
+          className="bg-espresso/60 fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="view-template-modal-title"
+          onClick={() => setViewTemplate(null)}
+        >
+          <div
+            className="border-espresso/15 bg-ivory max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2
+                  id="view-template-modal-title"
+                  className="text-espresso text-lg font-bold"
+                >
+                  {viewTemplate.title}
+                </h2>
+                <p className="text-espresso/65 mt-0.5 font-mono text-xs">
+                  /{viewTemplate.slug}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewTemplate(null)}
+                aria-label="Close"
+                className="text-espresso/60 hover:text-espresso cursor-pointer rounded-lg p-1"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
+              <div className="border-espresso/12 rounded-xl border bg-white p-3">
+                <p className="text-espresso/55 text-[11px] font-semibold uppercase">
+                  Category
+                </p>
+                <p className="text-espresso mt-1 font-medium">
+                  {viewTemplate.categoryTitle}
+                </p>
+              </div>
+              <div className="border-espresso/12 rounded-xl border bg-white p-3">
+                <p className="text-espresso/55 text-[11px] font-semibold uppercase">
+                  Status
+                </p>
+                <span
+                  className={cn(
+                    "mt-1 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                    viewTemplate.isActive
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-rose-50 text-rose-700"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full",
+                      viewTemplate.isActive ? "bg-emerald-500" : "bg-rose-500"
+                    )}
+                  />
+                  {viewTemplate.isActive ? "Active" : "Inactive"}
+                </span>
+              </div>
+              <div className="border-espresso/12 rounded-xl border bg-white p-3">
+                <p className="text-espresso/55 text-[11px] font-semibold uppercase">
+                  Orders
+                </p>
+                <p className="text-espresso mt-1 font-semibold tabular-nums">
+                  {viewTemplate.ordersCount}
+                </p>
+              </div>
+              <div className="border-espresso/12 rounded-xl border bg-white p-3">
+                <p className="text-espresso/55 text-[11px] font-semibold uppercase">
+                  Display Order
+                </p>
+                <p className="text-espresso mt-1 font-semibold tabular-nums">
+                  #{viewTemplate.order}
+                </p>
+              </div>
+              <div className="border-espresso/12 col-span-2 rounded-xl border bg-white p-3">
+                <p className="text-espresso/55 text-[11px] font-semibold uppercase">
+                  Supported Languages
+                </p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {viewTemplate.supportedLocales.length > 0 ? (
+                    viewTemplate.supportedLocales.map((loc) => (
+                      <span
+                        key={loc}
+                        className="bg-espresso/8 text-espresso rounded-md px-2 py-0.5 text-xs font-semibold uppercase"
+                      >
+                        {loc}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-espresso/60 text-xs">—</span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setViewTemplate(null)}
+                className="border-espresso/25 text-espresso hover:bg-espresso/5 h-9 cursor-pointer rounded-xl border px-4 text-xs font-semibold transition-colors"
+              >
+                Close
+              </button>
+              <Link
+                href={`/en/invitations/${viewTemplate.slug}`}
+                target="_blank"
+                rel="noreferrer"
+                className="border-espresso/25 text-espresso hover:bg-espresso/5 inline-flex h-9 items-center gap-1.5 rounded-xl border bg-white px-4 text-xs font-semibold transition-colors"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Public Preview
+              </Link>
+              {canEdit && (
+                <Link
+                  href={`/admin/invitations/templates/${viewTemplate.id}`}
+                  className="bg-wine text-ivory hover:bg-wine/90 inline-flex h-9 items-center rounded-xl px-4 text-xs font-semibold transition-colors"
+                >
+                  Edit Template
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Template Confirmation Modal */}
+      {confirmDeleteTemplate && (
+        <div
+          className="bg-espresso/60 fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => !deleting && setConfirmDeleteTemplate(null)}
+        >
+          <div
+            className="border-espresso/15 bg-ivory w-full max-w-md rounded-2xl border p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-espresso text-lg font-bold">Delete Template</h2>
+            <p className="text-espresso/75 mt-1.5 text-sm">
+              Are you sure you want to delete{" "}
+              <span className="font-semibold">
+                {confirmDeleteTemplate.title}
+              </span>
+              ? It will be deactivated and removed from the templates list.
+            </p>
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setConfirmDeleteTemplate(null)}
+                className="border-espresso/25 text-espresso hover:bg-espresso/5 h-9 cursor-pointer rounded-xl border px-4 text-xs font-semibold transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleDeleteTemplate}
+                className="h-9 cursor-pointer rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-rose-700 disabled:opacity-60"
+              >
+                {deleting ? "Deleting..." : "Delete"}
+              </button>
+            </div>
           </div>
         </div>
       )}
